@@ -94,12 +94,30 @@ def main():
 
         for meta in index:
             pack = json.loads((ROOT / "site/packs" / meta["file"]).read_text())
-            # every case renders
-            for i, case in enumerate(pack["cases"], 1):
-                b.go(f"{base}?pack={meta['id']}&case={i}")
-                subj = b.wait("return document.querySelector('.ticket .subj')?.textContent")
-                if subj != case["subj"]:
-                    print(f"FAIL {meta['id']} case {i}: rendered {subj!r}"); failures += 1
+            # every case renders (in-page via the menu's ticket list: fast even for 365+ tickets)
+            b.go(f"{base}?pack={meta['id']}&case=1")
+            b.wait("return document.querySelector('.ticket .subj')")
+            rendered = b.js("""
+                const out = [];
+                for (let i = 0; ; i++) {
+                  document.getElementById('btnMenu').click();
+                  const a = document.querySelectorAll('#ticketList a[data-case]:not([data-daily])')[i];
+                  if (!a) { document.getElementById('dlgMenu').close(); break; }
+                  const idx = +a.dataset.case; a.click();
+                  out.push([idx, document.querySelector('.ticket .subj').textContent]);
+                }
+                return out;""")
+            bad = [(i, t) for i, t in rendered if t != pack["cases"][i]["subj"]]
+            if bad or len(rendered) < len(pack["cases"]) - 1:
+                print(f"FAIL {meta['id']}: {len(bad)} cases rendered wrong, {len(rendered)} checked"); failures += 1
+            # packet-capture / table findings render as tables
+            rich = next(((i, k) for i, c in enumerate(pack["cases"]) for k, v in c["c"].items() if isinstance(v, dict)), None)
+            if rich:
+                i, k = rich
+                b.go(f"{base}?pack={meta['id']}&case={i + 1}"); b.wait("return document.querySelector('.ticket .subj')")
+                b.js(f"document.querySelector('button[data-a=\"{k}\"]').click()")
+                if not b.js("return !!document.querySelector('#log .clue-table tbody tr')"):
+                    print(f"FAIL {meta['id']}: table finding did not render"); failures += 1
             # full daily game: key clues, one wrong guess (must unlock a free finding), right guess
             b.go(f"{base}?pack={meta['id']}")
             b.wait("return document.querySelector('.ticket .subj')")

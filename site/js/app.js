@@ -23,9 +23,13 @@ function todayNo(){ const now = new Date(), t = new Date(now.getFullYear(), now.
   return Math.max(0, Math.round((t - EPOCH) / 86400000)) + 1; }
 function dateOf(no){ return new Date(EPOCH.getFullYear(), EPOCH.getMonth(), EPOCH.getDate() + no - 1); }
 const fmtDate = (no, opts = { weekday: "short", day: "numeric", month: "short" }) => dateOf(no).toLocaleDateString(undefined, opts);
+// The daily schedule is the pack's case order: day 1 = first case, day 2 = second, ...
+// New cases are only ever appended (tools/merge_batch.py shuffles each batch as it appends),
+// so adding content never changes a day that has already happened. After the last case the
+// pack repeats in a seeded shuffled order.
 function caseForDay(pack, no){
   const day = no - 1, n = pack.cases.length, cycle = Math.floor(day / n);
-  return shuffled(n, hash(pack.id) + cycle)[day % n];
+  return cycle === 0 ? day : shuffled(n, hash(pack.id) + cycle)[day % n];
 }
 
 // ---------- state ----------
@@ -35,7 +39,41 @@ const packCache = {};
 const fresh = () => ({ used: [], free: [], guesses: [], done: false, won: false });
 const C = () => P.cases[caseIdx];
 const action = id => P.actions.find(a => a.id === id);
-const clueText = id => C().c[id] ?? action(id).default;
+const clueValue = id => C().c[id] ?? action(id).default;
+
+// A finding is text, a packet capture {pcap: [[time, src, dst, proto, len, info], ...]} (rows may start
+// with an explicit frame number), or a table {table: {columns: [...], rows: [[...]]}}; either may add a note.
+const PCAP_COLS = ["No.", "Time", "Source", "Destination", "Protocol", "Length", "Info"];
+function pcapClass(proto, info){
+  const i = String(info), p = String(proto).toUpperCase();
+  if(/Retransmission|Dup ACK|ZeroWindow|Zero ?window|Out-Of-Order|Previous segment not captured|Malformed/i.test(i)) return "bad";
+  if(/\[RST/.test(i)) return "rst";
+  if(/\[(SYN|FIN)/.test(i)) return "syn";
+  if(p.startsWith("DNS") || p === "MDNS" || p === "LLMNR") return "dns";
+  if(p === "ARP") return "arp";
+  if(p.startsWith("ICMP")) return "icmp";
+  if(p.startsWith("TLS") || p.startsWith("SSL") || p === "QUIC") return "tls";
+  if(p.startsWith("HTTP")) return "http";
+  if(p === "DHCP" || p === "BOOTP" || p === "DHCPV6") return "dhcp";
+  if(p === "EAPOL" || p === "EAP" || p === "RADIUS" || p === "KRB5" || p === "LDAP" || p === "SMB2" || p === "NTLMSSP") return "auth";
+  return "";
+}
+function tableHTML(cols, rows, rowClass = () => ""){
+  return `<div class="tablewrap"><table class="clue-table"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
+    rows.map((r, i) => `<tr class="${rowClass(r, i)}">${r.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function clueHTML(id){
+  const v = clueValue(id);
+  if(typeof v === "string") return `<div class="cluetext">${esc(v)}</div>`;
+  let html = "";
+  if(v.pcap){
+    const rows = v.pcap.map((r, i) => r.length === 7 ? r : [i + 1, ...r]);
+    html += tableHTML(PCAP_COLS, rows, r => "pk " + pcapClass(r[4], r[6]));
+  }
+  if(v.table) html += tableHTML(v.table.columns, v.table.rows);
+  if(v.note) html += `<div class="cluetext note">${esc(v.note)}</div>`;
+  return html;
+}
 const keyClues = () => C().key?.length ? C().key : Object.keys(C().c);
 const seen = id => st.used.includes(id) || st.free.includes(id);
 // A guess is correct if it's the root cause or one of the case's accepted alternatives
@@ -45,33 +83,31 @@ const nearHint = g => (C().near || {})[g];
 const wrongGuesses = () => st.guesses.filter(g => !isCorrect(g)).length;
 const score = () => st.used.length + wrongGuesses();
 const isToday = () => view.kind === "daily" && view.no === todayNo();
-const daysKey = id => `ticketdle:${id}:days`;
-const practiceKey = id => `ticketdle:${id}:practice`;
-const statsKey = () => `ticketdle:${P.id}:stats`;
-
-function loadDays(id){
-  const days = store.get(daysKey(id), {});
-  const legacy = store.get(`ticketdle:${id}:daily`, null);          // pre-archive format: today only
-  if(legacy && !days[legacy.no]){ days[legacy.no] = legacy.st; store.set(daysKey(id), days); }
-  return days;
-}
+// Saved games are keyed by the case's permanent id ("cid"), so content edits can't attach an old
+// game to a different ticket.
+const daysKey = id => `ticketdle:v2:${id}:days`;          // { dayNo: state }  (state.cid = case id)
+const practiceKey = id => `ticketdle:v2:${id}:practice`;  // { caseId: state }
+const statsKey = () => `ticketdle:v2:${P.id}:stats`;
+const loadDays = id => store.get(daysKey(id), {});
 const loadPractice = id => store.get(practiceKey(id), {});
 function save(){
+  st.cid = C().id;
   if(view.kind === "daily"){
     const days = loadDays(P.id); days[view.no] = st; store.set(daysKey(P.id), days);
   } else {
-    const pr = loadPractice(P.id); pr[caseIdx] = st; store.set(practiceKey(P.id), pr);
+    const pr = loadPractice(P.id); pr[C().id] = st; store.set(practiceKey(P.id), pr);
   }
 }
+const savedFor = (s, cid) => (s && s.cid === cid) ? s : null;
 
 // Status of every ticket in the pack, combining practice and daily plays: won > lost > started > new.
 function ticketStatuses(){
   const rank = { new: 0, started: 1, lost: 2, won: 3 };
   const of = s => !s ? "new" : s.won ? "won" : s.done ? "lost" : (s.guesses?.length || s.used?.length) ? "started" : "new";
-  const out = P.cases.map(() => "new");
-  const bump = (i, s) => { if(rank[of(s)] > rank[out[i]]) out[i] = of(s); };
-  for(const [i, s] of Object.entries(loadPractice(P.id))) if(out[i] !== undefined) bump(+i, s);
-  for(const [no, s] of Object.entries(loadDays(P.id))) if(+no <= todayNo()) bump(caseForDay(P, +no), s);
+  const out = P.cases.map(() => "new"), byId = new Map(P.cases.map((c, i) => [c.id, i]));
+  const bump = (i, s) => { if(i !== undefined && rank[of(s)] > rank[out[i]]) out[i] = of(s); };
+  for(const [cid, s] of Object.entries(loadPractice(P.id))) bump(byId.get(cid), s);
+  for(const [no, s] of Object.entries(loadDays(P.id))) if(+no <= todayNo() && s?.cid) bump(byId.get(s.cid), s);
   return out;
 }
 // Random unplayed ticket, never today's daily (so practice can't spoil it).
@@ -120,12 +156,12 @@ function open(next){
   if(view.kind === "daily"){
     view.no = Math.min(Math.max(1, view.no), todayNo());
     caseIdx = caseForDay(P, view.no);
-    st = Object.assign(fresh(), loadDays(P.id)[view.no] || {});
+    st = Object.assign(fresh(), savedFor(loadDays(P.id)[view.no], C().id) || {});
     setUrl({ pack: P.id, day: isToday() ? null : view.no });
   } else {
     caseIdx = view.idx ?? nextNewIndex();
     view.idx = caseIdx;
-    st = Object.assign(fresh(), loadPractice(P.id)[caseIdx] || {});   // resume / show a finished ticket
+    st = Object.assign(fresh(), loadPractice(P.id)[C().id] || {});   // resume / show a finished ticket
     setUrl({ pack: P.id, case: caseIdx + 1 });
   }
   render();
@@ -172,7 +208,7 @@ function render(){
   const order = [...st.used, ...st.free].sort((a, b) => (st.log?.indexOf(a) ?? 0) - (st.log?.indexOf(b) ?? 0));
   $("log").innerHTML = order.reverse().map(id => {
     const free = st.free.includes(id), key = keys.includes(id);
-    return `<div class="entry ${key ? "key" : ""}"><b>&gt; ${esc(action(id).label)}${free ? `<em>revealed by a wrong guess</em>` : ""}${key ? "<em>★ key evidence</em>" : ""}</b>${esc(clueText(id))}</div>`;
+    return `<div class="entry ${key ? "key" : ""}"><b>&gt; ${esc(action(id).label)}${free ? `<em>revealed by a wrong guess</em>` : ""}${key ? "<em>★ key evidence</em>" : ""}</b>${clueHTML(id)}</div>`;
   }).join("");
 
   // guesses, each wrong one followed by the finding it unlocked
@@ -183,7 +219,7 @@ function render(){
     const unlocked = st.unlocks?.[i];
     return `<div class="g ${cls}">${mark} ${esc(d.name)}<small>${near ? "Close: symptom, not cause" : esc(P.categories[d.cat])}</small></div>` +
       (near ? `<div class="unlock hintline"><span>Hint</span>${esc(near)}</div>` : "") +
-      (unlocked ? `<div class="unlock"><span>New finding · ${esc(action(unlocked).label)}</span>${esc(clueText(unlocked))}</div>` : "");
+      (unlocked ? `<div class="unlock"><span>New finding · ${esc(action(unlocked).label)}</span>${clueHTML(unlocked)}</div>` : "");
   }).join("");
   const left = MAX_GUESSES - st.guesses.length;
   $("meter").innerHTML = `<span>🔍 Clues used: <b>${st.used.length}</b></span>` + (st.done
@@ -224,7 +260,7 @@ function renderResult(){
 }
 
 function replay(){
-  const pr = loadPractice(P.id); delete pr[caseIdx]; store.set(practiceKey(P.id), pr);
+  const pr = loadPractice(P.id); delete pr[C().id]; store.set(practiceKey(P.id), pr);
   open({ kind: "practice", idx: caseIdx });
 }
 
@@ -381,7 +417,8 @@ function showStats(){
 // ---------- menu: packs, past dailies, practice ----------
 function showMenu(){
   $("menuPacks").innerHTML = packList.map(p =>
-    `<button class="packbtn" data-pack="${esc(p.id)}" aria-pressed="${p.id === P.id}"><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span><small>${p.cases} tickets</small></button>`).join("");
+    `<button class="packbtn" data-pack="${esc(p.id)}" aria-pressed="${p.id === P.id}" title="${esc(p.blurb)}"><b>${esc(p.title)}</b><small>${p.cases} tickets</small></button>`).join("");
+  $("menuBlurb").textContent = P.blurb;
   $("archiveTitle").textContent = `Daily tickets · ${P.title}`;
   const days = loadDays(P.id), t = todayNo();
   let html = "";
@@ -405,8 +442,18 @@ function showMenu(){
     return `<a class="tk ${status[i]}" href="?pack=${encodeURIComponent(P.id)}&case=${i + 1}" data-case="${i}" ${isDaily ? 'data-daily="1"' : ""} ${current ? 'aria-current="true"' : ""}>
       <span class="n">${i + 1}</span><span class="t">${esc(c.subj)}</span><small>${isDaily ? "Today's daily" : label[status[i]]}</small></a>`;
   }).join("");
+  $("ticketFilter").value = "";
   $("dlgMenu").showModal();
 }
+// Filter the ticket list by subject, sender, topic or status word ("new", "solved", "escalated").
+$("ticketFilter").addEventListener("input", () => {
+  const words = $("ticketFilter").value.toLowerCase().split(/\s+/).filter(Boolean);
+  for(const a of $("ticketList").children){
+    const c = P.cases[+a.dataset.case];
+    const hay = (a.textContent + " " + c.from + " " + (c.topics || []).join(" ")).toLowerCase();
+    a.hidden = !words.every(w => hay.includes(w));
+  }
+});
 $("menuPacks").addEventListener("click", e => {
   const b = e.target.closest("[data-pack]"); if(!b) return;
   $("dlgMenu").close();

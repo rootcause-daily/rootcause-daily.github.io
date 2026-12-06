@@ -72,6 +72,7 @@
   <div class="sheethead"><h2 id="menuTitle">Ticket queue</h2><button class="icon" data-close aria-label="Close">✕</button></div>
   <h3>Pack</h3>
   <div class="packlist" id="menuPacks"></div>
+  <p class="hint" id="menuBlurb"></p>
   <h3 id="archiveTitle">Daily tickets</h3>
   <div class="archive" id="archive"></div>
   <h3 id="ticketsTitle">All tickets</h3>
@@ -79,6 +80,7 @@
     <span class="hint" id="ticketsProgress"></span>
     <button class="primary" id="btnNextNew">Next new ticket</button>
   </div>
+  <input class="tickfilter" id="ticketFilter" type="search" placeholder="Filter tickets (e.g. dns, new, solved)" aria-label="Filter tickets" autocomplete="off">
   <div class="ticketlist" id="ticketList"></div>
   <p class="hint">Only today's daily counts toward your streak. Everything else is practice, and your results are remembered.</p>
 </dialog>

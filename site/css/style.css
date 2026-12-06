@@ -99,7 +99,7 @@ dialog.sheet{margin:0 auto 0 0;height:100%;max-height:100%;max-width:400px;borde
 .sheethead{display:flex;align-items:center;justify-content:space-between}
 .sheethead h2{margin:0}
 dialog h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:18px 0 8px}
-.packlist{display:flex;flex-direction:column;gap:8px}
+.packlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 .packbtn{text-align:left;display:flex;flex-direction:column;gap:2px;padding:10px 12px}
 .packbtn span{font-size:13px;color:var(--muted)}
 .packbtn small{font-size:12px;color:var(--muted)}
@@ -139,3 +139,28 @@ dialog h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var
 .disclaimer a{color:var(--accent)}
 .linkbtn{border:0;background:none;padding:0;color:var(--muted);text-decoration:underline;font-size:12px;margin-left:6px}
 .linkbtn:hover:not(:disabled){color:var(--accent)}
+
+/* findings: text / packet capture / table */
+.entry .cluetext,.unlock .cluetext{white-space:pre-wrap}
+.cluetext.note{margin-top:4px;opacity:.85}
+.tablewrap{overflow-x:auto;white-space:normal;margin:2px 0;max-width:100%}
+.clue-table{border-collapse:collapse;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-width:100%}
+.clue-table th{text-align:left;font-weight:600;padding:3px 8px;border-bottom:1px solid rgba(127,127,127,.45);white-space:nowrap}
+.clue-table td{padding:2px 8px;white-space:nowrap;vertical-align:top}
+.clue-table td:last-child{white-space:pre-wrap;min-width:16em}
+.entry .clue-table{color:#dfe6ee}
+/* Wireshark-style row colouring; translucent so it works on the dark terminal and on the page */
+.pk.syn{background:rgba(160,160,160,.22)}
+.pk.rst{background:rgba(230,60,60,.35)}
+.pk.bad{background:rgba(10,10,10,.75);color:#ff8a80}
+.pk.dns{background:rgba(90,160,255,.22)}
+.pk.arp{background:rgba(250,210,70,.28)}
+.pk.icmp{background:rgba(255,120,200,.24)}
+.pk.tls{background:rgba(170,130,255,.25)}
+.pk.http{background:rgba(90,210,120,.24)}
+.pk.dhcp{background:rgba(80,200,200,.22)}
+.pk.auth{background:rgba(255,160,60,.22)}
+
+.packbtn b{font-size:14px;line-height:1.25}
+.tickfilter{width:100%;font:inherit;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:6px}
+.tk[hidden]{display:none}
