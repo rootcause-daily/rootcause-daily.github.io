@@ -37,8 +37,16 @@ def make_server(port=8000, quiet=False):
 
 
 if __name__ == "__main__":
-    port = next((int(a) for a in sys.argv[1:] if a.isdigit()), 8000)
-    srv = make_server(port)
+    wanted = next((int(a) for a in sys.argv[1:] if a.isdigit()), 8000)
+    srv = None
+    for port in range(wanted, wanted + 20):
+        try:
+            srv = make_server(port)
+            break
+        except OSError:
+            print(f"Port {port} is already in use, trying {port + 1}…")
+    if srv is None:
+        sys.exit(f"No free port between {wanted} and {wanted + 19}. Stop the other server or pick a port: python3 tools/serve.py 9000")
     print(f"Ticketdle dev server: http://localhost:{port}/  (Ctrl+C to stop)")
     try:
         srv.serve_forever()
