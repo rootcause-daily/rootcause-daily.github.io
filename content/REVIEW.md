@@ -34,3 +34,17 @@ Writers flag details they weren't certain of. Check these before using the ticke
   98/99/100 GB quota tiers; LDAP 49 sub-code 532; Kerberos 0x17/0x18/0x12/0x25.
 - Nit: hd-0143 (Realtek audio driver) uses a US date format while other tickets use DD/MM.
 - Domain-typo case uses fabrikam.example vs fabirkam.example; ".example" never resolves in reality.
+
+## Helpdesk (helpdesk-c)
+- Windows `ping 0.0.0.0` → "PING: transmit failed. General failure." (believed correct).
+- Client Kerberos: System log Security-Kerberos Event 3, "Error Code: 0x25 KRB_AP_ERR_SKEW".
+- NPS Event 6273 reason code 48 ("did not match any configured network policy").
+- Exchange Online message trace rows and the 2-day moderation expiry are realistic paraphrases, not exact output.
+- Office licensing: "Disabled 30 days after expiry" lifecycle; ended Visio trial → view-only (unverified);
+  work install activated with a personal M365 Family account (believed possible).
+- RD Gateway, Outlook certificate alert and Access "placed in a state" messages quoted from memory.
+- Clock-skew web server case assumes Kerberos-only (NTLM disabled), stated in the case.
+- HP 49.4C02 is real; other printer firmware notes and vendor console text are invented (unnamed vendors).
+- Fibre optics: -4 dBm normal vs -14.9 dBm bad for 10GBASE-SR is approximate.
+- Writer notes several words had to be kept out of tickets (e.g. "activation", "office", "raid"); adding look-alikes
+  for those would allow more natural wording.

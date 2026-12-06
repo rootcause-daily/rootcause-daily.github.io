@@ -5282,6 +5282,1772 @@
    "near": {
     "hdd_wrong_otp_entry": "She only has one entry on that phone. Compare the phone's clock with real time."
    }
+  },
+  {
+   "id": "hd-0167",
+   "dx": "rogue_dhcp",
+   "from": "Site manager, Building project",
+   "subj": "Site office laptops on and off the network",
+   "body": "We have a temporary site office (portacabin) linked to the main building. Since the electricians came, our laptops sometimes get on the network and sometimes only get 'no internet'. Unplugging and replugging sometimes helps.",
+   "c": {
+    "remote": {
+     "pcap": [
+      [
+       "0.000000",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Discover - Transaction ID 0x5e1a77c2"
+      ],
+      [
+       "0.002911",
+       "192.168.10.1",
+       "255.255.255.255",
+       "DHCP",
+       590,
+       "DHCP Offer    - Transaction ID 0x5e1a77c2"
+      ],
+      [
+       "0.041877",
+       "10.50.0.10",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Offer    - Transaction ID 0x5e1a77c2"
+      ],
+      [
+       "0.042310",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Request  - Transaction ID 0x5e1a77c2"
+      ],
+      [
+       "0.045002",
+       "192.168.10.1",
+       "255.255.255.255",
+       "DHCP",
+       590,
+       "DHCP ACK      - Transaction ID 0x5e1a77c2"
+      ]
+     ],
+     "note": "Wireshark on a site laptop during ipconfig /renew, filter 'dhcp'."
+    },
+    "ipcfg": "Bad state: IPv4 192.168.10.100, gateway 192.168.10.1, DHCP Server 192.168.10.1.\nGood state: 10.50.14.77, gateway 10.50.0.1, DHCP Server 10.50.0.10.",
+    "change": "\"The electricians put in a little box to get more network sockets for their gear.\"",
+    "svc": "Switch port feeding the portacabin: the MAC behind 192.168.10.1 belongs to a consumer networking brand, connected through one of its LAN ports."
+   },
+   "key": [
+    "remote",
+    "ipcfg"
+   ],
+   "why": "Two DHCP servers answer every request: the real one (10.50.0.10) and the electricians' small router (192.168.10.1), which replies faster. Laptops that take its offer end up on a private network that goes nowhere. Remove the device (or turn its DHCP off and use it as a plain switch) and enable DHCP snooping on the uplink.",
+   "lesson": "Two DHCP Offers for one Discover means two DHCP servers. Identify the extra one by IP and MAC, and enable DHCP snooping so only trusted ports can send offers.",
+   "topics": [
+    "Networking",
+    "DHCP"
+   ],
+   "near": {
+    "dhcp_exhausted": "The real server does make an offer; the laptop accepts a different one."
+   }
+  },
+  {
+   "id": "hd-0168",
+   "dx": "office_activation",
+   "from": "Jana Fischer, Marketing",
+   "subj": "Excel shows a problem with my account since my name change",
+   "body": "I got married and IT changed my name and email address last week. Since then Word and Excel show a yellow bar about my account, and when I click it, it asks for my old email address, which doesn't exist any more.",
+   "c": {
+    "error": "\"'ACCOUNT ERROR  There's a problem with your account. To fix it, please sign in again.'\"",
+    "remote": "Excel > File > Account: 'Belongs to: jana.weber@corp.example'. Trying to sign in with that name: 'We couldn't find an account with that username.'",
+    "ad": "UPN changed on 28 Nov from jana.weber@ to jana.fischer@corp.example (old address kept as an email alias). Licence: Microsoft 365 E3, assigned, unchanged.",
+    "others": "\"Teams and Outlook picked up my new name straight away.\""
+   },
+   "key": [
+    "remote",
+    "ad"
+   ],
+   "why": "Office is still activated under her old UPN, which no longer exists as a sign-in name. The licence moved with her account; Office just holds the old identity. Sign out under File > Account and sign back in with the new UPN.",
+   "lesson": "After a UPN change, Office can cling to the old sign-in name. Sign out of Office and back in with the new UPN before chasing licences.",
+   "topics": [
+    "Microsoft 365",
+    "Licensing"
+   ],
+   "near": {
+    "license": "Her licence is assigned and unchanged. Office is asking for a different account name."
+   }
+  },
+  {
+   "id": "hd-0169",
+   "dx": "display_cable",
+   "from": "Facilities, Boardroom bookings",
+   "subj": "Boardroom TV keeps blacking out during presentations",
+   "body": "When people plug into the boardroom table connector, the big TV shows their laptop, then goes black for a few seconds every minute or so, sometimes with little white sparkles. Very embarrassing in front of the board.",
+   "c": {
+    "others": "\"Every laptop does it, Macs and Windows ones.\"",
+    "remote": "Laptop display settings: 3840x2160 at 60 Hz to the TV. Changed to 1920x1080 at 60 Hz: picture rock solid for 30 minutes.",
+    "chg": "AV project closed 3 weeks ago: 'Replace 1080p projector with 85-inch 4K TV. Re-use the existing 15 m HDMI run under the floor (labelled High Speed, installed 2014).'",
+    "svc": "The TV's built-in media player plays a 4K test video from USB perfectly."
+   },
+   "key": [
+    "remote",
+    "chg"
+   ],
+   "why": "4K at 60 Hz needs about 18 Gbit/s, but the old under-floor lead was only certified for 10.2 Gbit/s, and over 15 m it can't carry the signal cleanly. Bit errors show up as sparkles and the TV drops the link. At 1080p it copes. Replace it with a Premium/Ultra High Speed certified lead (or an active/fibre HDMI cable for that length).",
+   "lesson": "Sparkles and periodic blackouts that disappear at a lower resolution mean the cable can't carry the bandwidth. Check the cable's certification whenever the display is upgraded.",
+   "topics": [
+    "Hardware",
+    "AV",
+    "Displays"
+   ],
+   "near": {
+    "gpu_failing": "Every laptop does it, Mac and Windows alike. Look at what they all share on the way to the TV."
+   }
+  },
+  {
+   "id": "hd-0170",
+   "dx": "cert_expired",
+   "from": "Remote staff (several)",
+   "subj": "Remote desktop from home: identity can't be verified",
+   "body": "Everyone working from home today gets a warning when going through the remote desktop gateway to our office PCs. Some people clicked through anyway and it still fails. People in the office are fine.",
+   "c": {
+    "error": "\"'This computer can't verify the identity of the RD Gateway \"rdg.corp.example\". It's not safe to connect to servers that can't be identified. Contact your network administrator for assistance.'\"",
+    "svc": "Certificate presented by rdg.corp.example: CN=rdg.corp.example, issued by a public CA, NotAfter 05 Dec 2026 23:59:59 UTC. A renewed certificate was imported into the server's store last week, but RD Gateway Manager > Properties > SSL Certificate still points at the old one.",
+    "clock": "Home users' PCs show the correct date and time.",
+    "others": "Only connections through the gateway. Office users connect directly to their PCs."
+   },
+   "key": [
+    "svc",
+    "error"
+   ],
+   "why": "The gateway is still presenting yesterday's certificate, which expired at midnight. The renewal was imported but never selected in RD Gateway Manager, so clients refuse it. Select the new certificate in the gateway properties (and restart the service).",
+   "lesson": "Renewing a certificate isn't finished until every service that uses it is switched to the new one. Check what the service actually presents, not just what's in the store.",
+   "topics": [
+    "PKI",
+    "Remote Desktop"
+   ],
+   "near": {
+    "hdc_cert_chain": "The chain is complete. The certificate being presented is simply past its expiry date.",
+    "mitm": "It's the company's own certificate, just out of date."
+   }
+  },
+  {
+   "id": "hd-0171",
+   "dx": "cryptominer",
+   "from": "Building manager",
+   "subj": "Workstation in design studio roaring all night",
+   "body": "Security say one of the big computers in the design studio is howling every night with the fans at full blast, and the room is warm in the morning. In the daytime it's quiet. It's Ezra's, and he leaves at 5.",
+   "c": {
+    "res": "Remote check at 23:40: GPU 99% utilisation, 81 C. CPU 12%. Busy process: 'nvcontainer-helper.exe' in C:\\Users\\Public\\Libraries\\ (not a driver location). At 11:00 the next day the process isn't running.",
+    "logs": "Task Scheduler: task 'GPU Driver Telemetry' starts the helper at 19:00 and kills it at 07:00, created 14 Nov under ezra.k. Firewall log: outbound TCP 4444 to 198.51.100.200 from that process all night.",
+    "change": "\"Mid-November I installed a free 'render accelerator' plug-in I found on a forum.\"",
+    "svc": "Render farm queue: no jobs submitted from Ezra's workstation outside office hours."
+   },
+   "key": [
+    "res",
+    "logs"
+   ],
+   "why": "The 'render accelerator' installed a GPU miner that a scheduled task runs only at night, when nobody notices the noise. It sits outside any driver folder and talks to an external pool all night, and there are no legitimate render jobs. Isolate the machine, remove it, reset credentials and block the plug-in source.",
+   "lesson": "A GPU working hard when nobody is and no jobs are queued: find the process, its path and how it starts. Miners hide in schedules and fake driver names.",
+   "topics": [
+    "Security",
+    "Windows"
+   ],
+   "near": {
+    "hdc_av_scan": "An antivirus scan doesn't use the GPU, live in a public folder or talk to port 4444 all night."
+   }
+  },
+  {
+   "id": "hd-0172",
+   "dx": "clock_skew",
+   "from": "Chiara, Business Development",
+   "subj": "Back from Singapore and my laptop won't let me in",
+   "body": "Back from a trip to Singapore. Since I docked this morning I can't log on to my laptop, it gives an error, and Teams says sign-in failed too. My password is fine on my phone.",
+   "c": {
+    "error": "\"'There is a time and/or date difference between the client and server.'\"",
+    "clock": "Laptop shows 09:05, time zone (UTC+08:00) Singapore, which is 01:05 UTC. DC01: 08:06 UTC (09:06 local, UTC+01:00). Difference about 7 hours. 'Set time automatically' is off.",
+    "change": "\"In Singapore I switched off automatic time and changed the clock. When I got back I just put the hours back to our time.\"",
+    "ad": "Account enabled, not locked, password changed 10 days ago."
+   },
+   "key": [
+    "clock",
+    "error"
+   ],
+   "why": "Kerberos compares times in UTC. She set the displayed time back but left the time zone on Singapore, so the laptop's UTC clock is 7 hours wrong, far beyond the 5-minute tolerance. Set the correct time zone, turn automatic time back on and resync (w32tm /resync).",
+   "lesson": "Clocks are compared in UTC. A laptop that shows the right local time in the wrong time zone is hours off as far as Kerberos and certificates are concerned.",
+   "topics": [
+    "Active Directory",
+    "Kerberos"
+   ],
+   "near": {
+    "pw_expired": "The error is explicitly about time and date, and her password works on her phone.",
+    "totp_clock": "No authenticator codes are involved; it's the laptop's own clock talking to the domain controller."
+   }
+  },
+  {
+   "id": "hd-0173",
+   "dx": "outlook_profile",
+   "from": "Victor, Warehouse",
+   "subj": "Outlook: 'Cannot start Microsoft Outlook'",
+   "body": "Outlook won't open at all on the warehouse office PC. It says it cannot start, something about a set of folders. Three of us use this PC with our own logins and the other two are fine.",
+   "c": {
+    "error": "\"'Cannot start Microsoft Outlook. Cannot open the Outlook window. The set of folders cannot be opened. The information store could not be opened.'\"",
+    "remote": "outlook.exe /safe: same error, so not an add-in. Renamed Victor's OST so Outlook would build a new one: same error. New mail profile 'Victor2' in Control Panel > Mail: Outlook opens and the mailbox syncs.",
+    "svc": "Victor's mailbox opens fine in Outlook on the web and is at 31% of quota.",
+    "change": "\"It crashed when the electricity went off in the storm last Thursday.\""
+   },
+   "key": [
+    "remote"
+   ],
+   "why": "Victor's Outlook profile was damaged when the PC lost power while Outlook was running. Safe mode rules out add-ins, a new OST rules out the cache, the mailbox works online, and a brand-new profile works. Make the new profile the default and delete the old one.",
+   "lesson": "Work through Outlook's layers: /safe (add-ins), new OST (cache), new profile (configuration), web access (mailbox). The first layer that fixes it is the faulty one.",
+   "topics": [
+    "Outlook"
+   ],
+   "near": {
+    "ost_corrupt": "A fresh OST didn't help. Something above the cache file is broken.",
+    "outlook_addin": "Safe mode fails exactly the same way."
+   }
+  },
+  {
+   "id": "hd-0174",
+   "dx": "subscription_lapsed",
+   "from": "Process Engineering team lead",
+   "subj": "Visio opens in view-only for the whole team",
+   "body": "All six of us in Process Engineering can only view our diagrams since Monday. The edit buttons are gone. We've used Visio for a month without problems.",
+   "c": {
+    "svc": "Admin center > Billing > Your products: 'Visio Plan 2 (Trial), 25 licences, Expired: trial ended 30 Nov 2026'. No paid Visio product in the tenant.",
+    "chg": "Procurement ticket PRC-1182 'Buy Visio Plan 2 x6 before the trial ends': waiting for approval since 12 Nov.",
+    "ad": "Each of the six users still shows 'Visio Plan 2 (Trial)' as assigned.",
+    "others": "\"Only the six Visio users. Word, Excel and Outlook are fine.\""
+   },
+   "key": [
+    "svc",
+    "chg"
+   ],
+   "why": "The team was running on a 30-day trial that ended on 30 Nov, and the purchase was stuck in approval. The licences still look assigned, but the product behind them has lapsed, so Visio drops to view-only. Buy the subscription and assign the new licences.",
+   "lesson": "When a whole group loses the same app on the same day, check the product behind their licences, especially trial end dates.",
+   "topics": [
+    "Microsoft 365",
+    "Licensing"
+   ],
+   "near": {
+    "license": "The licences are still assigned. Check the state of the product they come from."
+   }
+  },
+  {
+   "id": "hd-0175",
+   "dx": "hosts_file",
+   "from": "Lars, Mechanical Design",
+   "subj": "CAD says no licences available, only for me",
+   "body": "Since we moved to the new licence server last week, my CAD software says 'Cannot connect to license server'. Everyone else in Design got their licence fine. I've already reinstalled the software.",
+   "c": {
+    "dns": "nslookup lic01.corp.example -> 10.30.1.25 (the new licence server).",
+    "ping": "ping lic01 -> Pinging lic01.corp.example [10.30.9.4] with 32 bytes of data: Request timed out.",
+    "remote": "C:\\Windows\\System32\\drivers\\etc\\hosts contains:\n10.30.9.4   lic01 lic01.corp.example   # vendor support session 2025",
+    "svc": "LIC01 (10.30.1.25): licence service running, 12 of 20 seats in use.",
+    "others": "\"Everyone else in Design is fine.\""
+   },
+   "key": [
+    "dns",
+    "ping",
+    "remote"
+   ],
+   "why": "A vendor support session last year added a hosts entry pinning lic01 to a temporary address. DNS has the new server, but Windows checks the hosts file first, so only Lars's PC goes to the dead address. Remove the line.",
+   "lesson": "Reinstalling an app never fixes name resolution. When one PC reaches the wrong IP, compare nslookup with ping and read the hosts file.",
+   "topics": [
+    "Networking",
+    "Name resolution"
+   ],
+   "near": {
+    "dns_record": "DNS returns the new server correctly; this PC never asks DNS for that name."
+   }
+  },
+  {
+   "id": "hd-0176",
+   "dx": "group_missing",
+   "from": "Tomasz, Logistics",
+   "subj": "Work-from-home login rejected",
+   "body": "First time trying to work from home. The remote access app says the server refused my login. I'm definitely typing the right password, I just logged into webmail with it.",
+   "c": {
+    "logs": "NPS01 Security log, Event 6273: Network Policy Server denied access to a user.\n  User: CORP\\t.nowak\n  Reason Code: 48\n  Reason: The connection request did not match any configured network policy.",
+    "svc": "NPS network policy 'Remote Access VPN': conditions Windows Groups = CORP\\SG-VPN-Users and NAS Port Type = Virtual (VPN). Access permission: Grant.",
+    "ad": "t.nowak: enabled, not locked, password changed 2 days ago. Member of Domain Users, SG-Logistics. Not in SG-VPN-Users.",
+    "others": "\"Everyone else in Logistics who works from home gets in.\""
+   },
+   "key": [
+    "logs",
+    "svc",
+    "ad"
+   ],
+   "why": "The only VPN policy on the NPS server requires membership of SG-VPN-Users. Tomasz isn't a member, so his request matches no policy and is denied (reason code 48), even though his password is correct. Add him to the group.",
+   "lesson": "NPS Event 6273 tells you why: reason 48 means no network policy matched. Check the policy's conditions, which are usually a group membership.",
+   "topics": [
+    "VPN",
+    "NPS",
+    "Active Directory"
+   ],
+   "near": {
+    "pw_expired": "His password works for webmail and NPS says no policy matched, not that the credentials were bad.",
+    "vpn_client_cert": "This VPN uses username and password; NPS rejected him on policy conditions."
+   }
+  },
+  {
+   "id": "hd-0177",
+   "dx": "mail_rule",
+   "from": "Hugo, Sales",
+   "subj": "Customers say they emailed me but I get nothing",
+   "body": "Three customers this week told me they sent me quote requests and never heard back. Internal emails reach me fine. My junk folder is empty. Am I being ignored by the system?",
+   "c": {
+    "logs": {
+     "table": {
+      "columns": [
+       "Time",
+       "Event",
+       "Detail"
+      ],
+      "rows": [
+       [
+        "Mon 09:12",
+        "Receive",
+        "From buyer@customer.example to hugo.b@corp.example"
+       ],
+       [
+        "Mon 09:12",
+        "Transport rule",
+        "Rule 'Review - HB external mail' matched: redirect the message to compliance-review@corp.example"
+       ],
+       [
+        "Mon 09:12",
+        "Deliver",
+        "Delivered to compliance-review@corp.example"
+       ]
+      ]
+     },
+     "note": "Message trace for one of the customer emails."
+    },
+    "chg": "CHG-3902 (March): temporary redirect of Hugo's external mail for a compliance review. Close-out task 'remove rule' was never done.",
+    "svc": "Hugo's mailbox: no inbox rules, no forwarding set, 22% of quota.",
+    "others": "Only mail from outside the company is affected."
+   },
+   "key": [
+    "logs",
+    "chg"
+   ],
+   "why": "A temporary mail flow rule from a review in March still redirects all of Hugo's external mail to another mailbox. It never reaches him and the senders get no bounce. Remove the rule (with the approval of whoever owns the review) and hand the redirected mail back.",
+   "lesson": "Temporary mail flow rules need an expiry date or a close-out check. A message trace shows exactly which rule touched a message.",
+   "topics": [
+    "Exchange Online",
+    "Mail flow"
+   ],
+   "near": {
+    "hdc_inbox_rule": "Hugo has no inbox rules or forwarding. The redirect happens in the organisation's mail flow.",
+    "spf_fail": "Nothing was junked or quarantined; the trace shows the message delivered, just to someone else."
+   }
+  },
+  {
+   "id": "hd-0178",
+   "dx": "ssh_key_unauth",
+   "from": "CI pipeline (Ansible)",
+   "subj": "Nightly patch playbook fails on one host",
+   "body": "Pipeline 'patch-linux' failed last night: 1 host unreachable out of 42 (app14). The other 41 patched fine. app14 was rebuilt on Tuesday.",
+   "c": {
+    "logs": "TASK [Gathering Facts]\nfatal: [app14]: UNREACHABLE! => {\"changed\": false, \"msg\": \"Failed to connect to the host via ssh: svc_ansible@app14: Permission denied (publickey,gssapi-keyex,gssapi-with-mic).\", \"unreachable\": true}",
+    "svc": "On app14: user svc_ansible exists (created by the new build template), but /home/svc_ansible/.ssh/ does not exist. The old runbook's 'deploy automation key' step wasn't done.",
+    "chg": "Tuesday: app14 rebuilt from the new OS image. Ticket note: 'removed old known_hosts entry for app14 on the CI runner'.",
+    "ping": "app14 replies; port 22 open, normal SSH banner."
+   },
+   "key": [
+    "logs",
+    "svc"
+   ],
+   "why": "The rebuild created the service account but not its authorized_keys, so the server rejects the pipeline's key. The host key change was already handled. Deploy the automation public key (and add that step to the build template).",
+   "lesson": "A rebuild changes two SSH things: the server's host key (fixed on the client in known_hosts) and the server's authorized_keys (gone). 'Permission denied (publickey)' is the second one.",
+   "topics": [
+    "Linux",
+    "SSH",
+    "Automation"
+   ],
+   "near": {
+    "ssh_hostkey": "The known_hosts entry was already updated. The error is now the server refusing the key.",
+    "firewall_rule": "Port 22 answers with a normal banner."
+   }
+  },
+  {
+   "id": "hd-0179",
+   "dx": "bad_cable",
+   "from": "Several users, East wing",
+   "subj": "East wing: files and Teams calls terrible since Friday",
+   "body": "Everyone in the east wing has slow file access and Teams calls keep freezing since Friday. The west wing is fine. We all use different PCs, so it can't be our computers.",
+   "c": {
+    "svc": "SW-EAST-1 uplink Te1/1/1 (fibre to core): 18,934 input errors, 18,934 CRC. Optical Rx power -14.9 dBm (this link normally reads about -4 dBm). Access ports to PCs: clean.",
+    "ping": "From an east-wing PC to the core: 6% loss. Between two east-wing PCs: 0% loss.",
+    "chg": "Friday: electricians worked in the east comms cupboard; the fibre patch lead to the core was unplugged and replugged to move a cable tray.",
+    "res": "Sampled east-wing PCs: CPU, RAM and disk normal."
+   },
+   "key": [
+    "svc",
+    "ping"
+   ],
+   "why": "The fibre patch lead on the east wing's uplink was disturbed and replugged without cleaning, so too little light gets through and frames are corrupted (CRC errors, low Rx power). Traffic inside the wing is fine; everything leaving it suffers. Clean or replace the patch lead and connectors.",
+   "lesson": "If a whole area suffers but local traffic is fine, check the uplink's error counters and optical levels. Clean fibre connectors every time they're unplugged.",
+   "topics": [
+    "Networking",
+    "Fibre"
+   ],
+   "near": {
+    "stp_loop": "There's no storm: traffic inside the wing is clean and only the uplink drops frames.",
+    "wrong_vlan": "Everyone has the right addresses and reaches everything, just with loss on the way out."
+   }
+  },
+  {
+   "id": "hd-0180",
+   "dx": "raid_degraded",
+   "from": "Monitoring + App team",
+   "subj": "All VMs on HV02 sluggish since 3 a.m.",
+   "body": "Every VM on host HV02 has been slow since about 3 a.m. Database queries that took 2 seconds take 20. VMs on HV01 and HV03 are fine. CPU and RAM on HV02 look normal.",
+   "c": {
+    "res": "HV02: CPU 22%, RAM 64%. Physical disk latency average 95 ms (normally 4 ms), queue length 40+.",
+    "logs": "Storage controller log: 03:02 Physical Disk 1:4 state changed to Failed. 03:03 Hot spare Physical Disk 1:7 assigned to Virtual Disk 0. 03:03 Rebuild started on Physical Disk 1:7.",
+    "svc": "Virtual Disk 0 (RAID 6, 8 disks): Degraded. Rebuild 38% complete, about 7 hours remaining.",
+    "remote": "SQL VM wait statistics: PAGEIOLATCH_SH dominates; no blocking sessions."
+   },
+   "key": [
+    "svc",
+    "logs",
+    "res"
+   ],
+   "why": "A disk failed at 03:02 and the hot spare took over. While the array rebuilds it is degraded and every disk is busy reconstructing data, so I/O latency for all VMs on the host is many times normal. Let the rebuild finish (move heavy jobs or VMs if needed) and replace the failed disk so there's a spare again.",
+   "lesson": "While an array rebuilds it is degraded and slow. Check controller status before tuning the application, and replace failed disks promptly to restore the spare.",
+   "topics": [
+    "Storage",
+    "Virtualization"
+   ],
+   "accept": [
+    "failed_disk"
+   ],
+   "near": {
+    "db_blocking": "No blocking sessions. SQL is waiting on disk reads."
+   }
+  },
+  {
+   "id": "hd-0181",
+   "dx": "file_locked",
+   "from": "Ivana, Accounts Payable",
+   "subj": "Bank file import fails every time today",
+   "body": "When I import today's bank file into the accounting system it fails straight away. Yesterday was fine. I need payments out before 2pm!",
+   "c": {
+    "error": "\"'Import failed: The process cannot access the file '\\\\files01\\finance\\bank\\stmt_20261206.csv' because it is being used by another process.'\"",
+    "svc": "FILES01 Open Files: \\finance\\bank\\stmt_20261206.csv, Accessed By jnovak, Open Mode Write+Read (Excel), open since 09:12.",
+    "others": "\"Jan likes to check the bank file in Excel before I import it.\"",
+    "remote": "Ivana can open, copy and edit other files in \\finance\\bank, so her permissions are fine."
+   },
+   "key": [
+    "svc",
+    "error"
+   ],
+   "why": "Excel opens a CSV with a write lock, so while Jan has it open the accounting system can't open it for import. Ask Jan to close it, and in future have him check a copy or open it read-only.",
+   "lesson": "'Being used by another process' on a network file: check Open Files on the file server to see who holds it before rebooting your own PC.",
+   "topics": [
+    "Windows Server",
+    "File shares"
+   ],
+   "near": {
+    "group_missing": "She can open and edit other files in the same folder; the error names a process, not missing rights."
+   }
+  },
+  {
+   "id": "hd-0182",
+   "dx": "mail_rule",
+   "from": "Comms team",
+   "subj": "All-staff newsletter never went out",
+   "body": "We sent the monthly newsletter to all-staff@ on Tuesday from the Comms mailbox and nobody got it. This morning we got a 'not delivered' email back. Last month it worked fine.",
+   "c": {
+    "error": "\"The returned email says the message to all-staff wasn't approved in time and has expired.\"",
+    "logs": {
+     "table": {
+      "columns": [
+       "Time",
+       "Event",
+       "Detail"
+      ],
+      "rows": [
+       [
+        "Tue 10:14",
+        "Receive",
+        "From comms@corp.example to all-staff@corp.example"
+       ],
+       [
+        "Tue 10:14",
+        "Transport rule",
+        "Rule 'All-staff needs approval': forward the message for approval to k.marsh@corp.example"
+       ],
+       [
+        "Tue 10:14",
+        "Defer",
+        "Awaiting moderator approval"
+       ],
+       [
+        "Thu 10:14",
+        "Fail",
+        "Moderation request expired; NDR sent to sender"
+       ]
+      ]
+     },
+     "note": "Message trace for the newsletter."
+    },
+    "chg": "CHG-4520 (October): the Comms director asked that all-staff mail needs approval; mail flow rule added with a single approver, Katrin Marsh.",
+    "others": "\"Katrin is on parental leave since 1 December.\""
+   },
+   "key": [
+    "logs",
+    "chg"
+   ],
+   "why": "A mail flow rule sends anything addressed to all-staff@ to Katrin for approval. She is on leave, nobody approved it, and moderation requests expire after 2 days, so the newsletter was dropped with an expiry NDR. Add a backup approver (or change the approver) and resend.",
+   "lesson": "Messages that sit for days and then 'expire' were usually waiting for someone's approval. Every rule that needs a human needs a deputy.",
+   "topics": [
+    "Exchange Online",
+    "Mail flow"
+   ],
+   "near": {
+    "recipient_typo": "all-staff@ exists and accepted the message; something held it for approval first."
+   }
+  },
+  {
+   "id": "hd-0183",
+   "dx": "vpn_client_cert",
+   "from": "Ravi (external contractor)",
+   "subj": "Remote access stopped working on my anniversary",
+   "body": "I've been contracting for you for exactly one year today and the remote access tool stopped working this morning. It was fine last night. Nothing changed on my side.",
+   "c": {
+    "error": "\"The OpenVPN log on my laptop says 'TLS Error: TLS handshake failed' and then it retries forever.\"",
+    "logs": "vpn01 /var/log/openvpn.log:\n203.0.113.88:51522 VERIFY ERROR: depth=0, error=certificate has expired: CN=contractor-ravi\n203.0.113.88:51522 TLS Error: TLS handshake failed",
+    "svc": "openssl x509 -in contractor-ravi.crt -noout -enddate\nnotAfter=Dec  6 07:12:44 2026 GMT\n(contractor certificates are issued for 365 days)",
+    "clock": "Ravi's laptop and vpn01 both on correct time.",
+    "ad": "Contract end date in HR: 31 Mar 2027. Account active."
+   },
+   "key": [
+    "logs",
+    "svc"
+   ],
+   "why": "Each contractor's VPN profile contains a personal certificate valid for 365 days. Ravi's expired this morning, so the VPN server refuses the TLS handshake. Issue a new certificate and profile, and track expiry dates against contract end dates.",
+   "lesson": "'TLS handshake failed' on the user's side is vague; the server's log says why. Certificates issued for a year expire on the anniversary, so track them.",
+   "topics": [
+    "VPN",
+    "PKI"
+   ],
+   "near": {
+    "cert_expired": "Close, but the server's certificate is fine. The log names whose certificate expired."
+   }
+  },
+  {
+   "id": "hd-0184",
+   "dx": "monitor_input",
+   "from": "Olu, Accounts",
+   "subj": "New laptop, big screen just goes to sleep",
+   "body": "IT swapped my old laptop for a new one with a dock yesterday. The laptop's own screen works but the big screen shows a message for a second and then goes into power saving. The old laptop worked with it fine.",
+   "c": {
+    "error": "\"It flashes 'HDMI - No Signal' and then 'Entering power saving mode'.\"",
+    "remote": "Display settings: Windows sees two displays, the built-in panel and a 27-inch monitor (model name read correctly) on DisplayPort through the dock, extended desktop at 2560x1440. The old laptop's HDMI lead is still plugged into the monitor, going nowhere.",
+    "chg": "Laptop refresh for Olu: new laptop and USB-C dock. Dock connected to the monitor's DisplayPort input.",
+    "svc": "Dock firmware current. Six other desks with the same dock and monitor model work."
+   },
+   "key": [
+    "error",
+    "remote"
+   ],
+   "why": "The monitor is fixed on its HDMI input (auto-select is off), which was right for the old laptop. The dock feeds the DisplayPort input. Windows still detects the monitor because its details (EDID) are readable over the DisplayPort lead, but the panel is showing HDMI. Select DisplayPort or turn on automatic input selection.",
+   "lesson": "Windows detecting a monitor doesn't mean the monitor is showing that input. 'No signal' naming a different input than the one in use is an input setting.",
+   "topics": [
+    "Hardware",
+    "Displays"
+   ],
+   "near": {
+    "hdc_dock": "The dock is working and Windows sees the monitor through it. Read which input the monitor says has no signal."
+   }
+  },
+  {
+   "id": "hd-0185",
+   "dx": "printer_firmware",
+   "from": "Office manager, Floor 4",
+   "subj": "Floor 4 printer dead every Monday",
+   "body": "Every Monday morning the printer on floor 4 shows offline and nobody can print until someone turns it off and on again. The rest of the week it's fine. It's been like this since about September.",
+   "c": {
+    "ping": "Monday 08:30: ping prn-f4 (10.20.4.30): Request timed out. At the printer: panel wakes when touched, shows Ready and IP 10.20.4.30.",
+    "svc": "Switch: link up on Gi1/0/12, the printer's MAC is learned, no errors. DHCP reservation for 10.20.4.30 unchanged.",
+    "chg": "September: Facilities enabled 'Deep Sleep after 1 hour' on all printers to save energy. This printer runs firmware 2.1.4 (2022). Vendor release notes for 2.3.0: 'Fixed: network becomes unresponsive after waking from deep sleep.'",
+    "remote": "After turning it off and on: ping replies within a minute and the queue prints immediately."
+   },
+   "key": [
+    "chg",
+    "ping",
+    "svc"
+   ],
+   "why": "Since deep sleep was turned on, the old firmware's network stack doesn't recover after a long sleep like a weekend. The link is up and the address is right, but the printer stops answering. Update the firmware (or turn off deep sleep until then).",
+   "lesson": "A device that recovers after a restart but fails on a pattern (weekends, after sleep) points at firmware. Read the vendor's release notes.",
+   "topics": [
+    "Printing"
+   ],
+   "near": {
+    "printer_ip": "Same reserved address before and after; restarting fixes it without any IP change.",
+    "queue_paused": "The queue isn't paused; the printer itself doesn't answer the network."
+   }
+  },
+  {
+   "id": "hd-0186",
+   "dx": "bad_cable",
+   "from": "Reception",
+   "subj": "Copier keeps disappearing for everyone",
+   "body": "Several times a day the big copier in reception shows as offline on everyone's PC, then comes back after 10 minutes on its own. Scan to email fails too when it happens. The engineer was here last month.",
+   "c": {
+    "ping": "ping -t copier01 (10.20.0.45): bursts of 'Request timed out' every few minutes, 22% loss overall.",
+    "svc": "Switch log for Gi1/0/9 (copier):\n%LINK-3-UPDOWN: Interface GigabitEthernet1/0/9, changed state to down\n%LINK-3-UPDOWN: Interface GigabitEthernet1/0/9, changed state to up\n(31 times today). show interfaces Gi1/0/9: 412 CRC.",
+    "change": "\"The engineer moved the copier to make room for a filing cabinet. The network lead is pulled really tight now.\"",
+    "ipcfg": "copier01 keeps its reserved address 10.20.0.45; DNS record correct.",
+    "remote": "Copier panel: Ready, no error codes, shows IP 10.20.0.45 even while PCs report it offline."
+   },
+   "key": [
+    "svc",
+    "ping"
+   ],
+   "why": "Since the copier was moved, its patch lead is under strain and the link keeps dropping (link down/up messages and CRC errors on its port). The copier itself is fine and keeps its address. Replace the lead with a longer one and give it slack.",
+   "lesson": "Link up/down messages on the switch are a layer-1 problem. Check the cable before the device's settings or firmware.",
+   "topics": [
+    "Networking",
+    "Printing"
+   ],
+   "near": {
+    "printer_ip": "It keeps its reserved address the whole time; the link itself drops.",
+    "printer_firmware": "The copier's panel is fine throughout. The switch shows the link going down."
+   }
+  },
+  {
+   "id": "hd-0187",
+   "dx": "subscription_lapsed",
+   "from": "Legal Assistant",
+   "subj": "Can't edit or e-sign PDFs any more",
+   "body": "Since this morning Acrobat on all the Legal PCs only opens PDFs read-only. The edit and e-sign tools want us to 'buy now'. We haven't changed anything.",
+   "c": {
+    "svc": "Vendor admin console (team account): plan 'Acrobat Pro for teams, 10 seats', status Expired on 5 Dec 2026. Auto-renew off; payment by invoice, last invoice unpaid.",
+    "chg": "The plan's owner was the office manager who left in October; renewal reminders went to her mailbox, which is now disabled.",
+    "ad": "All 10 users still listed in the vendor console with Acrobat Pro assigned.",
+    "others": "All 10 Legal Acrobat users at once. Viewing and printing PDFs still works."
+   },
+   "key": [
+    "svc",
+    "chg"
+   ],
+   "why": "The team plan wasn't renewed because its owner left and the reminders went to a dead mailbox. Seats still look assigned, but the plan behind them has expired, so Acrobat drops to free-reader features. Pay or renew the plan and move ownership to a shared admin address.",
+   "lesson": "Third-party subscriptions lapse too. Keep a renewals register with a shared owner mailbox, not one person's inbox.",
+   "topics": [
+    "Licensing",
+    "SaaS"
+   ],
+   "near": {
+    "license": "Their seats are still assigned in the console; the plan they belong to has ended."
+   }
+  },
+  {
+   "id": "hd-0188",
+   "dx": "vpn_client_cert",
+   "from": "Mo, Field Service Engineer",
+   "subj": "Tablet can't reach job sheets from customer sites",
+   "body": "My work tablet used to get into the job sheet system automatically from anywhere. For three days it hasn't. My colleague's tablet works. I haven't been to the office for two months.",
+   "c": {
+    "error": "\"The VPN switch in Settings flips on and then straight back off.\"",
+    "logs": "VPN gateway log: IKE_AUTH failed for peer 203.0.113.61: peer certificate CN=FSE-TAB-019 expired 03 Dec 2026.",
+    "svc": "MDM console: FSE-TAB-019 last check-in 64 days ago. Its SCEP device certificate was due for renewal on 3 Nov; the renewal was never delivered.",
+    "others": "\"Ali's tablet is fine.\" (Ali's tablet checked in with MDM yesterday.)"
+   },
+   "key": [
+    "logs",
+    "svc"
+   ],
+   "why": "The tablet's VPN authenticates with a device certificate that MDM delivers and renews. The tablet hasn't checked in with MDM for two months, so it never got the renewal and the certificate expired on 3 Dec. Get the device to check in (Wi-Fi plus a sync from the company portal app), which renews the certificate.",
+   "lesson": "With certificate-based VPN, expiry is a device-management problem. Monitor devices that stop checking in before their certificates lapse.",
+   "topics": [
+    "VPN",
+    "MDM",
+    "PKI"
+   ],
+   "near": {
+    "cert_expired": "The gateway's own certificate is fine; colleagues get in. The expired one belongs to the tablet."
+   }
+  },
+  {
+   "id": "hd-0189",
+   "dx": "cryptominer",
+   "from": "Several staff",
+   "subj": "Laptop fans scream whenever the staff news site is open",
+   "body": "Lots of us noticed our laptops get hot and loud, and batteries drain fast, when the staff news site is open in a tab. Close the tab and it calms down. Started this week.",
+   "c": {
+    "res": "Task Manager: the Edge process for the news.corp.example tab uses 70-90% across all cores; it drops to about 1% when the tab is closed.",
+    "remote": "Edge DevTools on news.corp.example: the page loads /wp-content/plugins/social-share/js/s.min.js, which starts several Web Workers running WebAssembly and opens a WebSocket to wss://ws.coinpool.example.",
+    "logs": "Web proxy: since Monday, thousands of WebSocket connections from staff PCs to ws.coinpool.example, all while the news site is open.",
+    "chg": "The news site (WordPress) was last patched in 2024. s.min.js was modified on Monday; the web team didn't change it."
+   },
+   "key": [
+    "res",
+    "remote",
+    "logs"
+   ],
+   "why": "The news site was compromised and now serves an in-browser miner: a script that runs mining code in background workers on every visitor's machine while the tab is open. The laptops are fine. Remove the injected script, patch and audit the site, and block the pool domain at the proxy.",
+   "lesson": "CPU load that follows one website's tab, not the PC, suggests cryptojacking. Check what the page loads and fix the site, not the laptops.",
+   "topics": [
+    "Security",
+    "Web"
+   ],
+   "near": {
+    "memory_leak": "Usage drops immediately when the tab closes and it's CPU, not memory, climbing on every machine that visits that site.",
+    "browser_cache": "Clearing the cache won't help; the site itself serves the script to everyone."
+   }
+  },
+  {
+   "id": "hd-0190",
+   "dx": "monitor_input",
+   "from": "Trainer, Training Room B",
+   "subj": "Projector in Training Room B shows a blue screen",
+   "body": "Course starts in 20 minutes! The projector is on but only shows a blue screen with the projector maker's logo. The lectern PC is on and logged in. Yesterday afternoon's trainer said everything was fine.",
+   "c": {
+    "error": "\"The corner of the projected picture says 'Computer 1 - No signal'.\"",
+    "remote": "Lectern PC: Windows sees the projector as a second display over HDMI (1920x1200), duplicate mode. Graphics driver fine, no errors.",
+    "change": "\"Yesterday's trainer brought his own old laptop with a VGA lead.\"",
+    "logs": "Lectern PC: no crashes or bugchecks in the System log."
+   },
+   "key": [
+    "error",
+    "remote"
+   ],
+   "why": "The projector's blue screen is its idle 'no signal' screen, not a Windows crash. Yesterday's trainer switched it to the VGA input (Computer 1) for his laptop. The lectern PC is outputting on HDMI. Press Source/Input and choose HDMI.",
+   "lesson": "A projector's blue screen is usually its idle screen. Read the input name in the corner and select the input the PC is actually cabled to.",
+   "topics": [
+    "Hardware",
+    "AV"
+   ],
+   "near": {
+    "driver": "No crash: the PC is happily sending a picture over HDMI. Read what the projector's corner says."
+   }
+  },
+  {
+   "id": "hd-0191",
+   "dx": "cert_expired",
+   "from": "Helpdesk (morning rush)",
+   "subj": "Laptops won't join the office Wi-Fi this morning",
+   "body": "Nobody's laptop gets on CORP-WIFI this morning, it just says it can't join this network. Guest Wi-Fi works. Desk PCs on network cables are fine.",
+   "c": {
+    "error": "\"'Can't connect to this network.'\"",
+    "svc": "NPS01, Wi-Fi network policy > PEAP properties: server certificate CN=nps01.corp.example, valid until 05 Dec 2026 23:59 UTC (expired). Laptop Wi-Fi profile: 'Verify the server's identity by validating the certificate' is on, as it should be.",
+    "logs": "NPS01: Event 6273 'Network Policy Server denied access to a user' for every Wi-Fi attempt since 00:00; nothing before midnight.",
+    "clock": "NPS01 and laptops on correct time.",
+    "chg": "Spring: during a CA clean-up, autoenrollment for the RAS and IAS server template was removed from NPS01."
+   },
+   "key": [
+    "svc",
+    "logs"
+   ],
+   "why": "PEAP needs the RADIUS (NPS) server to present a valid certificate, and the laptops check it. It expired at midnight, so every 802.1X login fails. Desk PCs (no 802.1X) and guest Wi-Fi (shared key) don't use it. Renew the certificate, select it in the policy's PEAP settings, and restore autoenrollment.",
+   "lesson": "When all 802.1X Wi-Fi breaks at once while guest and wired networks work, check the RADIUS server's certificate.",
+   "topics": [
+    "Wi-Fi",
+    "PKI",
+    "NPS"
+   ],
+   "near": {
+    "wifi_guest": "Guest Wi-Fi works because it doesn't use 802.1X. The corporate SSID's authentication is failing for everyone."
+   }
+  },
+  {
+   "id": "hd-0192",
+   "dx": "bad_cable",
+   "from": "Theo, Video Editing",
+   "subj": "Copying footage to the server is 10x slower than for my colleague",
+   "body": "Copying a 40 GB shoot to the media server takes over an hour for me. Lukas next to me does it in 6 minutes. Same model PC, same server, same files.",
+   "c": {
+    "remote": "Get-NetAdapter: Ethernet, Intel Ethernet Connection, Up, LinkSpeed 100 Mbps. Lukas's PC: 1 Gbps. Theo's copy runs at about 11 MB/s.",
+    "svc": "Switch Gi1/0/31 (Theo's wall port): a-full, a-100.\ntest cable-diagnostics tdr: Pair A Normal, Pair B Normal, Pair C Open at 14 m, Pair D Normal.",
+    "change": "\"The builders put new shelving up on the wall behind my desk last month.\"",
+    "res": "Theo's PC: CPU 9%, local SSD easily does 400 MB/s. Not the bottleneck."
+   },
+   "key": [
+    "remote",
+    "svc"
+   ],
+   "why": "Gigabit Ethernet needs all four pairs. One pair is broken 14 m into the wall run (probably a shelf screw), so the link falls back to 100 Mb/s, which only needs two pairs. 11 MB/s is exactly what 100 Mb/s gives. Repair or re-pull the cable run.",
+   "lesson": "A gigabit link stuck at 100 Mb/s usually has a broken pair. The switch's cable test (TDR) shows which pair and how far along it is.",
+   "topics": [
+    "Networking",
+    "Cabling"
+   ],
+   "near": {
+    "disk_full": "The PC's own disk is fast and has space; the copy rate matches a 100 Mb/s link exactly."
+   }
+  },
+  {
+   "id": "hd-0193",
+   "dx": "ssh_key_unauth",
+   "from": "Noah, new developer",
+   "subj": "git clone: 'Could not read from remote repository'",
+   "body": "Day two. I followed the onboarding page to clone the payments repo, but git says it could not read from the remote repository. Lena is a maintainer and says she added me to the project yesterday.",
+   "c": {
+    "error": "git@git.corp.example: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",
+    "svc": "GitLab admin: user noah.w is a Developer in group 'payments' (added yesterday by Lena). User settings > SSH Keys: none.",
+    "remote": "Noah's ~/.ssh/ has id_ed25519 and id_ed25519.pub created yesterday.\nssh -T git@git.corp.example -> git@git.corp.example: Permission denied (publickey).",
+    "ping": "git.corp.example resolves, port 22 open. Cloning over HTTPS with a personal access token works."
+   },
+   "key": [
+    "svc",
+    "remote"
+   ],
+   "why": "Being added to the project gives Noah permissions, but GitLab identifies SSH users by their public key, and he never uploaded his. The server can't match the key to any user and refuses it. Add id_ed25519.pub under his GitLab profile's SSH Keys; ssh -T will then greet him by name.",
+   "lesson": "Project membership and SSH keys are separate. ssh -T git@<server> tells you whether your key is recognised before you debug repository permissions.",
+   "topics": [
+    "SSH",
+    "Git"
+   ],
+   "near": {
+    "group_missing": "He is a member of the project. The SSH server just doesn't know which user he is."
+   }
+  },
+  {
+   "id": "hd-0194",
+   "dx": "group_missing",
+   "from": "Kim, Sales Ops",
+   "subj": "Can open the forecast but not save it",
+   "body": "I joined Sales Ops last week. I can open the forecast workbook on the Sales share, but when I save it says I don't have permission and offers to save a copy in Documents instead.",
+   "c": {
+    "error": "\"'You don't have permission to save in this location. Contact the administrator to obtain permission. Would you like to save in the Documents folder instead?'\"",
+    "ad": "kim.park: member of SG-SalesOps-RO. The rest of the team: SG-SalesOps-RW. Access request REQ-8812 was approved as 'SG-SalesOps-RO'.",
+    "remote": "Effective Access for kim.park on \\\\files02\\sales\\Forecast: Read & execute, List folder contents, Read. Write: not granted.",
+    "svc": "Share permissions on \\\\files02\\sales: Authenticated Users = Change. Nobody else has the workbook open."
+   },
+   "key": [
+    "ad",
+    "remote"
+   ],
+   "why": "The access request was set up with the read-only group instead of the read-write one, so NTFS gives Kim read access only. Share permissions allow Change, and the file isn't locked by anyone. Add her to SG-SalesOps-RW (and remove the RO group), then log off and on.",
+   "lesson": "Can read but can't save: compare the user's groups with the team's and check Effective Access. Read-only and read-write groups often differ by two letters.",
+   "topics": [
+    "Active Directory",
+    "NTFS permissions"
+   ],
+   "near": {
+    "share_perms": "Share permissions allow Change for everyone; NTFS only gives her groups Read.",
+    "file_locked": "Nobody has the file open, and Excel didn't say it was locked for editing."
+   }
+  },
+  {
+   "id": "hd-0195",
+   "dx": "hosts_file",
+   "from": "Canteen manager",
+   "subj": "Canteen till: card payments failing",
+   "body": "The canteen till won't take card payments since lunchtime. It says 'payment service unavailable (E-203)' and only cash works. The other till next to it works fine, and they're the same model.",
+   "c": {
+    "dns": "nslookup pay.gateway.example on TILL02 -> 198.51.100.24 (the provider's new address).",
+    "ping": "ping pay.gateway.example on TILL02 -> Pinging pay.gateway.example [198.51.100.9] ... Request timed out.",
+    "remote": "TILL02 C:\\Windows\\System32\\drivers\\etc\\hosts:\n198.51.100.9   pay.gateway.example   # pinned by installer\nTILL01's file has no such line.",
+    "chg": "Provider notice last month: 'Gateway moves to new addresses on 6 Dec at 12:00. Make sure devices use DNS.'"
+   },
+   "key": [
+    "dns",
+    "ping",
+    "remote"
+   ],
+   "why": "Whoever installed TILL02 pinned the payment gateway's old address in the hosts file. The provider moved at noon; DNS has the new address, but the till never asks DNS for that name. Remove the line.",
+   "lesson": "Hard-coded addresses break silently when a service moves. Let devices use DNS, and if you must pin something, document it.",
+   "topics": [
+    "Networking",
+    "Name resolution"
+   ],
+   "near": {
+    "firewall_rule": "TILL01 on the same network reaches the gateway. TILL02 is trying the wrong address."
+   }
+  },
+  {
+   "id": "hd-0196",
+   "dx": "file_locked",
+   "from": "Nils, Projects",
+   "subj": "Can't rename the finished project folder",
+   "body": "The project ended so I'm renaming P:\\Projects\\Harbour to Harbour_CLOSED like the procedure says. Windows says it can't, because something is open. I've closed everything on my PC!",
+   "c": {
+    "error": "\"'Folder In Use. The action can't be completed because the folder or a file in it is open in another program. Close the folder or file and try again.'\"",
+    "svc": "FILES01 Open Files, filtered on 'Harbour': \\Projects\\Harbour\\Drawings\\quay-section-B.pdf, Accessed By e.ortega, Open Mode Read. Nothing open by nlund.",
+    "ad": "nlund has Modify on P:\\Projects and renamed two other project folders this month.",
+    "others": "\"Elena in Site Ops still looks at the Harbour drawings sometimes.\""
+   },
+   "key": [
+    "svc",
+    "error"
+   ],
+   "why": "Elena has a PDF from the project open on her PC. An open handle on any file inside a folder stops the folder being renamed on the server, even though nothing is open on Nils's PC. Ask her to close it (or close the handle on the server), then rename.",
+   "lesson": "'Open in another program' on a network folder can mean another person's program. The file server's Open Files list shows who.",
+   "topics": [
+    "Windows Server",
+    "File shares"
+   ],
+   "near": {
+    "group_missing": "He has Modify and renamed other folders fine. Something is holding a file open."
+   }
+  },
+  {
+   "id": "hd-0197",
+   "dx": "mail_rule",
+   "from": "Finance Controller",
+   "subj": "Auditors never got our protected spreadsheets",
+   "body": "We sent the year-end files to the external auditors as password-protected Excel files. Three emails, none arrived, and no bounce. Normal emails to them arrive fine. They're really chasing us.",
+   "c": {
+    "logs": {
+     "table": {
+      "columns": [
+       "Time",
+       "Event",
+       "Detail"
+      ],
+      "rows": [
+       [
+        "Wed 15:40",
+        "Receive",
+        "From controller@corp.example to audit-team@auditfirm.example, 1 attachment"
+       ],
+       [
+        "Wed 15:40",
+        "Transport rule",
+        "Rule 'Block password-protected attachments' matched. Action: delete the message without notifying anyone"
+       ],
+       [
+        "Wed 15:40",
+        "Drop",
+        "Message deleted by a mail flow rule"
+       ]
+      ]
+     },
+     "note": "Message trace for one of the three emails. The other two look the same."
+    },
+    "chg": "October: Security added the rule after a malware campaign using password-protected ZIP files. Condition 'Any attachment is password protected', no exceptions, applies to inbound and outbound.",
+    "svc": "Mail to the auditors without attachments: delivered. Quarantine: empty."
+   },
+   "key": [
+    "logs",
+    "chg"
+   ],
+   "why": "A security rule silently deletes every message with a password-protected attachment in either direction, so the encrypted spreadsheets never left the building. Agree an exception or a secure file-sharing method with Security, and change the rule to notify the sender instead of deleting silently.",
+   "lesson": "Silent delete rules break business processes invisibly. Prefer rules that quarantine or notify, scope them by direction, and plan exceptions with the business.",
+   "topics": [
+    "Exchange Online",
+    "Mail flow",
+    "Security"
+   ],
+   "near": {
+    "spam_content": "Nothing was junked or quarantined. The trace names a specific rule.",
+    "mailbox_full": "The auditors receive other mail fine; these messages never left."
+   }
+  },
+  {
+   "id": "hd-0198",
+   "dx": "rogue_dhcp",
+   "from": "Helpdesk (lots of calls)",
+   "subj": "Some PCs can't find any website or server by name",
+   "body": "Since this morning about one in five PCs can reach things by IP address but not by name. Internet sites, intranet, file servers, nothing by name. Restarting sometimes fixes it, sometimes breaks a working one.",
+   "c": {
+    "ipcfg": "Broken PC: 10.0.14.203/16, gateway 10.0.0.1, DNS 10.0.0.5 and 10.0.0.6, DHCP Server 10.0.0.12.\nWorking PC: 10.0.9.77/16, gateway 10.0.0.1, DNS 10.0.0.21 and 10.0.0.22, DHCP Server 10.0.0.11.",
+    "dns": "nslookup intranet.corp.example 10.0.0.5 -> Request timed out (10.0.0.5 and .6 were the old DNS servers, retired in 2025). Against 10.0.0.21: correct answer.",
+    "chg": "Last night: DR test restored the DHCP02 VM from an old backup onto the production network 'to check it boots'. It was not shut down afterwards.",
+    "svc": "DHCP01 (10.0.0.11): healthy. DHCP02 (10.0.0.12): running, scope active with the old DNS options, and still listed as an authorised DHCP server in AD."
+   },
+   "key": [
+    "ipcfg",
+    "svc"
+   ],
+   "why": "A second DHCP server came back from the DR test with an old configuration and answers some of the requests. Its leases look normal (right range, right gateway) but hand out DNS servers that no longer exist. Shut DHCP02 down, unauthorise it in AD, and renew the affected PCs.",
+   "lesson": "Not every rogue DHCP server looks rogue: same range, wrong options. Compare 'DHCP Server' and the options on good and bad PCs, unauthorise retired servers and keep DR tests isolated.",
+   "topics": [
+    "Networking",
+    "DHCP",
+    "Windows Server"
+   ],
+   "near": {
+    "dns_record": "The records on the real DNS servers are fine. These PCs were told to use the wrong DNS servers."
+   }
+  },
+  {
+   "id": "hd-0199",
+   "dx": "office_activation",
+   "from": "Front desk",
+   "subj": "Reception PC: Word says it will stop working",
+   "body": "Our reception computer has started saying Word and Excel will stop working soon unless something is done about the account. We all log on to this PC as 'reception'.",
+   "c": {
+    "remote": "Word > File > Account: 'Belongs to: adm-pkowalski@corp.example' (IT admin account used when the PC was set up). A red product notice says Office will stop working unless a licensed account is used.",
+    "ad": "adm-pkowalski: had a Microsoft 365 E3 licence until last week's licence clean-up removed licences from all admin accounts. reception@corp.example (the shared reception account): Microsoft 365 E3 assigned.",
+    "chg": "CHG-4588 last week: 'Remove licences from adm-* accounts' (security baseline).",
+    "others": "\"Only this PC. Our laptops are fine.\""
+   },
+   "key": [
+    "remote",
+    "ad"
+   ],
+   "why": "When the PC was set up, Office was activated with the technician's admin account. Last week's clean-up removed that account's licence, so Office is now unlicensed even though the reception account itself has a licence. Sign the admin account out of Office and sign in as reception.",
+   "lesson": "Office checks the licence of whoever activated it, not whoever is logged on to Windows. Never activate Office with admin or personal accounts during setup.",
+   "topics": [
+    "Microsoft 365",
+    "Licensing"
+   ],
+   "near": {
+    "license": "The reception account has a licence. Office isn't using that account."
+   }
+  },
+  {
+   "id": "hd-0200",
+   "dx": "outlook_profile",
+   "from": "Sophie, Executive Assistant",
+   "subj": "Outlook keeps asking for a password that isn't mine",
+   "body": "Since Monday Outlook pops up a sign-in box with Frank's email address in it. Frank retired last month. If I cancel, it comes back in 5 minutes. My own email works.",
+   "c": {
+    "error": "\"A Windows Security box: 'Microsoft Outlook. Connecting to frank.h@corp.example'.\"",
+    "remote": "File > Account Settings > Email: this Outlook profile has two accounts: sophie.l@corp.example and frank.h@corp.example (added as a second Exchange account in 2023 so she could manage his mail). Status bar: 'Need Password'.",
+    "ad": "frank.h: account disabled 28 Nov; mailbox converted to shared and Sophie's Full Access removed on 1 Dec by the leaver process.",
+    "svc": "Sophie's own mailbox healthy; her sign-ins succeed."
+   },
+   "key": [
+    "remote",
+    "ad"
+   ],
+   "why": "Sophie's Outlook profile still contains Frank's mailbox as a full second account. Since the leaver process removed her access, Outlook keeps trying to sign in to it and asks for credentials. Remove that account from the profile (or rebuild the profile); delegate mailboxes should be added through permissions, not as extra accounts.",
+   "lesson": "A password box naming someone else's address comes from the Outlook profile: check which accounts it contains. Delegate access belongs in mailbox permissions, not extra accounts in a profile.",
+   "topics": [
+    "Outlook",
+    "Exchange"
+   ],
+   "near": {
+    "stale_creds": "It isn't an old saved password for her own account; the profile is trying to open a mailbox she no longer has rights to."
+   }
+  },
+  {
+   "id": "hd-0201",
+   "dx": "clock_skew",
+   "from": "Ewa, Photo Archive",
+   "subj": "Archive storage box won't take my login any more",
+   "body": "The photo archive drive asks for my username and password and then says they're wrong. Same for my colleague. Our normal drives work. It started on Monday after the old server cleanup.",
+   "c": {
+    "clock": "NAS01: 10:22 UTC. DC01: 10:09 UTC. NAS01 is 13 minutes fast. NAS01 NTP setting: server 'oldsrv01.corp.example', which no longer resolves.",
+    "chg": "Monday: CHG-4467 decommissioned OLDSRV01 (former print server and time source for appliances).",
+    "logs": "NAS01 system log: 'ntpd: unable to resolve oldsrv01.corp.example' (since Monday), then for each logon attempt 'Kerberos: Clock skew too great' for users ewa.s and t.lind.",
+    "ad": "Both accounts enabled, not locked. NAS01 computer account present and enabled."
+   },
+   "key": [
+    "clock",
+    "logs"
+   ],
+   "why": "The NAS took its time from the old server, which was switched off on Monday. Its clock has been drifting freely since, and at 13 minutes off Kerberos refuses every ticket. Point the NAS at the domain controllers for time and resync.",
+   "lesson": "Appliances, NAS boxes and Linux machines sit outside Windows' automatic time hierarchy. Give them a maintained NTP source (the DCs), and check what depends on a server before removing it.",
+   "topics": [
+    "Kerberos",
+    "NTP",
+    "Storage"
+   ],
+   "near": {
+    "dns_record": "The missing DNS name only matters because the NAS used it for time. Look at the clock.",
+    "locked_out": "Neither account is locked; the NAS is rejecting the tickets, not the passwords."
+   }
+  },
+  {
+   "id": "hd-0202",
+   "dx": "hosts_file",
+   "from": "Mei, Frontend developer",
+   "subj": "Staging API shows my own dev server's 404 page",
+   "body": "When I open https://api.staging.corp.example in any browser I get a 404 page that looks exactly like the one from my laptop's dev server. Teammates get the real staging API. VPN on or off makes no difference.",
+   "c": {
+    "dns": "Resolve-DnsName api.staging.corp.example -DnsOnly -> 10.60.2.40. (-DnsOnly asks DNS only and skips the hosts file.)",
+    "ping": "ping api.staging.corp.example -> Pinging api.staging.corp.example [127.0.0.1] with 32 bytes of data: Reply from 127.0.0.1",
+    "remote": "hosts file line: '127.0.0.1  api.staging.corp.example   # mock API for offline work'. Her dev proxy is listening on port 443 on the laptop.",
+    "others": "\"Everyone else on the team gets the real API.\""
+   },
+   "key": [
+    "dns",
+    "ping",
+    "remote"
+   ],
+   "why": "Mei once mapped the real staging name to her own laptop to work offline against a mock API, and the hosts entry is still there. Her browsers go to 127.0.0.1 and her dev server answers. Remove the entry; for mocks, use a separate name (for example api.staging.test) instead of overriding a real one.",
+   "lesson": "If you point a real name at 127.0.0.1 for testing, remove it afterwards, or better, use a different name. Compare a DNS-only lookup with what ping resolves.",
+   "topics": [
+    "Networking",
+    "Development"
+   ],
+   "near": {
+    "browser_cache": "Every browser does it, and ping goes to 127.0.0.1 too. The name itself resolves differently on this laptop."
+   }
+  },
+  {
+   "id": "hd-0203",
+   "dx": "raid_degraded",
+   "from": "Office manager, Branch 5",
+   "subj": "Server cupboard beeping non-stop",
+   "body": "The little server in our cupboard has been beeping for two days and it's driving the people next door mad. Everything still seems to work, files open normally. Can we just turn the beeping off?",
+   "c": {
+    "svc": "Controller CLI: Virtual Disk 0 (RAID 1, 2 disks) state Degraded. Physical Disk 0:0:1 state Failed, since 2 days ago. Controller alarm: enabled (that's the beeping).",
+    "logs": "Server event log: 'Physical disk 0:0:1 failed', 'Virtual disk 0 degraded'. No alert emails sent: SMTP alerting was never configured.",
+    "res": "File access latency normal; the mirror is running from the surviving disk.",
+    "remote": "Front of the server: drive bay 1 LED amber."
+   },
+   "key": [
+    "svc",
+    "logs"
+   ],
+   "why": "One of the two mirrored disks failed and the controller alarm is beeping. Files still work because a mirror runs on one disk, but there's no redundancy left. Replace the failed disk now (don't just silence the alarm), check the backups, and set up alert emails.",
+   "lesson": "A beeping server is usually a storage controller alarm. 'Still works' on a degraded mirror means one more failure loses everything: replace the disk now.",
+   "topics": [
+    "Storage",
+    "Windows Server"
+   ],
+   "accept": [
+    "failed_disk"
+   ],
+   "near": {
+    "disk_full": "There's plenty of space. The controller reports a failed member disk."
+   }
+  },
+  {
+   "id": "hd-0204",
+   "dx": "display_cable",
+   "from": "Bettina, Graphics",
+   "subj": "My screen is stuck on huge blurry icons",
+   "body": "After I moved desks, my big screen only lets me pick 1024x768 and everything is blurry and stretched. The normal resolution has vanished from the list. The same screen was perfect at my old desk.",
+   "c": {
+    "remote": "Settings > Display: 'Generic Non-PnP Monitor', maximum 1024x768. Device Manager > Monitors: Generic Non-PnP Monitor (no model name read).",
+    "change": "\"Facilities moved the screen for me and used the lead that was at the new desk, an old DVI one with an adapter on the end.\"",
+    "others": "\"Jakob plugged his laptop into my screen with his own HDMI lead and got the sharp picture straight away.\"",
+    "logs": "Graphics driver unchanged since August. No display errors in the System log."
+   },
+   "key": [
+    "remote",
+    "others"
+   ],
+   "why": "Windows learns a monitor's model and supported resolutions (EDID) over dedicated wires in the display lead. The old DVI lead and adapter don't pass that information, so Windows falls back to 'Generic Non-PnP Monitor' and safe low resolutions. Replace the lead with a proper one for the screen's input.",
+   "lesson": "'Generic Non-PnP Monitor' with low resolutions means Windows can't read the monitor's EDID. Try another lead or adapter before reinstalling drivers.",
+   "topics": [
+    "Hardware",
+    "Displays"
+   ],
+   "near": {
+    "driver": "The driver hasn't changed, and the same screen shows full resolution with another lead."
+   }
+  },
+  {
+   "id": "hd-0205",
+   "dx": "printer_firmware",
+   "from": "Architecture team",
+   "subj": "Plotter in Architecture stuck every afternoon",
+   "body": "The big plotter in Architecture stops taking jobs every afternoon around 3. Its screen is stuck on the 'Ready' page and the buttons don't respond. Pulling the plug fixes it until the next day.",
+   "c": {
+    "chg": "Two weeks ago: new print-monitoring software installed. It polls every printer by SNMP every 10 seconds.",
+    "svc": "Plotter firmware 1.08 (2021). Vendor release notes for 1.12: 'Fixed an issue where frequent SNMP queries could make the device unresponsive.'",
+    "ping": "While stuck: ping replies, the web page times out, port 9100 accepts a connection but never takes data.",
+    "logs": "Print server: jobs to PLOT-ARCH stuck at 'Sending to printer'. Other queues on the same server print normally."
+   },
+   "key": [
+    "chg",
+    "svc",
+    "ping"
+   ],
+   "why": "The new monitoring tool's constant SNMP polling triggers a known bug in the plotter's old firmware, which locks up after a few hours. The network chip still answers ping, but nothing above it responds. Update the firmware (or slow the polling for this device until then).",
+   "lesson": "Ping replies but the device doesn't work: the network interface is alive, the device's software isn't. Look at what changed in how it's used or polled, then update firmware.",
+   "topics": [
+    "Printing",
+    "Monitoring"
+   ],
+   "near": {
+    "spooler": "Other queues on the same print server work. The plotter itself stops responding.",
+    "queue_paused": "The queue is trying to send; the device doesn't take the data."
+   }
+  },
+  {
+   "id": "hd-0206",
+   "dx": "cert_expired",
+   "from": "CI/CD alerts",
+   "subj": "Every pipeline red since midnight",
+   "body": "All build pipelines started failing at 00:00 in the dependency download step. Nobody merged anything overnight. Re-running doesn't help.",
+   "c": {
+    "logs": "pip install -r requirements.txt\nWARNING: Retrying ... after connection broken by 'SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1006)'))': /simple/requests/\nERROR: Could not find a version that satisfies the requirement requests",
+    "svc": "curl -v https://pkgs.corp.example/\n* SSL certificate problem: certificate has expired\nServer certificate: notAfter=Dec  5 23:59:59 2026 GMT. The repository service itself is running and healthy.",
+    "clock": "All runners' clocks are synced (chrony) and correct.",
+    "chg": "The certificate for pkgs.corp.example was requested by hand from the internal CA two years ago and isn't in the certificate renewal tool."
+   },
+   "key": [
+    "logs",
+    "svc"
+   ],
+   "why": "The internal package repository's certificate expired at midnight. Every build that downloads dependencies verifies it and stops. The service is healthy; only its certificate is out of date. Renew it and add it to the renewal tool so it's tracked.",
+   "lesson": "Everything that talks to one service fails at exactly 00:00: check that service's certificate dates first. Hand-issued certificates are the ones that get forgotten.",
+   "topics": [
+    "PKI",
+    "DevOps"
+   ],
+   "near": {
+    "service_crashed": "The repository service is up; the failure happens during the TLS handshake, before any request reaches it.",
+    "hdc_cert_chain": "The chain verifies fine; the error says exactly what's wrong: the certificate has expired."
+   }
+  },
+  {
+   "id": "hd-0207",
+   "dx": "group_missing",
+   "from": "Jules, Facilities Planning",
+   "subj": "The drawing software isn't in Software Center",
+   "body": "My manager approved CAD software for me last week. Colleagues installed it themselves from Software Center, but mine only shows Zoom and 7-Zip. I've restarted and clicked 'Sync'.",
+   "c": {
+    "svc": "ConfigMgr: application 'CAD Suite 2026' is deployed as Available to user collection 'CAD Users', whose membership rule is: members of AD group SG-App-CAD.",
+    "ad": "jules.m: not a member of SG-App-CAD. Request REQ-9031: approved by the manager on 28 Nov; fulfilment task 'Add to SG-App-CAD' still open, assigned to a technician on leave.",
+    "remote": "Software Center > Applications on Jules's laptop: 2 apps. A colleague's: 9 apps, including CAD Suite 2026.",
+    "logs": "Client policy retrieval completes without errors."
+   },
+   "key": [
+    "svc",
+    "ad"
+   ],
+   "why": "The software is offered only to members of SG-App-CAD. The approval was given, but the task to add Jules to the group was never done. Add him; after the collection updates (and a policy refresh or logon) the app appears.",
+   "lesson": "Self-service software is usually targeted by group. When an app 'isn't there' for one person, check the deployment's target and whether the approved request was actually carried out.",
+   "topics": [
+    "Active Directory",
+    "Software deployment"
+   ],
+   "near": {
+    "license": "Nothing is about licences yet; the app isn't even offered to him."
+   }
+  },
+  {
+   "id": "hd-0208",
+   "dx": "vpn_client_cert",
+   "from": "Helpdesk lead",
+   "subj": "VPN: 9 people can't get in, all from the same department",
+   "body": "Nine people can't use the VPN since this morning. They're all from Customer Support, who all joined when we took over the call centre last December. Everyone else's VPN is fine.",
+   "c": {
+    "error": "\"The VPN app says 'Certificate validation failure' before it even asks for a password.\"",
+    "svc": "VPN gateway log: 'User certificate for CN=s.ahmadi rejected: certificate expired (notAfter 2026-12-05 09:14:22Z)'. Same for the other 8 users; all 9 certificates were issued on 2025-12-05 from template 'VPN-User-1yr'.",
+    "chg": "Template 'VPN-User-1yr' was issued by hand during the call-centre takeover; autoenrollment isn't enabled for it. Other staff use the 'VPN-User' template, which renews automatically.",
+    "ad": "All 9 accounts enabled, not locked, passwords fine."
+   },
+   "key": [
+    "svc",
+    "chg"
+   ],
+   "why": "The nine call-centre staff were all given one-year VPN user certificates by hand on the same day last December, from a template without autoenrollment. They all expired yesterday. Enrol them with the standard auto-renewing template.",
+   "lesson": "Certificates issued in a batch expire in a batch. Anything issued by hand needs a tracked renewal, or better, move it onto autoenrollment.",
+   "topics": [
+    "VPN",
+    "PKI"
+   ],
+   "near": {
+    "cert_expired": "The VPN gateway's own certificate is fine for everyone else. It's these users' certificates that expired.",
+    "group_missing": "Their groups haven't changed and they fail before any password is checked."
+   }
+  },
+  {
+   "id": "hd-0209",
+   "dx": "outlook_profile",
+   "from": "Wilhelm, Finance",
+   "subj": "Outlook stuck on 'Disconnected' since the weekend",
+   "body": "My Outlook status bar says 'Disconnected' and nothing new comes in. I've had this PC for 8 years. My colleagues' Outlook is fine and webmail works for me.",
+   "c": {
+    "chg": "Weekend: decommissioned the legacy server EXCH2013 and removed its names (exch2013 and legacy.corp.example) from DNS.",
+    "remote": "Account Settings > More Settings > Connection: 'Connect to Microsoft Exchange using HTTP' ticked with the proxy server typed in by hand as legacy.corp.example (set up in 2018). Test E-mail AutoConfiguration succeeds and returns mail.corp.example. A brand-new mail profile connects immediately.",
+    "dns": "legacy.corp.example: Non-existent domain. mail.corp.example -> 10.10.1.50 (current Exchange).",
+    "svc": "Wilhelm's mailbox healthy on the current Exchange server."
+   },
+   "key": [
+    "remote",
+    "chg"
+   ],
+   "why": "Wilhelm's old Outlook profile has connection settings typed in by hand, pointing at the legacy server's name, instead of taking them from Autodiscover. When that server and name were removed, the profile had nowhere to go. Create a new profile (which uses Autodiscover) and remove the old one.",
+   "lesson": "Hand-typed Outlook connection settings survive for years and break when the old server goes. A new profile that relies on Autodiscover is the clean fix.",
+   "topics": [
+    "Outlook",
+    "Exchange"
+   ],
+   "near": {
+    "dns_record": "DNS is correct: the old name was removed on purpose. Outlook shouldn't be using it at all.",
+    "ost_corrupt": "The cache isn't the problem; Outlook can't even reach a server."
+   }
+  },
+  {
+   "id": "hd-0210",
+   "dx": "office_activation",
+   "from": "Hamid, Customer Success",
+   "subj": "Word says my subscription ended?? I never had one",
+   "body": "Word now says my 'Microsoft 365 Family' has ended and wants me to renew. I don't pay for anything, this is my work laptop! Outlook on the same laptop works normally.",
+   "c": {
+    "remote": "Word > File > Account: signed in as hamid.r@outlook.example (personal Microsoft account). Product Information: Microsoft 365 Family, expired. The account switcher also lists hamid.r@corp.example.",
+    "ad": "hamid.r@corp.example: Microsoft 365 E3 assigned, Office apps enabled. The company subscription is active.",
+    "change": "\"My wife added me to her Family plan last year. I think I signed in with that once on this laptop to get Word working at home.\""
+   },
+   "key": [
+    "remote",
+    "ad"
+   ],
+   "why": "Office on the work laptop was activated with Hamid's personal account, which used his wife's Family plan. That plan ended, so Office complains, even though his work account has a valid licence. Sign out of the personal account under File > Account and activate with the work account.",
+   "lesson": "Office uses whichever account activated it. Check File > Account before assuming the company's licensing is wrong, and keep personal accounts off work devices.",
+   "topics": [
+    "Microsoft 365",
+    "Licensing"
+   ],
+   "near": {
+    "subscription_lapsed": "The company's subscription is fine; a personal one ended. Which account is Word actually using?"
+   }
+  },
+  {
+   "id": "hd-0211",
+   "dx": "ssh_key_unauth",
+   "from": "Integration monitoring",
+   "subj": "Partner's nightly statement upload missing 2 days",
+   "body": "Our payments partner says their nightly upload to our SFTP server has failed since Thursday. They say they 'did some security housekeeping' on their side. Other partners upload fine.",
+   "c": {
+    "logs": "sftp01 /var/log/auth.log:\nsshd[8812]: Connection from 203.0.113.77 port 40118 on 10.0.5.20 port 22\nsshd[8812]: Connection closed by authenticating user payfeed 203.0.113.77 port 40118 [preauth]",
+    "svc": "/home/payfeed/.ssh/authorized_keys: one key, 'ssh-rsa AAAA... payfeed-2023', fingerprint SHA256:7tqX...Wd. Partner's email today: 'our new key is ssh-ed25519, fingerprint SHA256:Kp2r...9x'.",
+    "ping": "Partner IP 203.0.113.77 is allowed by the firewall; their connections reach sshd (see the log).",
+    "chg": "No changes on our side. Our server's host key is unchanged."
+   },
+   "key": [
+    "svc",
+    "logs"
+   ],
+   "why": "The partner rotated their SSH key and retired the old one, but the new public key was never installed on our server. sshd doesn't recognise the key they offer and closes the connection during authentication. Verify the new key out-of-band, add it to authorized_keys and remove the old one.",
+   "lesson": "Key rotation is a two-sided change: install the new public key on the server before the old private key is retired. Agree key changes with partners in advance.",
+   "topics": [
+    "SSH",
+    "Integration"
+   ],
+   "near": {
+    "firewall_rule": "Their connections reach sshd; the log shows it.",
+    "ssh_hostkey": "Our host key hasn't changed. It's their key we don't recognise."
+   }
+  },
+  {
+   "id": "hd-0212",
+   "dx": "file_locked",
+   "from": "Scheduled job alert (APP02)",
+   "subj": "Payroll export job failed at 02:00",
+   "body": "Job 'Payroll export to bank' on APP02 failed at 02:00 with exit code 1. It hasn't failed in 14 months. Payroll needs the file at the bank by 09:00.",
+   "c": {
+    "logs": "C:\\Jobs\\payexport.log:\n02:00:04 Writing \\\\files01\\payroll\\out\\bank_upload.xlsx\n02:00:04 ERROR System.IO.IOException: The process cannot access the file '\\\\files01\\payroll\\out\\bank_upload.xlsx' because it is being used by another process.",
+    "svc": "FILES01 Open Files: \\payroll\\out\\bank_upload.xlsx, Accessed By d.keller, Open Mode Write+Read, open since 17:48 yesterday.",
+    "others": "\"Dagmar checked last month's upload file before she left yesterday. Her PC is still on.\"",
+    "ad": "svc_payexport: Modify on \\payroll\\out, unchanged."
+   },
+   "key": [
+    "logs",
+    "svc"
+   ],
+   "why": "Dagmar opened the job's fixed-name output file in Excel and left it open overnight. When the job tried to overwrite it, the file was locked. Close her session's handle (after checking she has nothing unsaved), rerun the job, and change the job to write date-stamped files that people open as copies.",
+   "lesson": "Scheduled jobs and people shouldn't share one fixed file. Write a new file each run, and when a job reports 'used by another process', check Open Files on the server.",
+   "topics": [
+    "Windows Server",
+    "Automation"
+   ],
+   "near": {
+    "group_missing": "The service account's rights haven't changed, and the error names a process holding the file, not missing permissions."
+   }
+  },
+  {
+   "id": "hd-0213",
+   "dx": "mail_rule",
+   "from": "Purchasing",
+   "subj": "New supplier says they've emailed us 6 times",
+   "body": "We took on a new supplier, Acme Tools, last week. They say they've sent order confirmations six times. We've got none, not even in junk. Other suppliers' emails arrive fine.",
+   "c": {
+    "logs": {
+     "table": {
+      "columns": [
+       "Time",
+       "Sender",
+       "Event",
+       "Detail"
+      ],
+      "rows": [
+       [
+        "Tue 08:44",
+        "orders@acmetools.example",
+        "Receive",
+        "Message received; SPF pass, DKIM pass"
+       ],
+       [
+        "Tue 08:44",
+        "orders@acmetools.example",
+        "Transport rule",
+        "Rule 'Block lookalike supplier domains' matched (sender domain contains 'acme'). Action: delete the message without notifying anyone"
+       ],
+       [
+        "Tue 08:44",
+        "orders@acmetools.example",
+        "Drop",
+        "Message deleted by a mail flow rule"
+       ]
+      ]
+     },
+     "note": "Message trace for the supplier's domain, last 7 days: six messages, all the same."
+    },
+    "chg": "March: after a fake invoice from 'acme-freight-billing.example' impersonating an old supplier, Security created a rule matching any sender domain containing the word 'acme'.",
+    "dns": "acmetools.example has valid SPF and DKIM; the trace confirms both pass."
+   },
+   "key": [
+    "logs",
+    "chg"
+   ],
+   "why": "An anti-fraud mail flow rule written too broadly (any sender domain containing 'acme') silently deletes everything from the new supplier. Narrow the rule to the specific fraudulent domain and add the new supplier as an exception, then ask them to resend.",
+   "lesson": "Broad 'contains' conditions in mail flow rules catch innocent senders. Match exact domains and test rules against your real supplier list.",
+   "topics": [
+    "Exchange Online",
+    "Mail flow"
+   ],
+   "near": {
+    "spf_fail": "SPF and DKIM pass; the message was deleted after it was accepted.",
+    "blocklisted": "Nothing rejected the sender's IP. The trace shows a rule deleting accepted mail."
+   }
+  },
+  {
+   "id": "hd-0214",
+   "dx": "file_locked",
+   "from": "Margit, Quality",
+   "subj": "Quality defects database won't open for anyone but Rolf",
+   "body": "Our defects database on the Q: drive says it can't be opened. Rolf has it open and he's fine. The other five of us all get the same message. It worked for everyone until yesterday afternoon.",
+   "c": {
+    "error": "\"'The database has been placed in a state by user 'Admin' on machine 'QA-PC03' that prevents it from being opened or locked.'\"",
+    "remote": "On QA-PC03 (Rolf's PC): Access was opened with Open > Open Exclusive yesterday to run Compact & Repair, and Rolf has been reopening it the same way from his recent files since. defects.laccdb lock file present on Q:.",
+    "ad": "All six users have Modify on Q:\\Quality, which Access needs to create the lock file.",
+    "svc": "File server healthy; Q: share online."
+   },
+   "key": [
+    "error",
+    "remote"
+   ],
+   "why": "Rolf opened the database in Exclusive mode for maintenance and keeps opening it that way, so Access refuses everyone else. The message names the machine holding the lock. Have him close it and reopen in shared mode (plain Open).",
+   "lesson": "Access 'placed in a state by user ... on machine X' names the machine holding an exclusive lock. Go to that PC: it's usually Exclusive mode or a crashed session.",
+   "topics": [
+    "File shares",
+    "Microsoft Access"
+   ],
+   "near": {
+    "group_missing": "Everyone has Modify on the folder and opened the database fine until yesterday."
+   }
+  },
+  {
+   "id": "hd-0215",
+   "dx": "outlook_profile",
+   "from": "Rosa, HR",
+   "subj": "Outlook won't get past the loading screen",
+   "body": "After IT upgraded Office on my PC yesterday, Outlook sits on its splash screen forever. I left it an hour. Word and Excel open fine. Webmail works.",
+   "c": {
+    "remote": "Splash screen: 'Loading Profile...' never finishes. outlook.exe /safe: same. Renamed the OST: same. Control Panel > Mail > Show Profiles > Add 'Rosa-new': Outlook opens and syncs the mailbox in 2 minutes.",
+    "chg": "CHG-4601: in-place upgrade from Office 2016 (MSI) to Microsoft 365 Apps; old Office removed first.",
+    "others": "\"Two others from yesterday's batch are fine.\"",
+    "svc": "Rosa's mailbox healthy, 40% of quota."
+   },
+   "key": [
+    "remote"
+   ],
+   "why": "Rosa's existing Outlook profile didn't survive the upgrade cleanly. Safe mode and a fresh OST both still hang, but a brand-new profile loads at once, so the problem is in the profile's configuration. Make the new profile the default and delete the old one.",
+   "lesson": "Outlook hangs at 'Loading Profile' even in safe mode and with a fresh cache: build a new profile. It's quick, and the mailbox lives on the server.",
+   "topics": [
+    "Outlook",
+    "Microsoft 365"
+   ],
+   "near": {
+    "outlook_addin": "Safe mode (no add-ins) hangs the same way.",
+    "ost_corrupt": "A fresh OST didn't help. Only a new profile did."
+   }
+  },
+  {
+   "id": "hd-0216",
+   "dx": "display_cable",
+   "from": "Dispatch supervisor",
+   "subj": "Middle screen at dispatch desk 2 keeps going black",
+   "body": "Dispatch desk 2 has three screens. The middle one goes black for a second or two several times an hour, then comes back with all its windows thrown onto the other screens. It's a 24/7 desk so this is a big deal.",
+   "c": {
+    "logs": "Device Manager shows the middle monitor disappearing and reappearing at each drop-out. No Event 4101 ('Display driver stopped responding and has successfully recovered') and no other graphics errors.",
+    "remote": "Test 1: middle screen moved to the left screen's lead and port: stable for 3 hours. The left screen on the middle screen's old lead: now the left one blacks out. The fault follows the DisplayPort lead.",
+    "change": "\"The night shift say it happens more when a chair bumps the bundle of leads under the desk.\"",
+    "others": "\"Desks 1 and 3 have the same PC and screens, no problems.\""
+   },
+   "key": [
+    "remote",
+    "logs"
+   ],
+   "why": "The middle screen's DisplayPort lead is faulty (likely a worn connector or damaged cable), so the link drops whenever it's disturbed and Windows sees the monitor unplugged. The graphics driver never resets, and the fault moves with the lead. Replace the lead and tidy the bundle away from the chairs.",
+   "lesson": "Swap one thing at a time and see what the fault follows: port, lead or screen. A monitor that 'unplugs' without driver resets points to the lead.",
+   "topics": [
+    "Hardware",
+    "Displays"
+   ],
+   "near": {
+    "gpu_failing": "No driver resets, and the fault moved with the lead, not with the graphics port."
+   }
+  },
+  {
+   "id": "hd-0217",
+   "dx": "clock_skew",
+   "from": "Intranet users (via helpdesk)",
+   "subj": "Timesheet site keeps asking everyone to log in",
+   "body": "Since this morning the timesheet site keeps popping up a login box. The right password doesn't work, and after three tries it shows '401 Unauthorized'. Other intranet sites are fine.",
+   "c": {
+    "clock": "APP05 (timesheet server): 09:16:40. DC01: 09:10:20. APP05 is 6 min 20 s fast.\nw32tm /query /status on APP05: Source: time.oldisp.example, Last Successful Sync Time: 14/06/2026.",
+    "svc": "IIS on APP05, timesheet site: Windows Authentication with the Negotiate:Kerberos provider only; NTLM disabled by the security baseline.",
+    "chg": "APP05 was built in 2024 as a standalone DMZ server with a manual NTP source, joined to the domain in May. Its time settings were never changed.",
+    "error": "\"'401 - Unauthorized: Access is denied due to invalid credentials.'\"",
+    "ad": "Users' accounts healthy. APP05 has the right SPN (HTTP/timesheet.corp.example)."
+   },
+   "key": [
+    "clock",
+    "svc"
+   ],
+   "why": "APP05 still syncs from an old ISP time server that stopped answering in June, so its clock has drifted. Overnight it passed the 5-minute Kerberos tolerance, so every ticket presented to the site fails, and with NTLM disabled there's no fallback. Set it to sync from the domain (w32tm /config /syncfromflags:domhier /update) and resync.",
+   "lesson": "Clock problems can appear 'suddenly' after months of slow drift: the day the skew crosses 5 minutes. Check w32tm /query /status for the source and the last successful sync.",
+   "topics": [
+    "Kerberos",
+    "IIS",
+    "Windows Server"
+   ],
+   "near": {
+    "pw_expired": "Everyone fails on this one site and works everywhere else, so passwords aren't the issue.",
+    "cert_expired": "No certificate warning appears; the browser gets a 401 after Kerberos fails."
+   }
+  },
+  {
+   "id": "hd-0218",
+   "dx": "raid_degraded",
+   "from": "Marketing (shared drive users)",
+   "subj": "Marketing drive super slow and NAS02 has an orange light",
+   "body": "Our marketing storage box (NAS02) has an orange light and opening big images takes ages. Someone said there's been an email about it but it went to an old address. Can someone look before our campaign launch?",
+   "c": {
+    "svc": "NAS02 web UI: Storage Pool 1 (RAID 5, 4 x 8 TB): Degraded. Drive 3: Failed, 18 days ago. Drive 1: Warning, SMART reallocated sector count rising.",
+    "logs": "NAS02 notifications: 'Storage pool degraded' sent daily for 18 days to it-old@corp.example (mailbox deleted).",
+    "res": "NAS02 CPU 70% (rebuilding missing data from parity on reads); read latency 80-200 ms.",
+    "ping": "NAS02 replies, no loss; switch port clean at 1 Gb/s."
+   },
+   "key": [
+    "svc"
+   ],
+   "why": "The RAID 5 pool lost a drive 18 days ago and has been running degraded since, rebuilding missing data from parity on every read, which makes it slow. Drive 1 is failing too, and a second failure loses the pool. Back up the critical data first, then replace drive 3 (and plan drive 1), and send alerts to a monitored address.",
+   "lesson": "Degraded parity RAID: back up first, then rebuild, because a rebuild stresses the remaining disks. Make sure storage alerts go somewhere someone reads.",
+   "topics": [
+    "Storage"
+   ],
+   "accept": [
+    "failed_disk"
+   ],
+   "near": {
+    "bad_cable": "The network to NAS02 is clean. The slowness comes from inside the box."
+   }
+  },
+  {
+   "id": "hd-0219",
+   "dx": "printer_firmware",
+   "from": "Facilities, Floor 1",
+   "subj": "Printer stuck on its start-up screen since the outage",
+   "body": "We had a short electricity cut last night. Every other device came back, but the floor 1 printer just shows its logo and 'Initializing...' forever. Turning it off and on again doesn't change anything.",
+   "c": {
+    "chg": "Printer fleet tool: firmware update to v4.2 scheduled for 23:00 last night on PRN-F1-01. Status: 'Started 23:02, no completion reported'. Electricity cut: 23:05 to 23:09.",
+    "remote": "Panel: logo and 'Initializing...' for 40 minutes, no error code. Other printers updated to v4.2 the same night are fine.",
+    "ping": "PRN-F1-01 doesn't answer ping. The switch port shows link up, but no MAC address is learned after boot.",
+    "ipcfg": "DHCP reservation for PRN-F1-01 unchanged; no lease request seen since last night."
+   },
+   "key": [
+    "chg",
+    "remote"
+   ],
+   "why": "The electricity cut hit in the middle of a firmware update, leaving the printer with incomplete firmware that hangs during boot. It never gets far enough to start its network. Use the vendor's firmware recovery procedure (recovery mode or USB) or book a service visit.",
+   "lesson": "A device that won't finish booting after an interrupted update needs firmware recovery, not resets. Check update logs when a device hangs at start-up.",
+   "topics": [
+    "Printing"
+   ],
+   "near": {
+    "printer_ip": "It never finishes booting, so it never even asks for an address.",
+    "queue_paused": "The queue isn't the problem; the printer itself never starts up."
+   }
+  },
+  {
+   "id": "hd-0220",
+   "dx": "bad_cable",
+   "from": "Hot-desk users",
+   "subj": "Hot desk 14 is cursed",
+   "body": "Whoever sits at hot desk 14 has their Teams calls and file copies cut out every few minutes. The same laptops work fine at desk 15. We've started avoiding desk 14.",
+   "c": {
+    "svc": "Access switch log for Gi2/0/14:\n%LINK-3-UPDOWN: Interface GigabitEthernet2/0/14, changed state to down\n%LINK-3-UPDOWN: Interface GigabitEthernet2/0/14, changed state to up\n(27 times today). show interfaces Gi2/0/14: 3,912 CRC. Other ports on the switch: 0.",
+    "remote": "Swapped desk 14's patch lead and dock: still drops. In the comms room, moved desk 14's patch from Gi2/0/14 to spare port Gi2/0/40: no drops and no errors in 4 hours.",
+    "others": "\"Every laptop that sits there.\"",
+    "ipcfg": "Laptops at desk 14 get normal addresses on the right VLAN."
+   },
+   "key": [
+    "svc",
+    "remote"
+   ],
+   "why": "The fault stayed through a new desk lead and dock, and vanished when the patch moved to another switch port, so it's that port (or its comms-room patch lead). Leave desk 14 on the new port and replace or RMA the faulty one.",
+   "lesson": "Move one link at a time: desk lead, dock, switch port. The thing whose change makes the errors stop is the faulty part.",
+   "topics": [
+    "Networking",
+    "Cabling"
+   ],
+   "near": {
+    "hdc_dock": "The dock was swapped and it still dropped. Changing the switch port fixed it.",
+    "wrong_vlan": "Addresses and VLAN are correct; the link itself keeps going down."
+   }
+  },
+  {
+   "id": "hd-0221",
+   "dx": "subscription_lapsed",
+   "from": "Security dashboard (weekly report)",
+   "subj": "Antivirus definitions out of date on 312 endpoints",
+   "body": "Weekly report: 312 of 315 managed endpoints have virus definitions older than 7 days. Last week it was 0. The 3 up-to-date ones are new laptops installed on Monday.",
+   "c": {
+    "svc": "Vendor cloud console banner: 'Your subscription expired on 26 Nov 2026. Definition updates and cloud lookups are suspended.' Licences: 315 assigned, 0 active.",
+    "logs": "Endpoint agent log: 'Definition update failed: licence not valid (HTTP 403)'. The 3 new laptops got current definitions from the full installer package.",
+    "ping": "Endpoints reach the vendor's update servers without timeouts; the servers answer 403 Forbidden.",
+    "chg": "Renewal quote sent to purchasing on 1 Oct; no purchase order raised. The vendor's reminders went to the previous IT manager's address."
+   },
+   "key": [
+    "svc",
+    "logs"
+   ],
+   "why": "The endpoint protection subscription expired on 26 Nov because the renewal was never ordered. Since then the vendor refuses definition updates, so every endpoint is going stale; only freshly installed machines have recent definitions from the installer. Renew, then force an update and check the report returns to 0.",
+   "lesson": "Security tools run on subscriptions too, and a lapsed one fails quietly. Alert on definition age, and keep renewals in a shared calendar with a shared contact address.",
+   "topics": [
+    "Security",
+    "Licensing"
+   ],
+   "near": {
+    "firewall_rule": "The update servers are reachable and answer. They refuse with 403 because the licence isn't valid.",
+    "proxy": "Requests get through to the vendor fine; the vendor says no."
+   }
+  },
+  {
+   "id": "hd-0222",
+   "dx": "monitor_input",
+   "from": "Showroom staff",
+   "subj": "Showroom display shows app tiles instead of our slides",
+   "body": "The big display in the showroom should loop our product slideshow from the little PC behind it. This morning it shows a TV home screen with app tiles. We didn't touch it.",
+   "c": {
+    "remote": "SHOW01 (the PC behind the display): online, PowerPoint slideshow running full-screen on its HDMI output; the remote session shows the slides playing.",
+    "chg": "The display's notification history: 'Software update installed 03:12', followed by a restart. After this update it starts on its home screen instead of the last input.",
+    "error": "\"The menu at the top lists 'HDMI 1, HDMI 2, Apps'. Apps is highlighted. The PC is plugged into HDMI 2.\"",
+    "ping": "SHOW01 replies normally."
+   },
+   "key": [
+    "remote",
+    "chg"
+   ],
+   "why": "The display updated itself overnight, restarted and came up on its own app home screen instead of HDMI 2. The PC is still playing the slideshow. Select HDMI 2, and set a fixed power-on input (or the signage/commercial mode) so updates and power cuts don't change it.",
+   "lesson": "Smart displays can change their start-up input after updates or power cuts. For signage, set a fixed power-on source and turn off automatic updates during opening hours.",
+   "topics": [
+    "Hardware",
+    "AV"
+   ],
+   "near": {
+    "display_cable": "Nothing is wrong with the HDMI side: the PC is sending its slides. The display just isn't showing that input."
+   }
+  },
+  {
+   "id": "hd-0223",
+   "dx": "cert_expired",
+   "from": "Everyone (head office)",
+   "subj": "Outlook warning box popping up for everyone",
+   "body": "Since Monday everybody's Outlook shows a yellow-triangle security alert about mail.corp.example when it starts. Clicking Yes lets us carry on, but it comes back every time. Phones stopped syncing mail too.",
+   "c": {
+    "error": "\"'Information you exchange with this site cannot be viewed or changed by others. However, there is a problem with the site's security certificate. The security certificate has expired or is not yet valid. Do you want to proceed?'\"",
+    "svc": "Get-ExchangeCertificate | fl Subject,NotAfter,Services\nSubject  : CN=mail.corp.example\nNotAfter : 30/11/2026 23:59:59\nServices : IIS, SMTP\n(no newer certificate installed)",
+    "clock": "Clients and EXCH01 on correct time.",
+    "others": "\"Everyone, on every PC. Phones say 'Cannot connect to server'.\""
+   },
+   "key": [
+    "error",
+    "svc"
+   ],
+   "why": "Exchange's certificate for mail.corp.example expired on 30 Nov. Outlook warns at every start and mobile devices refuse to sync. Renew the certificate, assign it to IIS and SMTP, and add it to the renewal tracking.",
+   "lesson": "The same certificate warning for everyone, with correct clocks, points to the server's certificate. Read the warning: 'expired or not yet valid' is a date problem.",
+   "topics": [
+    "Exchange",
+    "PKI"
+   ],
+   "near": {
+    "outlook_profile": "Every user and every phone gets it; a new profile would too. The server's certificate is the common factor.",
+    "mitm": "It's the company's own certificate, just past its expiry date."
+   }
+  },
+  {
+   "id": "hd-0224",
+   "dx": "cryptominer",
+   "from": "Pavel, Marketing",
+   "subj": "Laptop slow and hot even when I'm doing nothing",
+   "body": "My laptop fan is always on now and Excel takes ages. Even when I'm just reading email it's hot. IT ran an antivirus scan last week and said it's clean.",
+   "c": {
+    "res": "CPU 96% constantly. Top process: 'svchost.exe' running as pavel.k (not SYSTEM, LOCAL SERVICE or NETWORK SERVICE), 88% CPU, path C:\\Users\\pavel.k\\AppData\\Roaming\\Microsoft\\Windows\\svchost.exe. The real svchost.exe lives in C:\\Windows\\System32. MsMpEng.exe (Defender): 1%.",
+    "logs": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run: 'WinHost' = %APPDATA%\\Microsoft\\Windows\\svchost.exe -o 198.51.100.140:3333 --threads 7. Firewall log: constant outbound connection to 198.51.100.140:3333.",
+    "change": "\"I downloaded a free PDF editor from a forum because my Acrobat request was taking ages.\"",
+    "ad": "Account normal; no unusual sign-ins."
+   },
+   "key": [
+    "res",
+    "logs"
+   ],
+   "why": "The 'free PDF editor' installed a cryptominer disguised as svchost.exe in Pavel's AppData, started from his Run key and talking to a mining pool on port 3333. Defender is idle; the busy process only borrows a Windows name. Isolate the laptop, remove the miner (or reimage), and review how unapproved software got installed.",
+   "lesson": "svchost.exe outside System32, running as a normal user, is malware. Always check the path and the user of a busy process, not just its name.",
+   "topics": [
+    "Security",
+    "Windows"
+   ],
+   "near": {
+    "hdc_av_scan": "Defender sits at 1%. The busy process only pretends to be a Windows service.",
+    "startup_apps": "It does start at logon, but no normal startup app burns 88% CPU all day talking to port 3333."
+   }
+  },
+  {
+   "id": "hd-0225",
+   "dx": "rogue_dhcp",
+   "from": "Network team",
+   "subj": "VLAN 30 users: random 'no internet' since core switch swap",
+   "body": "Since we swapped SW-CORE2 on Saturday, a handful of users on VLAN 30 (Finance floor) get 'No internet' every morning. ipconfig /renew sometimes fixes it. Nothing obvious in the server logs.",
+   "c": {
+    "ipcfg": "Broken PC: 10.30.0.57/24, gateway 10.30.0.254, DNS 10.30.0.254, DHCP Server 10.30.0.2 (SW-CORE2's VLAN 30 interface).\nWorking PC: 10.30.0.131/24, gateway 10.30.0.1, DNS 10.0.0.21 and 10.0.0.22, DHCP Server 10.0.0.11.",
+    "svc": "SW-CORE2 running-config:\nip dhcp pool LAB-V30\n network 10.30.0.0 255.255.255.0\n default-router 10.30.0.254\n dns-server 10.30.0.254\n(from the lab template; SW-CORE1 has no DHCP pools, only 'ip helper-address 10.0.0.11')\nshow ip dhcp binding: 23 bindings.",
+    "chg": "Saturday: SW-CORE2 replaced; its config was built from 'core-template-v3', a lab template.",
+    "ping": "Broken PC: 10.30.0.254 doesn't answer. 10.0.0.11 reachable by IP."
+   },
+   "key": [
+    "ipcfg",
+    "svc"
+   ],
+   "why": "The new core switch was configured from a lab template that includes its own DHCP pool for VLAN 30. It answers DHCP requests faster than the relayed real server and hands out a gateway and DNS server that don't exist. Remove the pool (no ip dhcp pool LAB-V30), clear its bindings and renew the affected PCs.",
+   "lesson": "A rogue DHCP server can be your own network gear. 'DHCP Server' in ipconfig /all tells you who answered; it should match the server your ip helper-address points to.",
+   "topics": [
+    "Networking",
+    "DHCP",
+    "Cisco IOS"
+   ],
+   "near": {
+    "dhcp_exhausted": "The real server has plenty of addresses; some PCs are getting answers from the switch instead."
+   }
+  },
+  {
+   "id": "hd-0226",
+   "dx": "hosts_file",
+   "from": "Trainer, IT Training Lab",
+   "subj": "Lab PCs keep going to the old intranet",
+   "body": "All 16 PCs in the training lab open the old intranet instead of the new one. Last week a technician fixed two of them, but after a restart they're broken again. Office PCs are fine.",
+   "c": {
+    "ping": "LAB-07: ping intranet.corp.example -> [10.20.0.15] (old server). nslookup intranet.corp.example -> 10.20.5.80 (new server).",
+    "remote": "LAB-07 C:\\Windows\\System32\\drivers\\etc\\hosts contains '10.20.0.15  intranet.corp.example'. File's last-modified time = last boot.",
+    "logs": "gpresult /r (computer section): applied GPO 'Lab - Workstation Settings'. Its Files preference copies \\\\files01\\lab$\\hosts to C:\\Windows\\System32\\drivers\\etc\\hosts with action Replace, at every policy refresh.",
+    "chg": "Intranet moved to a new server 2 weeks ago; DNS updated the same day."
+   },
+   "key": [
+    "ping",
+    "remote",
+    "logs"
+   ],
+   "why": "A lab GPO overwrites every lab PC's hosts file with a master copy that still maps the intranet to the old server. Fixing a PC by hand only lasts until the next policy refresh. Update or remove the master file on files01 (and ideally stop managing name resolution through hosts files).",
+   "lesson": "If a fix undoes itself after a restart, something re-applies the setting. Look for a GPO preference, startup script or management tool.",
+   "topics": [
+    "Name resolution",
+    "Group Policy"
+   ],
+   "near": {
+    "dns_record": "DNS returns the new address. The lab PCs never ask DNS for this name."
+   }
   }
  ]
 }
