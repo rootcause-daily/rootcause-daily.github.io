@@ -152,7 +152,9 @@ function render(){
       (unlocked ? `<div class="unlock"><span>New finding · ${esc(action(unlocked).label)}</span>${esc(clueText(unlocked))}</div>` : "");
   }).join("");
   const left = MAX_GUESSES - st.guesses.length;
-  $("meter").innerHTML = `<span>🔍 Clues used: <b>${st.used.length}</b></span><span>🎯 Guesses left: <b>${st.done ? 0 : left}</b>/${MAX_GUESSES}</span>`;
+  $("meter").innerHTML = `<span>🔍 Clues used: <b>${st.used.length}</b></span>` + (st.done
+    ? `<span>🎯 Guesses used: <b>${st.guesses.length}</b>/${MAX_GUESSES}</span>`
+    : `<span>🎯 Guesses left: <b>${left}</b>/${MAX_GUESSES}</span>`);
   $("guessHint").hidden = st.done || st.guesses.length > 0;
   $("guessBox").hidden = st.done;
 
