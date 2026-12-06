@@ -106,99 +106,266 @@
  "diagnoses": {
   "deleted_open": {
    "name": "Deleted file still held open",
-   "cat": "fs"
+   "cat": "fs",
+   "aka": [
+    "lsof",
+    "deleted file",
+    "open file",
+    "disk space",
+    "df du mismatch"
+   ]
   },
   "disk_full": {
    "name": "Filesystem full",
-   "cat": "fs"
+   "cat": "fs",
+   "aka": [
+    "disk space",
+    "no space left",
+    "100%",
+    "out of space"
+   ]
   },
   "nfs_hang": {
    "name": "Hung NFS mount (D-state processes)",
-   "cat": "fs"
+   "cat": "fs",
+   "aka": [
+    "nfs",
+    "mount",
+    "network share",
+    "hang",
+    "d state",
+    "load average"
+   ]
   },
   "fs_readonly": {
    "name": "Filesystem remounted read-only after I/O errors",
-   "cat": "fs"
+   "cat": "fs",
+   "aka": [
+    "read only",
+    "ro",
+    "remount",
+    "ext4"
+   ]
   },
   "dir_traverse": {
    "name": "Missing execute (traverse) bit on parent directory",
-   "cat": "perm"
+   "cat": "perm",
+   "aka": [
+    "permission denied",
+    "execute bit",
+    "chmod",
+    "directory permissions",
+    "403"
+   ]
   },
   "selinux_context": {
    "name": "Wrong SELinux file context",
-   "cat": "perm"
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "restorecon",
+    "context",
+    "avc",
+    "label"
+   ]
   },
   "ssh_perms": {
    "name": "SSH refuses key: bad ~/.ssh permissions",
-   "cat": "perm"
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "authorized_keys",
+    "key",
+    "publickey",
+    "chmod"
+   ]
   },
   "no_sudo": {
    "name": "User not in sudoers / wheel group",
-   "cat": "perm"
+   "cat": "perm",
+   "aka": [
+    "sudo",
+    "sudoers",
+    "wheel",
+    "admin"
+   ]
   },
   "wrong_owner": {
    "name": "Wrong file ownership",
-   "cat": "perm"
+   "cat": "perm",
+   "aka": [
+    "chown",
+    "ownership",
+    "owner"
+   ]
   },
   "not_enabled": {
    "name": "Service not enabled at boot",
-   "cat": "svc"
+   "cat": "svc",
+   "aka": [
+    "systemctl enable",
+    "boot",
+    "autostart",
+    "systemd"
+   ]
   },
   "port_in_use": {
    "name": "Port already in use by another service",
-   "cat": "svc"
+   "cat": "svc",
+   "aka": [
+    "address in use",
+    "bind",
+    "port conflict",
+    "eaddrinuse"
+   ]
   },
   "svc_segfault": {
    "name": "Service crashing (segfault)",
-   "cat": "svc"
+   "cat": "svc",
+   "aka": [
+    "segfault",
+    "crash",
+    "core dump"
+   ]
   },
   "bind_localhost": {
    "name": "Service bound to localhost only",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "listen",
+    "127.0.0.1",
+    "localhost",
+    "bind address",
+    "connection refused"
+   ]
   },
   "fw_block": {
    "name": "Host firewall blocking the port",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "firewall",
+    "firewalld",
+    "ufw",
+    "iptables",
+    "nftables",
+    "port blocked",
+    "timeout"
+   ]
   },
   "dns_resolver": {
    "name": "Broken DNS resolver config",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "dns",
+    "resolv.conf",
+    "resolver",
+    "name resolution",
+    "systemd-resolved"
+   ]
   },
   "no_default_route": {
    "name": "Missing default route",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "route",
+    "gateway",
+    "routing",
+    "netplan"
+   ]
   },
   "oom": {
    "name": "OOM killer terminating process",
-   "cat": "proc"
+   "cat": "proc",
+   "aka": [
+    "out of memory",
+    "oom",
+    "memory",
+    "killed",
+    "sigkill"
+   ]
   },
   "fd_limit": {
    "name": "Open file descriptor limit (ulimit -n)",
-   "cat": "proc"
+   "cat": "proc",
+   "aka": [
+    "ulimit",
+    "too many open files",
+    "nofile",
+    "file descriptors"
+   ]
   },
   "swap_thrash": {
    "name": "Swap thrashing",
-   "cat": "proc"
+   "cat": "proc",
+   "aka": [
+    "swap",
+    "memory",
+    "slow"
+   ]
   },
   "fstab_bad": {
    "name": "Bad /etc/fstab entry",
-   "cat": "boot"
+   "cat": "boot",
+   "aka": [
+    "fstab",
+    "mount",
+    "uuid",
+    "emergency mode"
+   ]
   },
   "kernel_panic": {
    "name": "Kernel panic after update",
-   "cat": "boot"
+   "cat": "boot",
+   "aka": [
+    "kernel",
+    "panic",
+    "boot"
+   ]
   },
   "cron_path": {
    "name": "Cron's minimal PATH / environment",
-   "cat": "cfg"
+   "cat": "cfg",
+   "aka": [
+    "cron",
+    "path",
+    "environment",
+    "crontab"
+   ]
   },
   "clock_wrong": {
    "name": "System clock wrong (NTP not syncing)",
-   "cat": "cfg"
+   "cat": "cfg",
+   "aka": [
+    "time",
+    "clock",
+    "ntp",
+    "chrony",
+    "timedatectl",
+    "date"
+   ]
   },
   "crlf": {
    "name": "Windows (CRLF) line endings in script",
-   "cat": "cfg"
+   "cat": "cfg",
+   "aka": [
+    "line endings",
+    "dos2unix",
+    "windows",
+    "^m",
+    "carriage return"
+   ]
+  },
+  "failing_disk": {
+   "name": "Failing disk (I/O errors)",
+   "cat": "fs",
+   "aka": [
+    "disk failure",
+    "failed disk",
+    "hdd",
+    "i/o error",
+    "bad sectors",
+    "smart"
+   ]
   }
  },
  "cases": [
@@ -223,7 +390,10 @@
     "Processes"
    ],
    "why": "Deleting a file only removes its directory entry. The running app still has it open, so the blocks aren't freed until the handle closes.",
-   "lesson": "Truncate (': > file') instead of rm for active logs, or restart/reload the process holding it. Find these with 'lsof +L1'. Fix the logrotate config (copytruncate or postrotate reload)."
+   "lesson": "Truncate (': > file') instead of rm for active logs, or restart/reload the process holding it. Find these with 'lsof +L1'. Fix the logrotate config (copytruncate or postrotate reload).",
+   "near": {
+    "disk_full": "It is full, but deleting the 45 GB log should have fixed that. Why didn't it?"
+   }
   },
   {
    "dx": "dir_traverse",
@@ -374,7 +544,11 @@
     "Memory"
    ],
    "why": "The kernel OOM killer kills the JVM when the host runs out of memory: SIGKILL, so the app can't log anything.",
-   "lesson": "SIGKILL with no app error → check 'dmesg' / 'journalctl -k' for OOM. Right-size the heap (≈50% of RAM for ES), add RAM, or limit other services."
+   "lesson": "SIGKILL with no app error → check 'dmesg' / 'journalctl -k' for OOM. Right-size the heap (≈50% of RAM for ES), add RAM, or limit other services.",
+   "near": {
+    "svc_segfault": "It isn't crashing by itself: something sends it SIGKILL. Who?",
+    "swap_thrash": "There's no swap at all here. What does the kernel do when memory runs out?"
+   }
   },
   {
    "dx": "fstab_bad",
@@ -587,7 +761,10 @@
     "Storage"
    ],
    "why": "The disk hit I/O errors, and ext4 (errors=remount-ro) switched the filesystem to read-only to protect the data.",
-   "lesson": "Sudden read-only filesystem → dmesg for I/O errors. Don't just remount rw: check SMART, fail over or restore, replace the disk, then run fsck while it's unmounted."
+   "lesson": "Sudden read-only filesystem → dmesg for I/O errors. Don't just remount rw: check SMART, fail over or restore, replace the disk, then run fsck while it's unmounted.",
+   "accept": [
+    "failing_disk"
+   ]
   },
   {
    "dx": "no_sudo",

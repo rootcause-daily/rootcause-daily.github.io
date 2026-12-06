@@ -100,187 +100,494 @@
  "diagnoses": {
   "dns_record": {
    "name": "Stale / wrong DNS record",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "dns",
+    "a record",
+    "stale record",
+    "name resolution"
+   ]
   },
   "hosts_file": {
    "name": "Hosts file override",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "hosts",
+    "etc hosts",
+    "local override",
+    "dns"
+   ]
   },
   "dhcp_exhausted": {
    "name": "DHCP scope exhausted",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "dhcp",
+    "no ip",
+    "apipa",
+    "169.254",
+    "scope full",
+    "pool exhausted"
+   ]
   },
   "rogue_dhcp": {
    "name": "Rogue DHCP server",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "dhcp",
+    "rogue router",
+    "wrong ip",
+    "192.168"
+   ]
   },
   "ip_conflict": {
    "name": "Duplicate IP address",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "ip conflict",
+    "duplicate ip",
+    "address conflict"
+   ]
   },
   "bad_cable": {
    "name": "Faulty cable / switch port",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "cable",
+    "patch cable",
+    "switch port",
+    "crc errors",
+    "physical layer",
+    "nic"
+   ]
   },
   "wrong_vlan": {
    "name": "Switch port on wrong VLAN",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "vlan",
+    "switch port",
+    "wrong network",
+    "patching"
+   ]
   },
   "mtu": {
    "name": "MTU mismatch / fragmentation",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "mtu",
+    "fragmentation",
+    "packet size",
+    "mss",
+    "vpn"
+   ]
   },
   "proxy": {
    "name": "Proxy / PAC misconfiguration",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "proxy",
+    "pac",
+    "wpad",
+    "browser proxy"
+   ]
   },
   "firewall_rule": {
    "name": "Firewall rule blocking traffic",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "firewall",
+    "port blocked",
+    "acl",
+    "blocked port"
+   ]
   },
   "wifi_guest": {
    "name": "Connected to guest Wi-Fi",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "wifi",
+    "wireless",
+    "guest network",
+    "ssid"
+   ]
   },
   "subnet_overlap": {
    "name": "Home subnet overlaps corporate range",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "vpn",
+    "routing",
+    "subnet",
+    "ip overlap",
+    "home router"
+   ]
   },
   "stp_loop": {
    "name": "Switching loop / broadcast storm",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "loop",
+    "broadcast storm",
+    "spanning tree",
+    "stp",
+    "network loop"
+   ]
   },
   "locked_out": {
    "name": "Account locked out",
-   "cat": "id"
+   "cat": "id",
+   "aka": [
+    "lockout",
+    "locked",
+    "account locked",
+    "bad password"
+   ]
   },
   "pw_expired": {
    "name": "Password expired",
-   "cat": "id"
+   "cat": "id",
+   "aka": [
+    "password expired",
+    "expired password"
+   ]
   },
   "clock_skew": {
    "name": "Clock skew breaking Kerberos",
-   "cat": "id"
+   "cat": "id",
+   "aka": [
+    "time",
+    "clock",
+    "kerberos",
+    "ntp",
+    "time sync"
+   ]
   },
   "trust_broken": {
    "name": "Broken domain trust (machine account)",
-   "cat": "id"
+   "cat": "id",
+   "aka": [
+    "trust relationship",
+    "domain",
+    "machine account",
+    "computer account",
+    "rejoin domain"
+   ]
   },
   "stale_creds": {
    "name": "Stale saved credentials",
-   "cat": "id"
+   "cat": "id",
+   "aka": [
+    "credential manager",
+    "saved password",
+    "cached credentials",
+    "old password"
+   ]
   },
   "mfa_old_phone": {
    "name": "MFA still registered to old phone",
-   "cat": "id"
+   "cat": "id",
+   "aka": [
+    "mfa",
+    "2fa",
+    "authenticator",
+    "new phone",
+    "multi factor"
+   ]
   },
   "group_missing": {
    "name": "Missing security group membership",
-   "cat": "id"
+   "cat": "id",
+   "aka": [
+    "permissions",
+    "access denied",
+    "security group",
+    "ntfs",
+    "share permissions"
+   ]
   },
   "license": {
    "name": "Software licence not assigned",
-   "cat": "id"
+   "cat": "id",
+   "aka": [
+    "license",
+    "licence",
+    "office",
+    "m365",
+    "unlicensed"
+   ]
   },
   "disk_full": {
    "name": "Workstation disk full",
-   "cat": "end"
+   "cat": "end",
+   "aka": [
+    "disk space",
+    "storage full",
+    "c drive full",
+    "out of space"
+   ]
   },
   "pending_reboot": {
    "name": "Pending reboot from updates",
-   "cat": "end"
+   "cat": "end",
+   "aka": [
+    "reboot",
+    "restart",
+    "windows update",
+    "updates"
+   ]
   },
   "keyboard": {
    "name": "Caps Lock / wrong keyboard layout",
-   "cat": "end"
+   "cat": "end",
+   "aka": [
+    "caps lock",
+    "keyboard",
+    "language",
+    "typing"
+   ]
   },
   "monitor_input": {
    "name": "Monitor on wrong input",
-   "cat": "end"
+   "cat": "end",
+   "aka": [
+    "monitor",
+    "no signal",
+    "display",
+    "screen",
+    "hdmi"
+   ]
   },
   "driver": {
    "name": "Bad driver update",
-   "cat": "end"
+   "cat": "end",
+   "aka": [
+    "driver",
+    "bsod",
+    "blue screen",
+    "graphics driver"
+   ]
   },
   "profile_corrupt": {
    "name": "Corrupt user profile",
-   "cat": "end"
+   "cat": "end",
+   "aka": [
+    "profile",
+    "temporary profile",
+    "user profile"
+   ]
   },
   "browser_cache": {
    "name": "Stale browser cache / cookies",
-   "cat": "end"
+   "cat": "end",
+   "aka": [
+    "cache",
+    "cookies",
+    "browser",
+    "clear cache"
+   ]
   },
   "memory_leak": {
    "name": "Application memory leak",
-   "cat": "end"
+   "cat": "end",
+   "aka": [
+    "memory",
+    "ram",
+    "leak",
+    "slow"
+   ]
   },
   "cert_expired": {
    "name": "Expired TLS certificate",
-   "cat": "srv"
+   "cat": "srv",
+   "aka": [
+    "certificate",
+    "ssl",
+    "tls",
+    "https",
+    "cert"
+   ]
   },
   "service_crashed": {
    "name": "Service crashed and didn't restart",
-   "cat": "srv"
+   "cat": "srv",
+   "aka": [
+    "service",
+    "crash",
+    "stopped",
+    "systemd",
+    "502"
+   ]
   },
   "inode": {
    "name": "Inode exhaustion",
-   "cat": "srv"
+   "cat": "srv",
+   "aka": [
+    "inodes",
+    "disk space",
+    "too many files",
+    "no space left"
+   ]
   },
   "runaway_log": {
    "name": "Runaway log filling server disk",
-   "cat": "srv"
+   "cat": "srv",
+   "aka": [
+    "log",
+    "disk full",
+    "disk space",
+    "logging"
+   ]
   },
   "raid_degraded": {
    "name": "Degraded RAID array",
-   "cat": "srv"
+   "cat": "srv",
+   "aka": [
+    "raid",
+    "array",
+    "disk failure",
+    "failed disk"
+   ]
   },
   "cron_tz": {
    "name": "Scheduled job in wrong time zone",
-   "cat": "srv"
+   "cat": "srv",
+   "aka": [
+    "cron",
+    "scheduled task",
+    "timezone",
+    "time zone",
+    "schedule"
+   ]
   },
   "db_blocking": {
    "name": "Database blocking / open transaction",
-   "cat": "srv"
+   "cat": "srv",
+   "aka": [
+    "database",
+    "sql",
+    "lock",
+    "blocking",
+    "deadlock",
+    "transaction"
+   ]
   },
   "ssh_hostkey": {
    "name": "SSH host key changed after rebuild",
-   "cat": "srv"
+   "cat": "srv",
+   "aka": [
+    "ssh",
+    "host key",
+    "known_hosts",
+    "fingerprint"
+   ]
   },
   "mailbox_full": {
    "name": "Mailbox over quota",
-   "cat": "mail"
+   "cat": "mail",
+   "aka": [
+    "mailbox",
+    "quota",
+    "email full",
+    "bounce"
+   ]
   },
   "spf_fail": {
    "name": "SPF / DMARC failure",
-   "cat": "mail"
+   "cat": "mail",
+   "aka": [
+    "spf",
+    "dkim",
+    "dmarc",
+    "spam",
+    "junk",
+    "email authentication"
+   ]
   },
   "mail_rule": {
    "name": "Mail flow rule dropping messages",
-   "cat": "mail"
+   "cat": "mail",
+   "aka": [
+    "transport rule",
+    "mail flow",
+    "dlp",
+    "email rule"
+   ]
   },
   "ost_corrupt": {
    "name": "Corrupt Outlook cache (OST)",
-   "cat": "mail"
+   "cat": "mail",
+   "aka": [
+    "outlook",
+    "ost",
+    "cache",
+    "mail sync"
+   ]
   },
   "phish": {
    "name": "Account compromised via phishing",
-   "cat": "sec"
+   "cat": "sec",
+   "aka": [
+    "phishing",
+    "compromised",
+    "hacked",
+    "account takeover",
+    "bec"
+   ]
   },
   "ransomware": {
    "name": "Ransomware infection",
-   "cat": "sec"
+   "cat": "sec",
+   "aka": [
+    "ransomware",
+    "encrypted",
+    "malware",
+    "virus",
+    "crypto"
+   ]
   },
   "spooler": {
    "name": "Print spooler stuck",
-   "cat": "prn"
+   "cat": "prn",
+   "aka": [
+    "print spooler",
+    "print queue",
+    "print server",
+    "printing"
+   ]
   },
   "printer_ip": {
    "name": "Printer changed IP address",
-   "cat": "prn"
+   "cat": "prn",
+   "aka": [
+    "printer",
+    "ip address",
+    "offline printer",
+    "dhcp reservation"
+   ]
   },
   "printer_driver": {
    "name": "Wrong / generic printer driver",
-   "cat": "prn"
+   "cat": "prn",
+   "aka": [
+    "printer driver",
+    "garbled",
+    "gibberish",
+    "driver"
+   ]
+  },
+  "failed_disk": {
+   "name": "Failed / failing hard drive",
+   "cat": "end",
+   "aka": [
+    "disk failure",
+    "failed disk",
+    "hdd",
+    "hard drive",
+    "bad disk",
+    "dead drive",
+    "smart"
+   ]
   }
  },
  "cases": [
@@ -498,6 +805,9 @@
    "key": [
     "ad",
     "logs"
+   ],
+   "accept": [
+    "stale_creds"
    ]
   },
   {
@@ -780,7 +1090,10 @@
    "key": [
     "svc",
     "logs"
-   ]
+   ],
+   "near": {
+    "memory_leak": "Memory is fine. Read why the service stopped and why nothing restarted it."
+   }
   },
   {
    "dx": "inode",
@@ -795,7 +1108,11 @@
    "why": "Millions of tiny files used up every inode while disk space stayed free. Clear the maildrop backlog and fix the cron job that's spamming mail.",
    "key": [
     "res"
-   ]
+   ],
+   "near": {
+    "disk_full": "df says 59% is still free. What else can a filesystem run out of?",
+    "runaway_log": "No single huge file here. Count the files, not the bytes."
+   }
   },
   {
    "dx": "runaway_log",
@@ -811,7 +1128,10 @@
    "key": [
     "res",
     "chg"
-   ]
+   ],
+   "near": {
+    "disk_full": "The disk is full, but that's the symptom. What filled it?"
+   }
   },
   {
    "dx": "raid_degraded",
@@ -826,6 +1146,9 @@
    "why": "One disk in the RAID 5 array failed. The array is degraded and slow, and one more failure loses the data. Replace the drive, let it rebuild, and check the backups now.",
    "key": [
     "logs"
+   ],
+   "accept": [
+    "failed_disk"
    ]
   },
   {
@@ -974,7 +1297,10 @@
    "key": [
     "svc",
     "logs"
-   ]
+   ],
+   "near": {
+    "phish": "That's how it got in. What is happening to the files right now?"
+   }
   },
   {
    "dx": "spooler",

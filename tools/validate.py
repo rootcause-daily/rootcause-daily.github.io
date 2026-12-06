@@ -12,7 +12,7 @@ from pathlib import Path
 
 PACKS = Path(__file__).resolve().parent.parent / "site" / "packs"
 ID_RE = re.compile(r"^[a-z0-9_]+$")
-CASE_FIELDS = {"dx", "from", "subj", "body", "c", "why", "key", "lesson", "topics", "p1"}
+CASE_FIELDS = {"dx", "from", "subj", "body", "c", "why", "key", "lesson", "topics", "p1", "accept", "near"}
 REQUIRED_CASE = ("dx", "from", "subj", "body", "c", "why")
 
 
@@ -48,6 +48,11 @@ def check_pack(path):
             errs.append(f"diagnosis '{k}' has unknown category '{d.get('cat')}'")
         if not d.get("name"):
             errs.append(f"diagnosis '{k}' missing name")
+        aka = d.get("aka", [])
+        if not isinstance(aka, list) or not all(isinstance(a, str) and a.strip() for a in aka):
+            errs.append(f"diagnosis '{k}': aka must be a list of non-empty strings")
+        elif not aka:
+            warns.append(f"diagnosis '{k}' has no 'aka' synonyms (harder to find in search)")
     names = [d.get("name", "").lower() for d in p["diagnoses"].values()]
     if len(set(names)) != len(names):
         errs.append("duplicate diagnosis names")
@@ -65,6 +70,20 @@ def check_pack(path):
         if c.get("dx") not in p["diagnoses"]:
             errs.append(f"{where}: dx '{c.get('dx')}' is not in diagnoses")
         used.add(c.get("dx"))
+        accept, near = c.get("accept", []), c.get("near", {})
+        for a in accept:
+            if a not in p["diagnoses"]:
+                errs.append(f"{where}: accept '{a}' is not in diagnoses")
+            if a == c.get("dx"):
+                errs.append(f"{where}: accept repeats the dx")
+        for n, hint in near.items():
+            if n not in p["diagnoses"]:
+                errs.append(f"{where}: near '{n}' is not in diagnoses")
+            if n == c.get("dx") or n in accept:
+                errs.append(f"{where}: near '{n}' is also a correct answer")
+            if not str(hint).strip():
+                errs.append(f"{where}: near '{n}' needs a hint")
+        used.update(accept)
         for k in c.get("c", {}):
             if k not in act_ids:
                 errs.append(f"{where}: clue for unknown action '{k}'")

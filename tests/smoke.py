@@ -127,15 +127,71 @@ def main():
             b.js("document.getElementById('btnToday').click()")
             if not b.js("return document.getElementById('modeBar').hidden"):
                 print(f"FAIL {meta['id']}: back-to-today failed"); failures += 1
-            # menu → browse → ticket 2
-            b.js("document.getElementById('btnMenu').click(); document.getElementById('btnBrowse').click(); document.querySelectorAll('#browseList a')[1].click();")
-            if b.js("return document.querySelector('.ticket .subj').textContent") != pack["cases"][1]["subj"]:
-                print(f"FAIL {meta['id']}: browse link did not open ticket 2"); failures += 1
+            # menu → ticket list → a (non-daily) ticket opens in practice
+            b.js("document.getElementById('btnMenu').click()")
+            idx = b.js("const a=document.querySelector('#ticketList a[data-case]:not([data-daily])'); a.click(); return +a.dataset.case")
+            if b.js("return document.querySelector('.ticket .subj').textContent") != pack["cases"][idx]["subj"]:
+                print(f"FAIL {meta['id']}: ticket list did not open ticket {idx + 1}"); failures += 1
             # persistence of today's game
             b.go(f"{base}?pack={meta['id']}")
             b.wait("return document.querySelector('.ticket .subj')")
             if b.js("return document.getElementById('resultCard').hidden"):
                 print(f"FAIL {meta['id']}: daily result not persisted"); failures += 1
+
+        guess_js = "const i=document.getElementById('guessInput'); i.value=arguments[0]; document.getElementById('btnGuess').click();"
+        def case_of(pack_id, dx):
+            p = json.loads((ROOT / f"site/packs/{pack_id}.json").read_text())
+            return p, next(i for i, c in enumerate(p["cases"]) if c["dx"] == dx)
+
+        # accepted alternative answer: a failed disk solves the degraded-RAID ticket
+        p, i = case_of("helpdesk", "raid_degraded")
+        b.go(f"{base}?pack=helpdesk&case={i + 1}"); b.wait("return document.querySelector('.ticket .subj')")
+        b.js(guess_js, p["diagnoses"]["failed_disk"]["name"])
+        text = b.js("return document.getElementById('resultCard').innerText")
+        ok = "Ticket resolved" in text and "also correct" in text
+        print(f"{'ok  ' if ok else 'FAIL'} accepted alternative answer"); failures += 0 if ok else 1
+
+        # near miss: symptom, not cause → orange + hint, game continues
+        p, i = case_of("linux", "deleted_open")
+        b.go(f"{base}?pack=linux&case={i + 1}"); b.wait("return document.querySelector('.ticket .subj')")
+        b.js(guess_js, p["diagnoses"]["disk_full"]["name"])
+        ok = b.js("return !!document.querySelector('#guesses .g.orange') && !!document.querySelector('#guesses .hintline') && document.getElementById('resultCard').hidden")
+        print(f"{'ok  ' if ok else 'FAIL'} near-miss hint"); failures += 0 if ok else 1
+
+        # search: synonyms, word forms, ranking, grouped browse when empty
+        def search(q):
+            return b.js("const i=document.getElementById('guessInput'); i.focus(); i.value=arguments[0]; i.dispatchEvent(new Event('input'));"
+                        "return [...document.querySelectorAll('#sugg [data-i]')].map(d => d.firstChild.textContent)", q)
+        b.go(f"{base}?pack=helpdesk&case=1"); b.wait("return document.querySelector('.ticket .subj')")
+        checks = {"disk failure": "Failed / failing hard drive", "failure drive": "Failed / failing hard drive",
+                  "bsod": "Bad driver update", "locked": "Account locked out", "dns": None}
+        for q, want in checks.items():
+            got = search(q)
+            good = bool(got) and (want is None or want in got[:2])
+            if not good: print(f"FAIL search {q!r}: {got[:4]}"); failures += 1
+        heads = b.js("const i=document.getElementById('guessInput'); i.value=''; i.dispatchEvent(new Event('input')); return document.querySelectorAll('#sugg h4').length")
+        ncat = len(json.loads((ROOT / "site/packs/helpdesk.json").read_text())["categories"])
+        nomatch = b.js("const i=document.getElementById('guessInput'); i.value='zzzz'; i.dispatchEvent(new Event('input')); return !!document.querySelector('#sugg .empty')")
+        ok = heads == ncat and nomatch
+        print(f"{'ok  ' if ok else 'FAIL'} search (synonyms, stems, grouped browse: {heads}/{ncat} headers, empty state)"); failures += 0 if ok else 1
+
+        # "Next new ticket" never repeats and never serves today's daily, until the pack is used up
+        p = json.loads((ROOT / "site/packs/aplus.json").read_text())
+        b.go(f"{base}?pack=aplus"); b.wait("return document.querySelector('.ticket .subj')")
+        today = b.js("return document.querySelector('.ticket .subj').textContent")
+        seen_subj, repeats = set(), 0
+        for _ in range(len(p["cases"]) - 1):
+            b.js("document.getElementById('btnMenu').click(); document.getElementById('btnNextNew').click();")
+            subj = b.js("return document.querySelector('.ticket .subj').textContent")
+            if subj in seen_subj or subj == today: repeats += 1
+            seen_subj.add(subj)
+            c = next(c for c in p["cases"] if c["subj"] == subj)
+            b.js(guess_js, p["diagnoses"][c["dx"]]["name"])
+        b.js("document.getElementById('btnMenu').click()")
+        progress = b.js("return document.getElementById('ticketsProgress').textContent")
+        ok = repeats == 0 and progress.startswith(f"{len(seen_subj) + 1} of {len(p['cases'])} solved")  # + today's daily, solved earlier
+        print(f"{'ok  ' if ok else 'FAIL'} next-new: {len(seen_subj)} distinct tickets, {repeats} repeats, menu says {progress!r}"); failures += 0 if ok else 1
+        b.js("document.getElementById('dlgMenu').close()")
 
         # pack switching from the menu
         b.go(base); b.wait("return document.querySelector('.ticket .subj')")

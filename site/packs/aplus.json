@@ -106,107 +106,279 @@
  "diagnoses": {
   "psu_failed": {
    "name": "Failed power supply",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "psu",
+    "power supply",
+    "no power",
+    "dead"
+   ]
   },
   "ram_seated": {
    "name": "RAM not seated / failed module",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "ram",
+    "memory",
+    "dimm",
+    "beep",
+    "beeps",
+    "reseat"
+   ]
   },
   "cmos_battery": {
    "name": "Dead CMOS battery",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "cmos",
+    "bios battery",
+    "coin cell",
+    "cr2032",
+    "clock",
+    "time"
+   ]
   },
   "overheating": {
    "name": "Overheating (dust / failed fan)",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "heat",
+    "temperature",
+    "thermal",
+    "fan",
+    "dust",
+    "cooling"
+   ]
   },
   "failing_drive": {
    "name": "Failing hard drive",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "hdd",
+    "hard drive",
+    "disk failure",
+    "failed disk",
+    "clicking",
+    "smart",
+    "bad sectors"
+   ]
   },
   "boot_order": {
    "name": "Wrong boot order / USB left in",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "boot",
+    "bootable device",
+    "usb",
+    "bios boot order"
+   ]
   },
   "backlight": {
    "name": "Failed display backlight",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "screen",
+    "display",
+    "dim",
+    "flashlight",
+    "inverter",
+    "lcd"
+   ]
   },
   "video_port": {
    "name": "Monitor plugged into onboard video",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "monitor",
+    "no signal",
+    "gpu",
+    "graphics card",
+    "hdmi",
+    "display"
+   ]
   },
   "motherboard": {
    "name": "Failed motherboard",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "motherboard",
+    "mainboard",
+    "board"
+   ]
   },
   "gpu_failed": {
    "name": "Failed graphics card",
-   "cat": "hw"
+   "cat": "hw",
+   "aka": [
+    "gpu",
+    "graphics card",
+    "video card",
+    "artifacts"
+   ]
   },
   "airplane_mode": {
    "name": "Wireless disabled (airplane mode / switch)",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "airplane",
+    "flight mode",
+    "wifi",
+    "wireless switch"
+   ]
   },
   "dhcp_unavail": {
    "name": "No DHCP server (APIPA address)",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "dhcp",
+    "apipa",
+    "169.254",
+    "no ip"
+   ]
   },
   "wifi_interference": {
    "name": "Wi-Fi interference / weak signal",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "wifi",
+    "wireless",
+    "interference",
+    "microwave",
+    "signal",
+    "channel"
+   ]
   },
   "dup_ip": {
    "name": "Duplicate IP address",
-   "cat": "net"
+   "cat": "net",
+   "aka": [
+    "ip conflict",
+    "duplicate ip"
+   ]
   },
   "bad_driver": {
    "name": "Faulty device driver",
-   "cat": "os"
+   "cat": "os",
+   "aka": [
+    "driver",
+    "bsod",
+    "blue screen"
+   ]
   },
   "startup_bloat": {
    "name": "Too many startup programs",
-   "cat": "os"
+   "cat": "os",
+   "aka": [
+    "startup",
+    "slow boot",
+    "boot time",
+    "msconfig"
+   ]
   },
   "os_arch": {
    "name": "32-bit OS / incompatible architecture",
-   "cat": "os"
+   "cat": "os",
+   "aka": [
+    "32-bit",
+    "64-bit",
+    "x86",
+    "x64",
+    "architecture",
+    "compatibility"
+   ]
   },
   "sys_files": {
    "name": "Corrupt system files",
-   "cat": "os"
+   "cat": "os",
+   "aka": [
+    "sfc",
+    "system files",
+    "corruption",
+    "dism"
+   ]
   },
   "browser_hijack": {
    "name": "Browser hijacker / adware",
-   "cat": "sec"
+   "cat": "sec",
+   "aka": [
+    "malware",
+    "adware",
+    "pup",
+    "pop-ups",
+    "redirect",
+    "virus",
+    "hijacker"
+   ]
   },
   "tech_scam": {
    "name": "Tech-support scam / rogue remote access",
-   "cat": "sec"
+   "cat": "sec",
+   "aka": [
+    "scam",
+    "social engineering",
+    "remote access",
+    "vishing"
+   ]
   },
   "swollen_battery": {
    "name": "Swollen battery",
-   "cat": "mob"
+   "cat": "mob",
+   "aka": [
+    "battery",
+    "swollen",
+    "bulging",
+    "lithium"
+   ]
   },
   "digitizer": {
    "name": "Damaged digitizer (touchscreen)",
-   "cat": "mob"
+   "cat": "mob",
+   "aka": [
+    "touchscreen",
+    "touch",
+    "screen",
+    "cracked"
+   ]
   },
   "storage_full": {
    "name": "Device storage full",
-   "cat": "mob"
+   "cat": "mob",
+   "aka": [
+    "storage",
+    "full",
+    "space"
+   ]
   },
   "fuser": {
    "name": "Failed fuser (laser)",
-   "cat": "prn"
+   "cat": "prn",
+   "aka": [
+    "fuser",
+    "laser",
+    "smudge",
+    "toner"
+   ]
   },
   "printhead_clog": {
    "name": "Clogged printhead (inkjet)",
-   "cat": "prn"
+   "cat": "prn",
+   "aka": [
+    "inkjet",
+    "nozzle",
+    "printhead",
+    "streaks",
+    "lines"
+   ]
   },
   "pickup_roller": {
    "name": "Worn pickup roller",
-   "cat": "prn"
+   "cat": "prn",
+   "aka": [
+    "roller",
+    "paper jam",
+    "feed",
+    "misfeed"
+   ]
   }
  },
  "cases": [
@@ -301,7 +473,10 @@
     "Cooling"
    ],
    "why": "The CPU fan is disconnected and the heatsink is clogged, so the CPU hits its thermal limit under load and the system cuts power to protect itself.",
-   "lesson": "Random shutdowns under load: check temperatures and fans before replacing parts. Clean with compressed air (hold the fan still), re-attach the fan, consider fresh thermal paste."
+   "lesson": "Random shutdowns under load: check temperatures and fans before replacing parts. Clean with compressed air (hold the fan still), re-attach the fan, consider fresh thermal paste.",
+   "near": {
+    "psu_failed": "The PSU tests fine. What changes when the report runs?"
+   }
   },
   {
    "dx": "failing_drive",
@@ -324,7 +499,10 @@
     "Storage"
    ],
    "why": "The hard drive is mechanically failing: clicking, bad blocks and a SMART failure.",
-   "lesson": "Clicking plus SMART errors plus bad blocks: back up the data FIRST, then replace the drive (ideally with an SSD). Don't run long repair scans on a dying drive before the backup."
+   "lesson": "Clicking plus SMART errors plus bad blocks: back up the data FIRST, then replace the drive (ideally with an SSD). Don't run long repair scans on a dying drive before the backup.",
+   "near": {
+    "sys_files": "The corruption is real, but it's a symptom. What's making that noise?"
+   }
   },
   {
    "dx": "boot_order",

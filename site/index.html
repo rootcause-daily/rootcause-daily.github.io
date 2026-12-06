@@ -44,7 +44,7 @@
     <p class="hint" id="guessHint">Guess straight from the ticket, or troubleshoot first. Each wrong guess unlocks a new finding for free.</p>
     <div class="guesses" id="guesses"></div>
     <div class="guessbox" id="guessBox">
-      <input id="guessInput" placeholder="Type a diagnosis, e.g. DNS, RAM, permission…" autocomplete="off" aria-label="Diagnosis">
+      <input id="guessInput" placeholder="Search (e.g. disk failure, dns, bsod) or click to browse" autocomplete="off" aria-label="Diagnosis">
       <button class="primary" id="btnGuess">Submit</button>
       <div class="sugg" id="sugg" hidden></div>
     </div>
@@ -73,12 +73,13 @@
   <div class="packlist" id="menuPacks"></div>
   <h3 id="archiveTitle">Daily tickets</h3>
   <div class="archive" id="archive"></div>
-  <h3>Practice</h3>
-  <div class="row">
-    <button id="btnRandom">Random ticket</button>
-    <button id="btnBrowse">Browse all tickets</button>
+  <h3 id="ticketsTitle">All tickets</h3>
+  <div class="row tickhead">
+    <span class="hint" id="ticketsProgress"></span>
+    <button class="primary" id="btnNextNew">Next new ticket</button>
   </div>
-  <p class="hint">Practice and past tickets don't affect your streak.</p>
+  <div class="ticketlist" id="ticketList"></div>
+  <p class="hint">Only today's daily counts toward your streak. Everything else is practice, and your results are remembered.</p>
 </dialog>
 
 <dialog id="dlgHelp">
@@ -89,10 +90,12 @@
     <li><b>Diagnose</b>: pick from the list of root causes. You get <b>5 guesses</b>.
       Each wrong guess <b>unlocks a new finding</b> for free.</li>
     <li class="legend"><span class="sw sw-green"></span>correct
+      <span class="sw sw-orange"></span>close: a symptom, not the cause
       <span class="sw sw-yellow"></span>right category
       <span class="sw sw-grey"></span>wrong category</li>
     <li>Score = clues you paid for + wrong guesses. <b>Lower is better.</b></li>
-    <li>Use <b>☰</b> to switch packs (Helpdesk, A+ style, Linux), replay past days or practise.</li>
+    <li>Some tickets accept more than one answer when they describe the same fault (e.g. a failed disk behind a degraded RAID).</li>
+    <li>Use <b>☰</b> to switch packs (Helpdesk, A+ style, Linux), replay past days or pick any ticket. Instructors can copy a ticket's link from that list.</li>
   </ul>
   <p class="hint" id="helpCats"></p>
   <div class="row"><button class="primary" data-close>Open the queue</button></div>
@@ -103,13 +106,6 @@
   <div class="stats" id="statsGrid"></div>
   <h3>Score distribution</h3>
   <div class="dist" id="dist"></div>
-  <div class="row"><button data-close>Close</button></div>
-</dialog>
-
-<dialog id="dlgBrowse">
-  <h2 id="browseTitle">All tickets</h2>
-  <p class="hint">Practise any ticket. Instructors: each link opens that exact ticket on the public site, so you can share it with a class.</p>
-  <ol class="browse" id="browseList"></ol>
   <div class="row"><button data-close>Close</button></div>
 </dialog>
 

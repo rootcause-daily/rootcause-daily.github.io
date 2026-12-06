@@ -38,10 +38,15 @@ const action = id => P.actions.find(a => a.id === id);
 const clueText = id => C().c[id] ?? action(id).default;
 const keyClues = () => C().key?.length ? C().key : Object.keys(C().c);
 const seen = id => st.used.includes(id) || st.free.includes(id);
-const wrongGuesses = () => st.guesses.filter(g => g !== C().dx).length;
+// A guess is correct if it's the root cause or one of the case's accepted alternatives
+// (e.g. "Failed hard drive" for a degraded RAID). "near" answers name a symptom, not the cause.
+const isCorrect = g => g === C().dx || (C().accept || []).includes(g);
+const nearHint = g => (C().near || {})[g];
+const wrongGuesses = () => st.guesses.filter(g => !isCorrect(g)).length;
 const score = () => st.used.length + wrongGuesses();
 const isToday = () => view.kind === "daily" && view.no === todayNo();
 const daysKey = id => `ticketdle:${id}:days`;
+const practiceKey = id => `ticketdle:${id}:practice`;
 const statsKey = () => `ticketdle:${P.id}:stats`;
 
 function loadDays(id){
@@ -50,9 +55,35 @@ function loadDays(id){
   if(legacy && !days[legacy.no]){ days[legacy.no] = legacy.st; store.set(daysKey(id), days); }
   return days;
 }
+const loadPractice = id => store.get(practiceKey(id), {});
 function save(){
-  if(view.kind !== "daily") return;
-  const days = loadDays(P.id); days[view.no] = st; store.set(daysKey(P.id), days);
+  if(view.kind === "daily"){
+    const days = loadDays(P.id); days[view.no] = st; store.set(daysKey(P.id), days);
+  } else {
+    const pr = loadPractice(P.id); pr[caseIdx] = st; store.set(practiceKey(P.id), pr);
+  }
+}
+
+// Status of every ticket in the pack, combining practice and daily plays: won > lost > started > new.
+function ticketStatuses(){
+  const rank = { new: 0, started: 1, lost: 2, won: 3 };
+  const of = s => !s ? "new" : s.won ? "won" : s.done ? "lost" : (s.guesses?.length || s.used?.length) ? "started" : "new";
+  const out = P.cases.map(() => "new");
+  const bump = (i, s) => { if(rank[of(s)] > rank[out[i]]) out[i] = of(s); };
+  for(const [i, s] of Object.entries(loadPractice(P.id))) if(out[i] !== undefined) bump(+i, s);
+  for(const [no, s] of Object.entries(loadDays(P.id))) if(+no <= todayNo()) bump(caseForDay(P, +no), s);
+  return out;
+}
+// Random unplayed ticket, never today's daily (so practice can't spoil it).
+function nextNewIndex(){
+  const status = ticketStatuses(), today = caseForDay(P, todayNo());
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const fresh = status.map((s, i) => i).filter(i => status[i] === "new" && i !== today && i !== caseIdx);
+  if(fresh.length) return pick(fresh);
+  const unsolved = status.map((s, i) => i).filter(i => status[i] !== "won" && i !== today && i !== caseIdx);
+  if(unsolved.length){ toast("No new tickets left in this pack. Here's one you haven't solved."); return pick(unsolved); }
+  toast("You've solved every ticket in this pack! Replaying a random one.");
+  return pick(P.cases.map((c, i) => i).filter(i => i !== caseIdx));
 }
 
 async function fetchJSON(url){
@@ -92,9 +123,9 @@ function open(next){
     st = Object.assign(fresh(), loadDays(P.id)[view.no] || {});
     setUrl({ pack: P.id, day: isToday() ? null : view.no });
   } else {
-    caseIdx = view.idx ?? Math.floor(Math.random() * P.cases.length);
+    caseIdx = view.idx ?? nextNewIndex();
     view.idx = caseIdx;
-    st = fresh();
+    st = Object.assign(fresh(), loadPractice(P.id)[caseIdx] || {});   // resume / show a finished ticket
     setUrl({ pack: P.id, case: caseIdx + 1 });
   }
   render();
@@ -146,9 +177,12 @@ function render(){
 
   // guesses, each wrong one followed by the finding it unlocked
   $("guesses").innerHTML = st.guesses.map((g, i) => {
-    const d = P.diagnoses[g], ok = g === c.dx, same = d.cat === cat;
+    const d = P.diagnoses[g], ok = isCorrect(g), near = !ok && nearHint(g), same = d.cat === cat;
+    const cls = ok ? "green" : near ? "orange" : same ? "yellow" : "grey";
+    const mark = ok ? "✔" : near ? "◐" : same ? "≈" : "✘";
     const unlocked = st.unlocks?.[i];
-    return `<div class="g ${ok ? "green" : same ? "yellow" : "grey"}">${ok ? "✔" : same ? "≈" : "✘"} ${esc(d.name)}<small>${esc(P.categories[d.cat])}</small></div>` +
+    return `<div class="g ${cls}">${mark} ${esc(d.name)}<small>${near ? "Close: symptom, not cause" : esc(P.categories[d.cat])}</small></div>` +
+      (near ? `<div class="unlock hintline"><span>Hint</span>${esc(near)}</div>` : "") +
       (unlocked ? `<div class="unlock"><span>New finding · ${esc(action(unlocked).label)}</span>${esc(clueText(unlocked))}</div>` : "");
   }).join("");
   const left = MAX_GUESSES - st.guesses.length;
@@ -165,10 +199,14 @@ function renderResult(){
   const rc = $("resultCard"), c = C();
   if(!st.done){ rc.hidden = true; return; }
   const keys = keyClues(), found = keys.filter(seen).length;
+  const winning = st.guesses.find(isCorrect);
+  const viaAlt = winning && winning !== c.dx;
   rc.hidden = false;
   rc.innerHTML = `<div class="result">
     <h2>${st.won ? "✅ Ticket resolved" : "❌ Escalated to Tier 3"}</h2>
     <div>Root cause: <b>${esc(P.diagnoses[c.dx].name)}</b> <span class="hint">(${esc(P.categories[P.diagnoses[c.dx].cat])})</span></div>
+    ${viaAlt ? `<p class="hint">Your answer, <b>${esc(P.diagnoses[winning].name)}</b>, is also correct: it's the same fault described another way.</p>` : ""}
+    ${!st.won && c.accept?.length ? `<p class="hint">Also accepted: ${c.accept.map(a => esc(P.diagnoses[a].name)).join(", ")}.</p>` : ""}
     <p>${esc(c.why)}</p>
     ${c.lesson ? `<p class="lesson">💡 <b>Takeaway:</b> ${esc(c.lesson)}</p>` : ""}
     <div><b>Key evidence</b> <span class="hint">(you saw ${found} of ${keys.length})</span>
@@ -176,11 +214,18 @@ function renderResult(){
     ${c.topics?.length ? `<div class="chips">${c.topics.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
     ${st.won ? `<p class="hint">Score <b>${score()}</b>: ${st.used.length} clue${st.used.length === 1 ? "" : "s"} + ${wrongGuesses()} wrong guess${wrongGuesses() === 1 ? "" : "es"}. Lower is better.</p>` : ""}
     <div class="row">
-      <button class="primary" data-do="share">Share result</button>
-      <button data-do="menu">More tickets</button>
+      <button class="primary" data-do="next">Next new ticket</button>
+      <button data-do="share">Share result</button>
+      <button data-do="menu">All tickets</button>
+      ${view.kind === "practice" ? `<button data-do="replay">Play again</button>` : ""}
       ${isToday() ? `<span class="hint" id="countdown"></span>` : ""}
     </div></div>`;
   tickCountdown();
+}
+
+function replay(){
+  const pr = loadPractice(P.id); delete pr[caseIdx]; store.set(practiceKey(P.id), pr);
+  open({ kind: "practice", idx: caseIdx });
 }
 
 // ---------- events ----------
@@ -192,7 +237,7 @@ $("actions").addEventListener("click", e => {
 });
 $("resultCard").addEventListener("click", e => {
   const b = e.target.closest("button[data-do]"); if(!b) return;
-  if(b.dataset.do === "share") share(); else showMenu();
+  ({ share, menu: showMenu, replay, next: () => open({ kind: "practice" }) })[b.dataset.do]?.();
 });
 $("btnToday").onclick = () => open({ kind: "daily", no: todayNo() });
 document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => {
@@ -204,21 +249,57 @@ $("btnMenu").onclick = showMenu;
 
 // ---------- guessing with autocomplete ----------
 let DX = [], matches = [], sel = -1, chosen = null;
+// Search: words are reduced to a rough stem so "failure", "failed" and "failing" all match "fail".
+// Each diagnosis is searchable by its name, its synonyms ("aka" in the pack), its category and its id.
+const SUFFIXES = ["ations", "ation", "ings", "ing", "ures", "ure", "ions", "ion", "ers", "er", "ed", "es", "ly", "s"];
+const stem = w => { for(const s of SUFFIXES) if(w.length - s.length >= 3 && w.endsWith(s)) return w.slice(0, -s.length); return w; };
+const tokens = s => s.toLowerCase().split(/[^a-z0-9.+^%-]+/).filter(Boolean).map(stem);
+const tokMatch = (q, t) => t.startsWith(q) || (q.length >= 4 && t.length >= 4 && q.startsWith(t));
+
 function buildDxList(){
   DX = Object.entries(P.diagnoses).map(([id, d]) => ({ id, name: d.name, cat: d.cat,
-    key: (d.name + " " + P.categories[d.cat] + " " + id.replace(/_/g, " ")).toLowerCase() }))
+    fields: [[tokens(d.name), 3], [tokens((d.aka || []).join(" ")), 2], [tokens(P.categories[d.cat]), 1], [tokens(id.replace(/_/g, " ")), 1]] }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
-function showSugg(){
-  const words = $("guessInput").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  matches = DX.filter(d => !st.guesses.includes(d.id) && words.every(w => d.key.includes(w)));
-  sel = matches.length ? 0 : -1; drawSugg();
+function rank(d, qtoks, raw){
+  let total = 0;
+  for(const q of qtoks){
+    let best = 0;
+    for(const [toks, w] of d.fields) if(w > best && toks.some(t => tokMatch(q, t))) best = w;
+    if(!best) return 0;                                   // every word must match something
+    total += best;
+  }
+  return total + (d.name.toLowerCase().startsWith(raw) ? 5 : 0);
 }
-function drawSugg(){
+let grouped = false;
+function showSugg(){
+  const raw = gi.value.trim().toLowerCase(), q = tokens(raw);
+  const open = DX.filter(d => !st.guesses.includes(d.id));
+  grouped = !q.length;
+  if(grouped){                                            // empty box: browse everything by category
+    const order = Object.keys(P.categories);
+    matches = open.slice().sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat) || a.name.localeCompare(b.name));
+  } else {
+    matches = open.map(d => [d, rank(d, q, raw)]).filter(([, s]) => s > 0)
+      .sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name)).map(([d]) => d);
+  }
+  sel = matches.length && !grouped ? 0 : -1;
+  drawSugg(raw);
+}
+function drawSugg(raw = ""){
   const box = $("sugg");
-  if(!matches.length || document.activeElement !== $("guessInput")){ box.hidden = true; return; }
+  if(document.activeElement !== gi || st.done){ box.hidden = true; return; }
   box.hidden = false;
-  box.innerHTML = matches.map((d, i) => `<div data-i="${i}" class="${i === sel ? "on" : ""}">${esc(d.name)}<small>${esc(P.categories[d.cat])}</small></div>`).join("");
+  if(!matches.length){
+    box.innerHTML = `<p class="empty">No root cause matches “${esc(raw)}”. Try another word, or clear the box to browse all ${DX.length} by category.</p>`;
+    return;
+  }
+  let html = "", lastCat = null;
+  matches.forEach((d, i) => {
+    if(grouped && d.cat !== lastCat){ html += `<h4>${esc(P.categories[d.cat])}</h4>`; lastCat = d.cat; }
+    html += `<div data-i="${i}" class="${i === sel ? "on" : ""}">${esc(d.name)}${grouped ? "" : `<small>${esc(P.categories[d.cat])}</small>`}</div>`;
+  });
+  box.innerHTML = html;
   box.querySelector(".on")?.scrollIntoView({ block: "nearest" });
 }
 function pick(i){ const d = matches[i]; if(!d) return; chosen = d.id; $("guessInput").value = d.name; $("sugg").hidden = true; }
@@ -253,14 +334,15 @@ function submit(){
   st.guesses.push(id);
   st.unlocks ??= [];
   const target = C().dx;
-  if(id === target){ st.done = st.won = true; }
+  if(isCorrect(id)){ st.done = st.won = true; }
   else if(st.guesses.length >= MAX_GUESSES){ st.done = true; }
   else {
     const r = nextReveal();
     st.unlocks[st.guesses.length - 1] = r;
     if(r){ st.free.push(r); (st.log ??= []).push(r); }
-    const near = P.diagnoses[id].cat === P.diagnoses[target].cat;
-    toast((near ? "Right area, wrong cause." : "Different category.") + (r ? " New finding unlocked." : ""));
+    const msg = nearHint(id) ? "Close. That's a symptom, not the root cause."
+              : P.diagnoses[id].cat === P.diagnoses[target].cat ? "Right area, wrong cause." : "Different category.";
+    toast(msg + (r ? " New finding unlocked." : ""));
   }
   gi.value = ""; chosen = null;
   if(st.done && isToday()) recordStats();
@@ -311,6 +393,18 @@ function showMenu(){
       <b>#${no}</b><span>${no === t ? "Today" : esc(fmtDate(no))}</span><small>${label}</small></button>`;
   }
   $("archive").innerHTML = html;
+
+  // every ticket in the pack, with status; today's daily opens as the daily so practice can't spoil it
+  const status = ticketStatuses(), today = caseForDay(P, todayNo());
+  const solved = status.filter(s => s === "won").length, fresh = status.filter(s => s === "new").length;
+  $("ticketsTitle").textContent = `All tickets · ${P.title}`;
+  $("ticketsProgress").textContent = `${solved} of ${P.cases.length} solved · ${fresh} new`;
+  const label = { new: "New", won: "Solved", lost: "Escalated", started: "In progress" };
+  $("ticketList").innerHTML = P.cases.map((c, i) => {
+    const isDaily = i === today, current = view.kind === "practice" && view.idx === i;
+    return `<a class="tk ${status[i]}" href="?pack=${encodeURIComponent(P.id)}&case=${i + 1}" data-case="${i}" ${isDaily ? 'data-daily="1"' : ""} ${current ? 'aria-current="true"' : ""}>
+      <span class="n">${i + 1}</span><span class="t">${esc(c.subj)}</span><small>${isDaily ? "Today's daily" : label[status[i]]}</small></a>`;
+  }).join("");
   $("dlgMenu").showModal();
 }
 $("menuPacks").addEventListener("click", e => {
@@ -323,26 +417,19 @@ $("archive").addEventListener("click", e => {
   $("dlgMenu").close();
   open({ kind: "daily", no: +b.dataset.day });
 });
-$("btnRandom").onclick = () => { $("dlgMenu").close(); open({ kind: "practice" }); };
-$("btnBrowse").onclick = () => { $("dlgMenu").close(); showBrowse(); };
-
-function showBrowse(){
-  $("browseTitle").textContent = `${P.title}: all ${P.cases.length} tickets`;
-  $("browseList").innerHTML = P.cases.map((c, i) =>
-    `<li><a href="?pack=${encodeURIComponent(P.id)}&case=${i + 1}">${esc(c.subj)}</a>${c.topics?.length ? ` <span class="hint">· ${esc(c.topics.join(", "))}</span>` : ""}</li>`).join("");
-  $("dlgBrowse").showModal();
-}
-$("browseList").addEventListener("click", e => {
-  const a = e.target.closest("a"); if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // allow open-in-new-tab
+$("btnNextNew").onclick = () => { $("dlgMenu").close(); open({ kind: "practice" }); };
+$("ticketList").addEventListener("click", e => {
+  const a = e.target.closest("a[data-case]"); if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // allow open-in-new-tab
   e.preventDefault();
-  $("dlgBrowse").close();
-  open({ kind: "practice", idx: [...$("browseList").children].indexOf(a.closest("li")) });
+  $("dlgMenu").close();
+  if(a.dataset.daily) open({ kind: "daily", no: todayNo() });
+  else open({ kind: "practice", idx: +a.dataset.case });
 });
 
 // ---------- share ----------
 function share(){
   const c = C(), target = P.diagnoses[c.dx].cat;
-  const squares = st.guesses.map(g => g === c.dx ? "🟩" : P.diagnoses[g].cat === target ? "🟨" : "⬛").join("");
+  const squares = st.guesses.map(g => isCorrect(g) ? "🟩" : nearHint(g) ? "🟧" : P.diagnoses[g].cat === target ? "🟨" : "⬛").join("");
   const head = view.kind === "daily" ? `Ticketdle ${P.title} #${view.no}` : `Ticketdle ${P.title} (practice)`;
   const line = st.won ? `Resolved with ${st.used.length} clue${st.used.length === 1 ? "" : "s"} · score ${score()}` : "Escalated to Tier 3 😵";
   const url = document.querySelector('meta[name="ticketdle:share-url"]')?.content?.trim();

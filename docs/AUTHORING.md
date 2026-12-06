@@ -17,7 +17,8 @@ renaming a pack, run `python3 tools/validate.py --write` to update `packs/index.
       "default": "All filesystems below 60% space and 10% inodes." } // shown when a case has no specific clue
   ],
   "diagnoses": {                                                    // the answer list (include distractors!)
-    "inode": { "name": "Inode exhaustion", "cat": "fs" }
+    "inode": { "name": "Inode exhaustion", "cat": "fs",
+               "aka": ["inodes", "too many files", "no space left"] }   // synonyms people will type in search
   },
   "cases": [ /* tickets, see below */ ]
 }
@@ -39,7 +40,9 @@ renaming a pack, run `python3 tools/validate.py --write` to update `packs/index.
   "why": "What happened, in two or three sentences.",
   "lesson": "The general rule to remember next time.",      // optional, but this is the teaching part
   "topics": ["Filesystems"],                                 // optional tags, shown as chips
-  "p1": true                                                 // optional: force the P1 badge
+  "p1": true,                                                // optional: force the P1 badge
+  "accept": ["failed_disk"],                                 // optional: other answers that are ALSO correct
+  "near": { "disk_full": "It is full, but why didn't deleting the log help?" }  // optional: symptom-not-cause hints
 }
 ```
 
@@ -48,6 +51,15 @@ Each wrong guess reveals one case-specific clue (an entry in `c`) the player has
 first the clues that are **not** in `key` (in the pack's action order), then the `key` clues.
 So early misses give context and later misses give the decisive evidence. Give each ticket
 3–5 clues in `c`, so a struggling player gets a few unlocks before the guesses run out.
+
+## Overlapping root causes
+Real faults chain together (a failed disk *causes* a degraded RAID). Handle that per ticket:
+- **`accept`**: other diagnoses that describe the *same fault* and should count as solved (green).
+  The result screen says the player's answer is also correct.
+- **`near`**: diagnoses that name a *symptom* rather than the cause. They show in orange with your
+  hint, unlock a finding like any wrong guess, and count as a wrong guess for the score.
+- Give every diagnosis a few **`aka`** synonyms. Search matches name, synonyms, category and word
+  forms ("fail" finds failed / failing / failure).
 
 ## What makes a good ticket
 - **The ticket body alone shouldn't give it away.** The user describes symptoms, not causes.
