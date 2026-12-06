@@ -123,7 +123,9 @@
     "dimm",
     "beep",
     "beeps",
-    "reseat"
+    "reseat",
+    "bsod",
+    "blue screen"
    ]
   },
   "cmos_battery": {
@@ -160,7 +162,10 @@
     "failed disk",
     "clicking",
     "smart",
-    "bad sectors"
+    "bad sectors",
+    "no boot device",
+    "not detected",
+    "bootable"
    ]
   },
   "boot_order": {
@@ -180,7 +185,6 @@
     "screen",
     "display",
     "dim",
-    "flashlight",
     "inverter",
     "lcd"
    ]
@@ -203,7 +207,10 @@
    "aka": [
     "motherboard",
     "mainboard",
-    "board"
+    "board",
+    "dead",
+    "no power",
+    "beep codes"
    ]
   },
   "gpu_failed": {
@@ -213,7 +220,9 @@
     "gpu",
     "graphics card",
     "video card",
-    "artifacts"
+    "artifacts",
+    "beep codes",
+    "no signal"
    ]
   },
   "airplane_mode": {
@@ -294,7 +303,9 @@
     "sfc",
     "system files",
     "corruption",
-    "dism"
+    "dism",
+    "bsod",
+    "blue screen"
    ]
   },
   "browser_hijack": {
@@ -378,6 +389,287 @@
     "paper jam",
     "feed",
     "misfeed"
+   ]
+  },
+  "power_cable": {
+   "name": "Faulty power cable or outlet",
+   "cat": "hw",
+   "aka": [
+    "power",
+    "dead",
+    "no power",
+    "outlet",
+    "cable"
+   ]
+  },
+  "front_panel": {
+   "name": "Power button / front-panel header loose",
+   "cat": "hw",
+   "aka": [
+    "power button",
+    "no power",
+    "front panel",
+    "dead",
+    "power"
+   ]
+  },
+  "cpu_failed": {
+   "name": "CPU failed or not seated",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "beep codes",
+    "beeps",
+    "no post"
+   ]
+  },
+  "timezone_wrong": {
+   "name": "Wrong time zone setting",
+   "cat": "os",
+   "aka": [
+    "time",
+    "clock",
+    "time zone",
+    "daylight saving"
+   ]
+  },
+  "ntp_broken": {
+   "name": "Time sync not working",
+   "cat": "os",
+   "aka": [
+    "time",
+    "clock",
+    "ntp",
+    "time sync",
+    "w32time"
+   ]
+  },
+  "fan_noise": {
+   "name": "Failing fan (noise)",
+   "cat": "hw",
+   "aka": [
+    "noise",
+    "fan",
+    "clicking",
+    "grinding",
+    "rattle"
+   ]
+  },
+  "optical_drive": {
+   "name": "Optical drive spinning up",
+   "cat": "hw",
+   "aka": [
+    "noise",
+    "clicking",
+    "dvd",
+    "cd",
+    "optical"
+   ]
+  },
+  "bootloader": {
+   "name": "Corrupt bootloader (BCD)",
+   "cat": "os",
+   "aka": [
+    "boot",
+    "bootrec",
+    "bcd",
+    "bootable",
+    "mbr"
+   ]
+  },
+  "video_cable": {
+   "name": "Faulty video cable",
+   "cat": "hw",
+   "aka": [
+    "monitor",
+    "cable",
+    "no signal",
+    "hdmi",
+    "displayport",
+    "signal"
+   ]
+  },
+  "monitor_input": {
+   "name": "Monitor on the wrong input",
+   "cat": "hw",
+   "aka": [
+    "monitor",
+    "input",
+    "no signal",
+    "source",
+    "signal"
+   ]
+  },
+  "wifi_driver": {
+   "name": "Wi-Fi adapter disabled in OS",
+   "cat": "net",
+   "aka": [
+    "wifi",
+    "wi-fi",
+    "wireless",
+    "adapter",
+    "driver",
+    "disabled"
+   ]
+  },
+  "wifi_password": {
+   "name": "Wrong saved Wi-Fi password",
+   "cat": "net",
+   "aka": [
+    "wifi",
+    "wi-fi",
+    "wireless",
+    "password",
+    "wpa"
+   ]
+  },
+  "browser_extension": {
+   "name": "Browser extension conflict",
+   "cat": "os",
+   "aka": [
+    "browser",
+    "extension",
+    "add-on",
+    "pop-ups"
+   ]
+  },
+  "dns_hijack": {
+   "name": "Router DNS settings hijacked",
+   "cat": "sec",
+   "aka": [
+    "dns",
+    "redirect",
+    "browser",
+    "router",
+    "hijack",
+    "pop-ups"
+   ]
+  },
+  "rat": {
+   "name": "Remote access trojan (RAT)",
+   "cat": "sec",
+   "aka": [
+    "rat",
+    "remote access",
+    "trojan",
+    "remotely",
+    "backdoor"
+   ]
+  },
+  "rdp_exposed": {
+   "name": "Remote Desktop exposed to the internet",
+   "cat": "sec",
+   "aka": [
+    "rdp",
+    "remote desktop",
+    "remotely",
+    "exposed"
+   ]
+  },
+  "battery_worn": {
+   "name": "Worn-out battery (low capacity)",
+   "cat": "mob",
+   "aka": [
+    "battery",
+    "drain",
+    "battery health",
+    "capacity"
+   ]
+  },
+  "charging_port": {
+   "name": "Faulty charging port or cable",
+   "cat": "mob",
+   "aka": [
+    "charging",
+    "battery",
+    "cable",
+    "port"
+   ]
+  },
+  "screen_protector": {
+   "name": "Screen protector interfering with touch",
+   "cat": "mob",
+   "aka": [
+    "touch",
+    "screen protector",
+    "ghost touch"
+   ]
+  },
+  "touch_calibration": {
+   "name": "Touchscreen needs calibration",
+   "cat": "mob",
+   "aka": [
+    "touch",
+    "calibration",
+    "touchscreen",
+    "driver"
+   ]
+  },
+  "toner_low": {
+   "name": "Low or defective toner cartridge",
+   "cat": "prn",
+   "aka": [
+    "toner",
+    "laser",
+    "faded",
+    "streaks",
+    "cartridge"
+   ]
+  },
+  "drum_damaged": {
+   "name": "Dirty or damaged imaging drum",
+   "cat": "prn",
+   "aka": [
+    "drum",
+    "laser",
+    "toner",
+    "ghosting",
+    "repeating marks",
+    "smudge"
+   ]
+  },
+  "paper_type": {
+   "name": "Wrong paper type setting",
+   "cat": "prn",
+   "aka": [
+    "paper type",
+    "smudge",
+    "smudges",
+    "laser",
+    "toner"
+   ]
+  },
+  "ink_empty": {
+   "name": "Ink cartridge empty or dried",
+   "cat": "prn",
+   "aka": [
+    "inkjet",
+    "ink",
+    "cartridge",
+    "faded",
+    "missing colour",
+    "lines"
+   ]
+  },
+  "head_alignment": {
+   "name": "Printhead misaligned",
+   "cat": "prn",
+   "aka": [
+    "inkjet",
+    "alignment",
+    "lines",
+    "blurry"
+   ]
+  },
+  "encoder_strip": {
+   "name": "Dirty encoder strip",
+   "cat": "prn",
+   "aka": [
+    "inkjet",
+    "lines",
+    "banding",
+    "encoder"
    ]
   }
  },

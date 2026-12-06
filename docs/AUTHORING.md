@@ -69,6 +69,10 @@ Real faults chain together (a failed disk *causes* a degraded RAID). Handle that
 - **Use defaults on purpose.** Any action you don't override gives a "normal" answer. That
   rules things out, so make sure the default doesn't contradict your story.
 - **Same-category distractors** make the 🟨 hint useful. Each category should have 3+ diagnoses.
+- **No giveaway searches.** If a word from the ticket (like "ssh") leaves only one or two root causes,
+  and one of them is the answer, the search gives it away. Add realistic look-alikes (for SSH: key not in
+  authorized_keys, sshd config, wrong client key…), and keep ticket symptoms out of `aka`.
+  `tools/validate.py` fails on this; `python3 tools/giveaways.py` shows each case.
 - **Keep it fictional.** No real people, companies, public IPs or internal hostnames.
   Use RFC 5737 / RFC 1918 addresses and `example.com`.
 - **Teaching packs**: write the `lesson` as the transferable rule ("169.254.x.x = no DHCP

@@ -199,7 +199,9 @@
     "firewall",
     "port blocked",
     "acl",
-    "blocked port"
+    "blocked port",
+    "ssh",
+    "port 22"
    ]
   },
   "wifi_guest": {
@@ -324,7 +326,9 @@
     "disk space",
     "storage full",
     "c drive full",
-    "out of space"
+    "out of space",
+    "no space left",
+    "slow"
    ]
   },
   "pending_reboot": {
@@ -436,7 +440,8 @@
     "log",
     "disk full",
     "disk space",
-    "logging"
+    "logging",
+    "no space left"
    ]
   },
   "raid_degraded": {
@@ -501,7 +506,9 @@
     "dmarc",
     "spam",
     "junk",
-    "email authentication"
+    "email authentication",
+    "bounce",
+    "bounced"
    ]
   },
   "mail_rule": {
@@ -571,8 +578,6 @@
    "cat": "prn",
    "aka": [
     "printer driver",
-    "garbled",
-    "gibberish",
     "driver"
    ]
   },
@@ -587,6 +592,270 @@
     "bad disk",
     "dead drive",
     "smart"
+   ]
+  },
+  "dc_unreachable": {
+   "name": "Domain controller unreachable",
+   "cat": "id",
+   "aka": [
+    "domain",
+    "trust",
+    "dc",
+    "logon server",
+    "no logon servers",
+    "relationship"
+   ]
+  },
+  "computer_disabled": {
+   "name": "Computer account disabled in AD",
+   "cat": "id",
+   "aka": [
+    "computer account",
+    "trust relationship",
+    "disabled",
+    "domain",
+    "relationship"
+   ]
+  },
+  "conditional_access": {
+   "name": "Conditional Access policy blocking sign-in",
+   "cat": "id",
+   "aka": [
+    "conditional access",
+    "mfa",
+    "sign-in blocked",
+    "authenticator",
+    "phone"
+   ]
+  },
+  "totp_clock": {
+   "name": "Phone clock wrong (codes rejected)",
+   "cat": "id",
+   "aka": [
+    "totp",
+    "authenticator",
+    "phone",
+    "code rejected",
+    "time"
+   ]
+  },
+  "share_perms": {
+   "name": "Share-level permissions too restrictive",
+   "cat": "id",
+   "aka": [
+    "share",
+    "access denied",
+    "share permissions",
+    "denied"
+   ]
+  },
+  "file_locked": {
+   "name": "File locked by another user",
+   "cat": "end",
+   "aka": [
+    "file in use",
+    "locked file",
+    "access denied",
+    "denied",
+    "share"
+   ]
+  },
+  "office_activation": {
+   "name": "Office activated with an old account",
+   "cat": "id",
+   "aka": [
+    "activation",
+    "unlicensed",
+    "office",
+    "sign out of office"
+   ]
+  },
+  "subscription_lapsed": {
+   "name": "Subscription expired for the tenant",
+   "cat": "id",
+   "aka": [
+    "subscription",
+    "unlicensed",
+    "billing",
+    "expired"
+   ]
+  },
+  "gpu_failing": {
+   "name": "Failing graphics card",
+   "cat": "end",
+   "aka": [
+    "screen",
+    "graphics",
+    "gpu",
+    "artifacts",
+    "blue screen",
+    "bsod",
+    "flicker"
+   ]
+  },
+  "display_cable": {
+   "name": "Faulty display cable",
+   "cat": "end",
+   "aka": [
+    "screen",
+    "monitor",
+    "cable",
+    "flicker",
+    "no signal"
+   ]
+  },
+  "faulty_ram": {
+   "name": "Faulty RAM",
+   "cat": "end",
+   "aka": [
+    "ram",
+    "memory",
+    "bsod",
+    "blue screen",
+    "crash",
+    "memtest"
+   ]
+  },
+  "startup_apps": {
+   "name": "Too many startup apps",
+   "cat": "end",
+   "aka": [
+    "slow",
+    "slower",
+    "startup",
+    "boot",
+    "login"
+   ]
+  },
+  "cryptominer": {
+   "name": "Cryptominer / malware using CPU",
+   "cat": "sec",
+   "aka": [
+    "slow",
+    "slower",
+    "cpu",
+    "miner",
+    "malware"
+   ]
+  },
+  "ssh_key_unauth": {
+   "name": "SSH key not authorised on the server",
+   "cat": "srv",
+   "aka": [
+    "ssh",
+    "authorized_keys",
+    "key",
+    "permission denied"
+   ]
+  },
+  "mitm": {
+   "name": "Man-in-the-middle attack",
+   "cat": "sec",
+   "aka": [
+    "mitm",
+    "ssh",
+    "hacked",
+    "spoofing",
+    "arp",
+    "interception"
+   ]
+  },
+  "recipient_typo": {
+   "name": "Recipient address wrong or deleted",
+   "cat": "mail",
+   "aka": [
+    "bounce",
+    "bounced",
+    "bouncing",
+    "ndr",
+    "user unknown",
+    "550"
+   ]
+  },
+  "blocklisted": {
+   "name": "Sending IP on a blocklist",
+   "cat": "mail",
+   "aka": [
+    "blocklist",
+    "blacklist",
+    "bounce",
+    "bounced",
+    "bouncing",
+    "spam",
+    "junk",
+    "rbl"
+   ]
+  },
+  "spam_content": {
+   "name": "Message content tripping spam filters",
+   "cat": "mail",
+   "aka": [
+    "spam",
+    "junk",
+    "phishing filter",
+    "links",
+    "attachments"
+   ]
+  },
+  "outlook_addin": {
+   "name": "Outlook add-in crashing",
+   "cat": "mail",
+   "aka": [
+    "outlook",
+    "add-in",
+    "crash",
+    "slow"
+   ]
+  },
+  "outlook_profile": {
+   "name": "Outlook profile corrupt",
+   "cat": "mail",
+   "aka": [
+    "outlook",
+    "profile",
+    "prompts",
+    "autodiscover"
+   ]
+  },
+  "queue_paused": {
+   "name": "Print queue paused",
+   "cat": "prn",
+   "aka": [
+    "queue",
+    "paused",
+    "offline",
+    "print"
+   ]
+  },
+  "printer_firmware": {
+   "name": "Printer firmware hang",
+   "cat": "prn",
+   "aka": [
+    "printer frozen",
+    "firmware",
+    "queue",
+    "offline",
+    "power cycle"
+   ]
+  },
+  "vpn_client_cert": {
+   "name": "VPN client certificate expired",
+   "cat": "net",
+   "aka": [
+    "vpn",
+    "client",
+    "certificate",
+    "connect"
+   ]
+  },
+  "split_tunnel": {
+   "name": "Split tunnel misconfigured",
+   "cat": "net",
+   "aka": [
+    "vpn",
+    "split tunnel",
+    "routing",
+    "internal sites"
    ]
   }
  },
@@ -850,7 +1119,7 @@
    "body": "PC says something about a trust relationship failing. I clicked OK and it just goes back to the login screen.",
    "c": {
     "chg": "CHG-2296: WH-PC07 re-imaged from the March golden image after disk failure (restored image, not rejoined).",
-    "ad": "Computer object WH-PC07: pwdLastSet 31 days ago. The machine's local secret is from March.",
+    "ad": "Computer object WH-PC07: enabled, pwdLastSet 31 days ago. The machine's local secret is from March.",
     "logs": "NETLOGON 3210: This computer could not authenticate with \\\\DC01, a Windows domain controller for domain CORP.",
     "error": "\"The trust relationship between this workstation and the primary domain failed.\""
    },

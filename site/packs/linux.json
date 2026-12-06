@@ -122,7 +122,9 @@
     "disk space",
     "no space left",
     "100%",
-    "out of space"
+    "out of space",
+    "deleted",
+    "deleted files"
    ]
   },
   "nfs_hang": {
@@ -249,7 +251,9 @@
     "iptables",
     "nftables",
     "port blocked",
-    "timeout"
+    "timeout",
+    "connection",
+    "connection timed out"
    ]
   },
   "dns_resolver": {
@@ -260,7 +264,8 @@
     "resolv.conf",
     "resolver",
     "name resolution",
-    "systemd-resolved"
+    "systemd-resolved",
+    "resolve"
    ]
   },
   "no_default_route": {
@@ -300,7 +305,11 @@
    "aka": [
     "swap",
     "memory",
-    "slow"
+    "slow",
+    "load average",
+    "load",
+    "hang",
+    "hangs"
    ]
   },
   "fstab_bad": {
@@ -364,7 +373,279 @@
     "hdd",
     "i/o error",
     "bad sectors",
-    "smart"
+    "smart",
+    "read-only",
+    "remount"
+   ]
+  },
+  "ssh_key_missing": {
+   "name": "Public key not in authorized_keys",
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "key",
+    "publickey",
+    "authorized_keys",
+    "permission denied"
+   ]
+  },
+  "sshd_no_pubkey": {
+   "name": "sshd config disables key login",
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "sshd_config",
+    "pubkeyauthentication",
+    "key",
+    "publickey"
+   ]
+  },
+  "ssh_wrong_key": {
+   "name": "Client offering the wrong SSH key",
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "key",
+    "ssh-agent",
+    "identityfile",
+    "publickey"
+   ]
+  },
+  "nologin_shell": {
+   "name": "User shell set to nologin",
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "login",
+    "shell",
+    "/sbin/nologin",
+    "account"
+   ]
+  },
+  "sudoers_syntax": {
+   "name": "Broken /etc/sudoers syntax",
+   "cat": "perm",
+   "aka": [
+    "sudo",
+    "sudoers",
+    "visudo",
+    "syntax error"
+   ]
+  },
+  "host_unresolvable": {
+   "name": "Hostname not resolvable (/etc/hosts)",
+   "cat": "net",
+   "aka": [
+    "sudo",
+    "unable to resolve host",
+    "hostname",
+    "/etc/hosts",
+    "resolve"
+   ]
+  },
+  "crond_stopped": {
+   "name": "Cron service not running",
+   "cat": "svc",
+   "aka": [
+    "cron",
+    "crond",
+    "systemctl",
+    "scheduler"
+   ]
+  },
+  "script_not_exec": {
+   "name": "Script not executable / missing shebang",
+   "cat": "cfg",
+   "aka": [
+    "cron",
+    "chmod +x",
+    "shebang",
+    "permission denied",
+    "script"
+   ]
+  },
+  "cron_timezone": {
+   "name": "Cron job in the wrong time zone",
+   "cat": "cfg",
+   "aka": [
+    "cron",
+    "timezone",
+    "time zone",
+    "schedule",
+    "crontab"
+   ]
+  },
+  "svc_not_running": {
+   "name": "Service not running",
+   "cat": "svc",
+   "aka": [
+    "connection refused",
+    "connect",
+    "inactive",
+    "stopped",
+    "systemctl"
+   ]
+  },
+  "pg_hba_reject": {
+   "name": "pg_hba.conf rejects the client",
+   "cat": "perm",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "pg_hba",
+    "connection",
+    "connect",
+    "authentication"
+   ]
+  },
+  "docker_disk": {
+   "name": "Docker images and logs filling the disk",
+   "cat": "fs",
+   "aka": [
+    "docker",
+    "disk space",
+    "overlay2",
+    "prune",
+    "space"
+   ]
+  },
+  "inode_full": {
+   "name": "Inode exhaustion",
+   "cat": "fs",
+   "aka": [
+    "inodes",
+    "df -i",
+    "too many files",
+    "no space left",
+    "space"
+   ]
+  },
+  "logrotate_broken": {
+   "name": "Log rotation misconfigured",
+   "cat": "fs",
+   "aka": [
+    "logrotate",
+    "logs",
+    "rotation",
+    "deleted",
+    "disk space"
+   ]
+  },
+  "fsck_needed": {
+   "name": "Filesystem corruption needs fsck",
+   "cat": "boot",
+   "aka": [
+    "fsck",
+    "emergency mode",
+    "corruption",
+    "journal",
+    "mode"
+   ]
+  },
+  "grub_broken": {
+   "name": "Broken GRUB / bootloader",
+   "cat": "boot",
+   "aka": [
+    "grub",
+    "bootloader",
+    "boot",
+    "emergency",
+    "rescue mode",
+    "mode"
+   ]
+  },
+  "static_ip_wrong": {
+   "name": "Static IP / netmask misconfigured",
+   "cat": "net",
+   "aka": [
+    "netplan",
+    "ip address",
+    "netmask",
+    "static ip",
+    "subnet"
+   ]
+  },
+  "iface_down": {
+   "name": "Network interface down",
+   "cat": "net",
+   "aka": [
+    "ip link",
+    "nic",
+    "interface",
+    "netplan",
+    "link down",
+    "subnet"
+   ]
+  },
+  "cpu_runaway": {
+   "name": "Runaway CPU-bound process",
+   "cat": "proc",
+   "aka": [
+    "cpu",
+    "100% cpu",
+    "load average",
+    "top",
+    "runaway",
+    "load"
+   ]
+  },
+  "io_saturation": {
+   "name": "Disk I/O saturation (iowait)",
+   "cat": "proc",
+   "aka": [
+    "iowait",
+    "load average",
+    "slow disk",
+    "hang",
+    "load",
+    "hangs"
+   ]
+  },
+  "nproc_limit": {
+   "name": "Max user processes limit (nproc)",
+   "cat": "proc",
+   "aka": [
+    "ulimit",
+    "nproc",
+    "too many processes",
+    "fork",
+    "many"
+   ]
+  },
+  "conntrack_full": {
+   "name": "Connection tracking table full",
+   "cat": "net",
+   "aka": [
+    "conntrack",
+    "nf_conntrack",
+    "too many connections",
+    "dropping packets",
+    "many",
+    "open connections",
+    "open"
+   ]
+  },
+  "mounted_ro": {
+   "name": "Filesystem mounted read-only by mistake",
+   "cat": "fs",
+   "aka": [
+    "read only",
+    "read-only",
+    "ro",
+    "mount options",
+    "fstab"
+   ]
+  },
+  "ipv6_broken": {
+   "name": "IPv6 preferred but not routed",
+   "cat": "net",
+   "aka": [
+    "ipv6",
+    "dns",
+    "resolve",
+    "resolving",
+    "slow lookups",
+    "temporary failure"
    ]
   }
  },

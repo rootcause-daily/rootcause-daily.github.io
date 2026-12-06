@@ -10,6 +10,9 @@ Standard library only, so it runs anywhere (local, CI, Cloud Shell).
 import json, re, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from giveaways import giveaways  # noqa: E402
+
 PACKS = Path(__file__).resolve().parent.parent / "site" / "packs"
 ID_RE = re.compile(r"^[a-z0-9_]+$")
 CASE_FIELDS = {"dx", "from", "subj", "body", "c", "why", "key", "lesson", "topics", "p1", "accept", "near"}
@@ -98,9 +101,15 @@ def check_pack(path):
             warns.append(f"{where}: duplicate subject line")
         subjects.add(c.get("subj"))
 
-    unused = sorted(set(p["diagnoses"]) - used)
-    if unused:
-        warns.append(f"{len(unused)} distractor diagnoses never used as an answer: {', '.join(unused)}")
+    # A word from the ticket must never narrow the search to one or two answers including the right one.
+    for n, subj, w, m in giveaways(p):
+        errs.append(f"case {n} ({subj!r}): searching '{w}' leaves only {', '.join(m)}. Add look-alike diagnoses or drop that synonym")
+    cats = {}
+    for d in p["diagnoses"].values():
+        cats[d["cat"]] = cats.get(d["cat"], 0) + 1
+    for cat, n in cats.items():
+        if n < 3:
+            warns.append(f"category '{cat}' has only {n} diagnoses; the yellow 'right category' hint gives too much away")
     if len(p["cases"]) < 7:
         warns.append("fewer than 7 cases: the daily ticket will repeat within a week")
     return p, errs, warns
