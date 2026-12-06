@@ -109,14 +109,6 @@ def main():
         if p and not errs:
             packs[p["id"]] = {"id": p["id"], "title": p["title"], "blurb": p["blurb"], "file": path.name, "cases": n}
 
-    # Hosting config drift: the CSP is defined for Azure/local (JSON) and AWS (CloudFormation).
-    root = PACKS.parent.parent
-    csp = json.loads((root / "site/staticwebapp.config.json").read_text())["globalHeaders"]["Content-Security-Policy"]
-    tpl = root / "deploy/aws/template.yaml"
-    if tpl.exists() and f'"{csp}"' not in tpl.read_text():
-        print("ERROR  CSP in deploy/aws/template.yaml differs from site/staticwebapp.config.json")
-        failed = True
-
     new_index = [packs[i] for i in order if i in packs] + [packs[i] for i in sorted(packs) if i not in order]
     if write:
         index_path.write_text(json.dumps(new_index, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+subscription_id = "00000000-0000-0000-0000-000000000000" # az account show --query id -o tsv
+github_owner    = "your-github-username"
+github_repo     = "ticketdle"
+alert_emails    = ["you@example.com"]
+monthly_budget  = 5
+# location          = "eastus2"
+# budget_start_date = "2026-12-01T00:00:00Z"

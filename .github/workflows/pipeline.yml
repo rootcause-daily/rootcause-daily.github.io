@@ -1,0 +1,128 @@
+name: Pipeline
+# test + terraform checks on every push/PR (no cloud access needed)
+# terraform plan on pull requests, apply + publish on main, once infra/bootstrap has set the repo variables.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: "1.17.3"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate content packs
+        run: python3 tools/validate.py
+      - name: Browser smoke test (Firefox + geckodriver are preinstalled on the runner)
+        run: python3 tests/smoke.py
+
+  terraform-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: Format
+        run: terraform fmt -check -recursive -diff infra
+      - name: Validate + test (no backend, no credentials)
+        run: |
+          for d in infra/bootstrap infra/app; do
+            terraform -chdir="$d" init -backend=false -lockfile=readonly
+            terraform -chdir="$d" validate
+            terraform -chdir="$d" test   # mocked providers: guard rails, no credentials
+          done
+
+  plan:
+    if: github.event_name == 'pull_request' && vars.AZURE_CLIENT_ID != ''
+    needs: [test, terraform-check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_resource_group_name: ${{ vars.APP_RESOURCE_GROUP }}
+      TF_VAR_custom_domain: ${{ vars.CUSTOM_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: Init
+        run: >
+          terraform -chdir=infra/app init -lockfile=readonly
+          -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}"
+          -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+      - name: Plan
+        run: terraform -chdir=infra/app plan -lock=false
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != ''
+    needs: [test, terraform-check]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_resource_group_name: ${{ vars.APP_RESOURCE_GROUP }}
+      TF_VAR_custom_domain: ${{ vars.CUSTOM_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false # so `terraform output -raw` returns clean values
+      - name: Init
+        run: >
+          terraform -chdir=infra/app init -lockfile=readonly
+          -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}"
+          -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+      - name: Apply infrastructure
+        run: terraform -chdir=infra/app apply -auto-approve
+      - name: Read outputs
+        id: tf
+        run: |
+          token="$(terraform -chdir=infra/app output -raw deployment_token)"
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+          echo "url=$(terraform -chdir=infra/app output -raw url)" >> "$GITHUB_OUTPUT"
+      - name: Publish ./site
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.tf.outputs.token }}
+          action: upload
+          app_location: site
+          output_location: ""
+          skip_app_build: true
+          skip_api_build: true
+      - name: Check the live site
+        run: |
+          url="${{ steps.tf.outputs.url }}"
+          for i in 1 2 3 4 5 6; do
+            headers="$(curl -sSI "$url" || true)"
+            echo "$headers" | grep -qi '^HTTP/.* 200' && echo "$headers" | grep -qi '^content-security-policy:' && break
+            sleep 10
+          done
+          echo "$headers" | grep -qi '^content-security-policy:' || { echo "Live site missing CSP header"; exit 1; }
+          curl -sSf "${url}packs/index.json" > /dev/null
+          echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY"

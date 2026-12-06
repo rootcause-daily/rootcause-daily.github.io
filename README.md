@@ -28,8 +28,9 @@ site/                      ← the whole website (static files, deploy this fold
 tools/validate.py          ← content linter (stdlib only)
 tools/serve.py             ← local server with production security headers
 tests/smoke.py             ← headless-Firefox test: every ticket renders, a full game per pack
-deploy/aws/                ← CloudFormation (S3 + CloudFront) + deploy script
-.github/workflows/         ← CI + deploy to Azure or AWS
+infra/bootstrap/           ← Terraform, run once: state storage, GitHub OIDC identity, budget alert, repo variables
+infra/app/                 ← Terraform for the site itself (Azure Static Web App, Free plan)
+.github/workflows/pipeline.yml ← test → terraform plan (PRs) / apply + publish (main)
 docs/AUTHORING.md          ← how to write tickets and packs
 schema/pack.schema.json    ← JSON Schema for packs (VS Code autocompletes/validates via .vscode/settings.json)
 ```
@@ -44,6 +45,7 @@ npm run dev          # http://localhost:8000, served with the production securit
 npm run check        # lint the content packs (add tickets → run this)
 npm test             # lint + headless-Firefox test of every ticket
 npm run preview:azure  # exactly what Azure Static Web Apps will serve, at http://localhost:4280
+npm run infra:check  # terraform fmt + validate + guard-rail tests (mocked, no Azure account needed)
 ```
 
 The npm scripts are shortcuts. The tools themselves are plain Python 3 with no dependencies:
@@ -57,9 +59,10 @@ opens a specific ticket in practice mode, which is useful for sharing one ticket
 
 ## Publish
 
-See **[docs/DEPLOY.md](docs/DEPLOY.md)**. Short version: push to GitHub, create a free Azure Static Web
-App (or the AWS CloudFormation stack), set one secret and one variable, and push. GitHub Actions tests
-and deploys it. You don't need a cloud CLI locally.
+Everything is code: Terraform creates the Azure resources and GitHub Actions deploys on every push to
+`main`. The site runs on the **Free** Static Web Apps plan, which cannot bill for overage. If traffic
+ever passes the free quota, the site pauses until next month instead of running up a bill.
+Setup steps and the full cost-safety design are in **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 The daily ticket for each pack is a seeded shuffle of its cases, so **adding cases changes the future
 rotation**. Add new tickets in batches.

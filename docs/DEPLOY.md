@@ -1,86 +1,100 @@
-# Publishing Ticketdle
+# Publishing Ticketdle (infrastructure as code)
 
-The site is the static folder `site/`. There is no server code, database or build step, so any
-static host works. Below are the two supported paths. **Neither needs a cloud CLI on your machine**:
-GitHub Actions does the deploying.
+Everything that exists in Azure and GitHub is defined in Terraform. After a one-time bootstrap,
+deploying is `git push`.
 
-Before either: put the project on GitHub (private is fine).
+```
+infra/bootstrap   run once, by you        state storage · GitHub OIDC identity · budget alert · repo variables
+infra/app         run by GitHub Actions   the Static Web App (Free plan) · optional custom domain
+pipeline.yml      every push / PR         test → terraform fmt/validate/test → plan (PR) or apply + publish (main)
+```
+
+## Cost safety: why this can't run up a bill
+
+| Layer | What it does | Hard stop or alert? |
+|---|---|---|
+| **Free plan** | Microsoft's pricing FAQ: *"In the free plan if your site exceeds the 100 GB quota, we will not be able to serve your site. Standard apps that exceed the 100 GB standard quota will be billed at overage rates."* Overage bandwidth on Free is listed as *Unavailable*. | **Hard stop.** The worst case is downtime until next month, not a bill. |
+| **Paid plan safety catch** | `infra/app` refuses `plan = "Standard"` unless `allow_paid_plan = true` is also set, so going paid takes a deliberate code change you'll see in review. Covered by `terraform test`. | Hard stop (in code) |
+| **Least-privilege pipeline** | The GitHub identity can only change `rg-ticketdle` and the state container. It can't create resources anywhere else in the subscription. Only `main` can deploy; PRs can only plan. | Hard stop (permissions) |
+| **No PR preview sites** | Disabled, so preview copies can't use up the shared quota. | Hard stop |
+| **Subscription budget** | Emails you on the first cent of real spend, at 100% of the budget ($5 default), and when spend is *forecast* to pass 100%. | **Alert only.** Azure budgets can't stop pay-as-you-go spending. |
+
+Expected monthly cost: **about $0**. The only billable thing is the Terraform state storage account
+(a few KB, a fraction of a cent).
+
+Notes:
+- The 100 GB is **per subscription**. Use a dedicated subscription for this project (free to create)
+  so nothing else shares the quota or the budget.
+- Scale for reference: a first visit downloads about 30 KB compressed (measured), so 100 GB is roughly
+  three million first visits a month. Repeat visits mostly come from the browser cache.
+- If you outgrow Free, the Standard plan is a monthly fee per app (check current pricing) plus uncapped overage ($0.20/GB).
+  That's the point to put a flat-rate CDN in front or reconsider. It is not automatic.
+- Microsoft lists 2 custom domains, 250 MB per app and 10 Free apps per subscription for the Free plan.
+  The site uses well under 1 MB.
+
+## What you need installed
+
+- `git`, `gh` (logged in: `gh auth login`)
+- **Terraform** ≥ 1.9 (the pipeline uses 1.17.3):
+  ```bash
+  wget -O- https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+  echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
+  sudo apt update && sudo apt install terraform
+  ```
+- **Azure CLI**, only to log in for the one-time bootstrap: `curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash`
+- An Azure subscription where you are **Owner**. You need Owner to create role assignments and the budget.
+
+## One-time setup
 
 ```bash
 cd ~/ticketdle
-gh auth login
+
+# 1. GitHub repo (private is fine; the pipeline then runs tests on every push)
 gh repo create ticketdle --private --source . --push
+
+# 2. Log in to Azure and pick the subscription
+az login
+az account set --subscription "<subscription name or id>"
+
+# 3. Bootstrap (creates state storage, deploy identity, budget, GitHub variables)
+cd infra/bootstrap
+cp terraform.tfvars.example terraform.tfvars      # fill in subscription_id, github_owner, alert_emails
+export GITHUB_TOKEN="$(gh auth token)"
+terraform init
+terraform plan        # read it: 18 resources, all free except a tiny storage account
+terraform apply
+
+# 4. First deploy: re-run the pipeline on main (or push any commit)
+gh workflow run pipeline.yml --ref main && gh run watch
 ```
 
-Pushing runs `.github/workflows/deploy.yml`: validate → browser test → deploy. It only deploys once you
-set the repo variable `DEPLOY_TARGET`, so nothing goes live by accident.
+The pipeline's **deploy** job runs `terraform apply` for `infra/app`, publishes `site/`, then checks that
+the live site serves the security headers. The URL is in the run summary and in
+`terraform -chdir=infra/app output url`.
 
----
+Back up `infra/bootstrap/terraform.tfstate` (git-ignored), e.g. in a password manager. It holds no
+secrets but makes later bootstrap changes easy. Optional: move it into the state storage account by adding
+a `backend "azurerm"` block with key `bootstrap.tfstate` and running `terraform init -migrate-state`.
 
-## Path A: Azure Static Web Apps (recommended: free, about 10 minutes)
+## Day to day
 
-1. **Azure portal** → *Create a resource* → **Static Web App**.
-   - Plan: **Free**. Region: any.
-   - Deployment source: **Other** (we use our own workflow, which runs the tests before deploying).
-2. Open the new app → **Overview → Manage deployment token** → copy it.
-3. Tell GitHub:
-   ```bash
-   gh secret set AZURE_STATIC_WEB_APPS_API_TOKEN     # paste the token
-   gh variable set DEPLOY_TARGET --body azure
-   gh workflow run deploy.yml                         # or just push to main
-   ```
-4. Watch it: `gh run watch`. The site is at the app's *URL* on its Overview page
-   (`https://<random-name>.azurestaticapps.net`).
+| Task | How |
+|---|---|
+| Add or change tickets | Edit `site/packs/*.json` → `npm test` → push to `main` |
+| Change infrastructure | Edit `infra/app` → open a PR (the pipeline posts a plan) → merge |
+| Custom domain | Create the CNAME to `default_host_name`, then `gh variable set CUSTOM_DOMAIN --body ticketdle.example.com` and re-run the pipeline |
+| Share links | After the first deploy, put the URL in `site/index.html` → `meta name="ticketdle:share-url"` |
+| Check infra locally without Azure | `npm run infra:check` (fmt + validate + mocked guard-rail tests) |
+| Preview what Azure will serve | `npm run preview:azure` → http://localhost:4280 |
+| Roll back | `git revert <commit>` and push |
+| Tear everything down | `terraform -chdir=infra/app destroy` (with backend config), then `terraform -chdir=infra/bootstrap destroy` |
 
-**Custom domain (optional):** app → *Custom domains* → *Add* → create the CNAME it shows at your DNS
-provider. Azure issues and renews the TLS certificate for you.
+## What has been verified (without an Azure account)
 
-**Deploy from your laptop instead (no GitHub):**
-`SWA_CLI_DEPLOYMENT_TOKEN=<token> npm run deploy:azure`
-
-**Preview exactly what Azure will serve (headers included):** `npm run preview:azure` → http://localhost:4280
-
----
-
-## Path B: AWS (S3 + CloudFront, a few cents a month at small scale)
-
-1. **AWS console** → CloudFormation → *Create stack* → *Upload a template file* →
-   `deploy/aws/template.yaml`. Region **us-east-1** (simplest; needed anyway for custom-domain certificates).
-   - `GitHubRepo`: `youruser/ticketdle` (creates a deploy role GitHub can assume, with no stored keys).
-   - `CreateGitHubOIDCProvider`: `true`, unless your account already has GitHub's OIDC provider
-     (IAM → Identity providers → `token.actions.githubusercontent.com`).
-   - Leave `DomainName` / `CertificateArn` blank for now.
-   - Tick *I acknowledge that AWS CloudFormation might create IAM resources*.
-2. When the stack finishes, open **Outputs** and copy `DeployRoleArn` and `SiteUrl`.
-3. Tell GitHub:
-   ```bash
-   gh variable set DEPLOY_TARGET --body aws
-   gh variable set AWS_ROLE_ARN  --body arn:aws:iam::123456789012:role/...
-   gh variable set AWS_REGION    --body us-east-1
-   gh workflow run deploy.yml
-   ```
-4. The site is at `SiteUrl` (`https://dxxxx.cloudfront.net`).
-
-**Custom domain (optional):** request a certificate in **ACM (us-east-1)** for your domain, validate
-it via DNS, then *Update stack* with `DomainName` and `CertificateArn`, and point a CNAME (or a Route 53
-alias) at the `CloudFrontDomain` output.
-
----
-
-## After the first deploy
-
-- Put the public URL in `site/index.html` → `<meta name="ticketdle:share-url" content="https://…/">`
-  so shared results link back to the game.
-- Content updates: edit `site/packs/*.json` → `npm test` → push. New tickets show up straight away
-  (packs and `index.html` are served `no-cache`; CSS/JS cache for 5 minutes).
-- Rollback: `git revert` the bad commit and push. On AWS, S3 versioning also keeps 30 days of old files.
-
-## What has been verified locally
-
-| Check | How | Status |
-|---|---|---|
-| Every ticket renders and a full game works in each pack, under the production CSP | `npm test` (headless Firefox) | PASS |
-| Azure applies our headers, caching and MIME types, and doesn't serve the config file | `npm run preview:azure` + `curl -I` | PASS |
-| CloudFormation template parses; CSP matches Azure's | `tools/validate.py` | PASS |
-| CloudFormation template passes `cfn-lint` | needs `sudo apt install python3-venv`, then `pipx`/venv `cfn-lint` | NOT RUN |
-| Real deploy to Azure / AWS | needs your cloud account | NOT RUN |
+| Check | Status |
+|---|---|
+| All 85 tickets render; a full game plays in every pack under the production CSP | PASS (`npm test`) |
+| Azure's local emulator serves our headers, caching rules and MIME types, and hides the config file | PASS (`npm run preview:azure`) |
+| Both Terraform configs pass `fmt`, `init` with locked providers and `validate` (azurerm 4.81, azuread 3.10, github 6.13) | PASS |
+| Guard rails: Free by default, Standard refused without opt-in, region check, only `main`/PR can sign in, scoped roles, keyless state, budget alerts | PASS (8 `terraform test` runs, mocked providers) |
+| A real `terraform apply` and first deploy | NOT RUN: needs your subscription (step 3 above) |

@@ -7,7 +7,7 @@
     "check": "python3 tools/validate.py",
     "test": "python3 tools/validate.py && python3 tests/smoke.py",
     "preview:azure": "swa start site --port 4280",
-    "deploy:azure": "swa deploy site --env production"
+    "infra:check": "terraform fmt -check -recursive infra && for d in infra/bootstrap infra/app; do terraform -chdir=$d init -backend=false -lockfile=readonly >/dev/null && terraform -chdir=$d validate && terraform -chdir=$d test; done"
   },
   "devDependencies": {
     "@azure/static-web-apps-cli": "2.1.0"
