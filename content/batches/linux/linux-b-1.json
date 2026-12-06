@@ -1,0 +1,543 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxb_nfs_stale": {
+   "name": "Stale NFS file handle",
+   "cat": "fs",
+   "aka": [
+    "nfs",
+    "stale file handle",
+    "estale",
+    "export",
+    "mount"
+   ]
+  },
+  "lxb_nfs_export": {
+   "name": "NFS export doesn't allow the client",
+   "cat": "fs",
+   "aka": [
+    "nfs",
+    "exports",
+    "exportfs",
+    "access denied by server",
+    "mount"
+   ]
+  },
+  "lxb_unit_masked": {
+   "name": "systemd unit masked",
+   "cat": "svc",
+   "aka": [
+    "masked",
+    "unmask",
+    "systemctl",
+    "/dev/null",
+    "systemd"
+   ]
+  },
+  "lxb_tasksmax": {
+   "name": "systemd TasksMax (pids cgroup) limit",
+   "cat": "proc",
+   "aka": [
+    "tasksmax",
+    "pids",
+    "cgroup",
+    "threads",
+    "too many processes"
+   ]
+  },
+  "lxb_account_locked": {
+   "name": "User account locked or expired",
+   "cat": "perm",
+   "aka": [
+    "account",
+    "locked",
+    "expired",
+    "chage",
+    "passwd -l",
+    "login",
+    "faillock"
+   ]
+  },
+  "lxb_upstream_fw": {
+   "name": "Upstream network ACL / security group blocking",
+   "cat": "net",
+   "aka": [
+    "security group",
+    "acl",
+    "network firewall",
+    "port blocked",
+    "timeout",
+    "firewall"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "fstab_bad",
+   "from": "Night shift operator",
+   "subj": "file02 stuck at a maintenance prompt after the disk swap",
+   "body": "The hardware vendor replaced the failed data disk in file02 tonight and re-created the volume (data gets restored from backup tomorrow). Now the console says 'Give root password for maintenance'. Nobody can reach the server.",
+   "c": {
+    "journal": "journalctl -xb -p err\nsystemd[1]: Timed out waiting for device /dev/disk/by-uuid/4c1e8a2f-7b3d-4e55-9a10-2f6c0d9e1b77.\nsystemd[1]: Dependency failed for /srv/data.\nsystemd[1]: Dependency failed for Local File Systems.",
+    "df": "grep srv /etc/fstab\nUUID=4c1e8a2f-7b3d-4e55-9a10-2f6c0d9e1b77  /srv/data  xfs  defaults  0 0\n\nlsblk -f /dev/sdb\nNAME   FSTYPE LABEL UUID                                 MOUNTPOINTS\nsdb\n└─sdb1 xfs         9e02d7c4-1a6b-4f0e-8c35-6b7a1d2e4f90",
+    "dmesg": "sd 0:2:1:0: [sdb] 7812499456 512-byte logical blocks: (4.00 TB/3.64 TiB)\n sdb: sdb1\nNo I/O errors, no filesystem errors.",
+    "change": "\"Vendor swapped the disk and ran mkfs.xfs on the new one. They said fstab doesn't need touching because the mount point is the same.\""
+   },
+   "key": [
+    "journal",
+    "df"
+   ],
+   "why": "fstab mounts /srv/data by filesystem UUID. mkfs gave the new filesystem a new UUID, so systemd waits 90 seconds for a device that will never appear, the mount fails, and Local File Systems fails with it, which drops the server to emergency mode.",
+   "lesson": "'Timed out waiting for device /dev/disk/by-uuid/...' = fstab names a device that doesn't exist. Compare fstab with blkid / lsblk -f. Data disks that the OS can boot without should carry nofail.",
+   "topics": [
+    "Boot",
+    "fstab",
+    "systemd"
+   ],
+   "near": {
+    "fsck_needed": "Nothing is corrupt: the new disk is healthy. Compare the UUID fstab asks for with the one lsblk shows."
+   }
+  },
+  {
+   "dx": "fstab_bad",
+   "from": "Priya, cloud team",
+   "subj": "EC2 instance unreachable after resize to m6i",
+   "body": "We changed reporting-02 from t2.large to m6i.large. Instance status checks pass but SSH never comes up. On the serial console it waits for something for about 90 seconds and then shows a maintenance prompt.",
+   "c": {
+    "error": "Serial console:\n[ TIME ] Timed out waiting for device /dev/xvdf.\n[DEPEND] Dependency failed for /var/reports.\n[DEPEND] Dependency failed for Local File Systems.\nYou are in emergency mode. After logging in, type \"journalctl -xb\" to view\nsystem logs, \"systemctl reboot\" to reboot, \"systemctl default\" or \"exit\"\nto boot into default mode.\nGive root password for maintenance\n(or press Control-D to continue):",
+    "df": "lsblk (emergency shell)\nNAME         SIZE TYPE MOUNTPOINTS\nnvme0n1       30G disk\n└─nvme0n1p1   30G part /\nnvme1n1      200G disk\n\ngrep reports /etc/fstab\n/dev/xvdf  /var/reports  ext4  defaults  0 2",
+    "dmesg": "nvme nvme0: pci function 0000:00:04.0\nnvme nvme1: pci function 0000:00:1f.0\nNo I/O errors.",
+    "change": "\"Only the instance type. Same AMI, same EBS volumes attached.\""
+   },
+   "key": [
+    "error",
+    "df"
+   ],
+   "why": "t2 instances run on Xen and show EBS volumes as /dev/xvdX; m6i is a Nitro instance and presents the same volume as NVMe (/dev/nvme1n1). fstab used the old kernel name, so the mount waited for a device that no longer exists and the boot stopped in emergency mode before sshd started.",
+   "lesson": "Never put kernel device names (sdX, xvdX, nvmeXnY) in fstab: they change with hypervisor, hardware or disk order. Use UUID= or LABEL=, and nofail for data volumes on cloud instances.",
+   "topics": [
+    "Boot",
+    "fstab",
+    "AWS"
+   ],
+   "near": {
+    "grub_broken": "GRUB and the kernel loaded fine; systemd is waiting for a mount."
+   }
+  },
+  {
+   "dx": "crlf",
+   "from": "Marta, data analyst",
+   "subj": "Report script says python3 doesn't exist",
+   "body": "I copied my export script from my laptop to reports01 and ran ./export_sales.py. It says No such file or directory, but python3 is there, I use it all day.",
+   "c": {
+    "error": "/usr/bin/env: 'python3\\r': No such file or directory",
+    "perms": "ls -l export_sales.py\n-rwxr-xr-x. 1 marta marta 2817 Dec  2 09:14 export_sales.py\n\nfile export_sales.py\nexport_sales.py: Python script, ASCII text executable, with CRLF line terminators\n\nwhich python3\n/usr/bin/python3",
+    "selinux": "Enforcing; no AVC denials for marta's processes.",
+    "change": "\"I fixed a column name in Notepad on my laptop, then copied it over with WinSCP.\""
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The file was saved with CRLF line endings, so the shebang asks env for a program literally called \"python3\\r\". No such program exists; the error is about the interpreter, not the script.",
+   "lesson": "'No such file or directory' for a script that clearly exists → look at the shebang line. `file` reports 'with CRLF line terminators'; fix with dos2unix and set the editor to LF for anything that runs on Linux.",
+   "topics": [
+    "Shell scripting",
+    "Python"
+   ],
+   "near": {
+    "script_not_exec": "It is already executable (rwxr-xr-x). Look at the exact program name env is trying to run."
+   }
+  },
+  {
+   "dx": "deleted_open",
+   "from": "Zabbix alert",
+   "subj": "PROBLEM: /opt free space < 5% on tomcat03",
+   "body": "Free disk space is less than 5% on volume /opt (used 97.8%). Acknowledged by Leon: 'cleared out the old catalina.out, should recover.' Alert still firing two hours later.",
+   "c": {
+    "df": "df -h /opt\nFilesystem            Size  Used Avail Use% Mounted on\n/dev/mapper/vg01-opt   50G   49G  1.1G  98% /opt\n\ndu -sh /opt\n9.6G\t/opt\n\ndf -i /opt: 2% inodes used",
+    "proc": "lsof +L1 /opt\nCOMMAND  PID   USER  FD   TYPE DEVICE    SIZE/OFF NLINK   NODE NAME\njava    2214 tomcat   1w   REG  253,3 41213857792     0 393231 /opt/tomcat/logs/catalina.out (deleted)\njava    2214 tomcat   2w   REG  253,3 41213857792     0 393231 /opt/tomcat/logs/catalina.out (deleted)",
+    "history": "Leon's shell history:\n  511  ls -lh /opt/tomcat/logs\n  512  sudo rm /opt/tomcat/logs/catalina.out",
+    "systemctl": "● tomcat.service - Apache Tomcat\n     Active: active (running) since Mon 2026-10-26 07:12:40 UTC; 1 month 10 days ago"
+   },
+   "key": [
+    "df",
+    "proc"
+   ],
+   "why": "catalina.out was deleted while Tomcat still had it open as stdout and stderr. The name is gone, so du can't see it, but the inode and its 38 GB stay allocated until the java process closes the file.",
+   "lesson": "df much bigger than du → `lsof +L1`. To get the space back without a restart, truncate through the descriptor (`: > /proc/PID/fd/1`) or restart the process. Truncate live logs; don't rm them.",
+   "topics": [
+    "Disk space",
+    "Logging"
+   ],
+   "near": {
+    "disk_full": "It is nearly full, but du only finds 9.6G. Why didn't deleting the log free anything?",
+    "logrotate_broken": "No logrotate involved: a person deleted the file by hand."
+   }
+  },
+  {
+   "dx": "deleted_open",
+   "from": "Owen, junior admin",
+   "subj": "/var/log/messages stopped getting new lines",
+   "body": "Cleaned up /var/log on infra04 because it was nearly full: deleted messages and recreated it with touch so the path exists. Since then messages stays at 0 bytes and /var still shows 96% used. Did I break logging?",
+   "c": {
+    "perms": "ls -li /var/log/messages\n1835121 -rw-r--r--. 1 root root 0 Dec  4 10:12 /var/log/messages",
+    "proc": "lsof +L1 /var\nCOMMAND  PID USER   FD   TYPE DEVICE   SIZE/OFF NLINK    NODE NAME\nrsyslogd 902 root    7w   REG  253,2 6912337214     0 1835040 /var/log/messages (deleted)",
+    "df": "df -h /var\nFilesystem           Size  Used Avail Use% Mounted on\n/dev/mapper/rl-var   8.0G  7.7G  340M  96% /var\n\ndu -sh /var\n1.3G\t/var",
+    "systemctl": "● rsyslog.service - System Logging Service\n     Active: active (running) since Fri 2026-11-13 06:02:11 UTC; 3 weeks 1 day ago"
+   },
+   "key": [
+    "proc",
+    "perms"
+   ],
+   "why": "rsyslogd still writes to its open descriptor for the old, deleted messages file (inode 1835040). The empty file Owen created is a different inode that nothing writes to, and the old one keeps its 6.4 GB allocated.",
+   "lesson": "Deleting a log that a daemon has open frees nothing and sends new lines into a file nobody can see. After removing or moving a log, make the daemon reopen it (HUP or restart), or truncate the file instead of deleting it.",
+   "topics": [
+    "Logging",
+    "Disk space"
+   ],
+   "near": {
+    "logrotate_broken": "logrotate didn't touch it; the file was removed by hand. What still holds the old one?"
+   }
+  },
+  {
+   "dx": "fs_readonly",
+   "from": "Hannah, DBA",
+   "subj": "MariaDB on db07 crashed and now I can't write a single file",
+   "body": "The storage team had a 'brief' switch reboot at 02:10. Since then MariaDB on db07 won't start and even touch /var/lib/mysql/test fails. Other VMs look OK.",
+   "c": {
+    "dmesg": "[Sun Dec  6 02:10:41 2026]  connection1:0: detected conn error (1020)\n[Sun Dec  6 02:12:41 2026]  session1: session recovery timed out after 120 secs\n[Sun Dec  6 02:12:41 2026] sd 3:0:0:0: rejecting I/O to offline device\n[Sun Dec  6 02:12:41 2026] blk_update_request: I/O error, dev sdc, sector 41945088 op 0x1:(WRITE) flags 0x800 phys_seg 1 prio class 0\n[Sun Dec  6 02:12:41 2026] Aborting journal on device sdc1-8.\n[Sun Dec  6 02:12:41 2026] EXT4-fs error (device sdc1): ext4_journal_check_start:83: Detected aborted journal\n[Sun Dec  6 02:12:41 2026] EXT4-fs (sdc1): Remounting filesystem read-only",
+    "error": "touch: cannot touch '/var/lib/mysql/test': Read-only file system",
+    "df": "findmnt /var/lib/mysql\nTARGET         SOURCE    FSTYPE OPTIONS\n/var/lib/mysql /dev/sdc1 ext4   ro,relatime",
+    "ip": "Ping to the iSCSI target 10.20.0.50 works again; iscsiadm -m session shows session1 logged in."
+   },
+   "key": [
+    "dmesg",
+    "df"
+   ],
+   "why": "The iSCSI session was down longer than the 120-second recovery timeout, so writes failed with I/O errors. ext4 aborted its journal and switched the filesystem to read-only. The session came back, but ext4 never switches back to read-write by itself.",
+   "lesson": "Read-only after a storage blip: the path is back, but the filesystem stays ro on purpose. Stop the app, unmount, fsck, mount again (or reboot). The dmesg lines just before 'Remounting filesystem read-only' tell you why it happened.",
+   "topics": [
+    "Filesystems",
+    "iSCSI"
+   ],
+   "near": {
+    "failing_disk": "The disk is healthy; the path to it was gone for two minutes.",
+    "mounted_ro": "Nobody mounted it ro on purpose: dmesg shows ext4 doing it after write errors."
+   }
+  },
+  {
+   "dx": "nfs_hang",
+   "from": "Ravi, developer",
+   "subj": "Every command takes forever on build05, even typos",
+   "body": "Since lunch, typing almost anything on build05 freezes my terminal. Even a mistyped command hangs instead of saying command not found. Weirdly, cd and echo are instant.",
+   "c": {
+    "dmesg": "[Sun Dec  6 12:41:07 2026] nfs: server tools01.corp.example not responding, still trying",
+    "proc": "ps -o pid,stat,etime,cmd -u ravi\n  PID STAT     ELAPSED CMD\n 8120 Ds+       41:02 -bash\n 8455 Ds+       12:40 -bash\n(STAT D = uninterruptible sleep in the kernel)",
+    "history": "echo $PATH\n/opt/sw/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin\n\n~/.bashrc (unchanged for two years):\nexport PATH=/opt/sw/bin:$PATH\n\nfindmnt /opt/sw\nTARGET  SOURCE                    FSTYPE OPTIONS\n/opt/sw tools01.corp.example:/sw  nfs4   rw,relatime,vers=4.2,hard,proto=tcp,timeo=600,retrans=2",
+    "others": "\"Everyone on build05 and build06 has the same problem since about 12:40.\"",
+    "dig": "getent hosts tools01.corp.example → 10.0.3.15. Resolves instantly."
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "/opt/sw/bin is on a hard NFS mount and sits first in PATH. tools01 stopped answering, so every time bash searches PATH for an external command it blocks in the kernel waiting for the server. Builtins like cd and echo need no PATH search, so they still work.",
+   "lesson": "Builtins work but every external command hangs → something in PATH (or the current directory) is on a dead network mount. Look for D-state processes and 'server not responding' in dmesg. Keep network paths out of the front of PATH.",
+   "topics": [
+    "NFS",
+    "Shell"
+   ],
+   "near": {
+    "dns_resolver": "Names resolve instantly. Where does bash look before it runs a program?",
+    "swap_thrash": "Memory isn't involved; the shells are waiting on a server."
+   }
+  },
+  {
+   "dx": "nfs_hang",
+   "from": "Helpdesk",
+   "subj": "Users can't get into the jump host, password accepted then nothing",
+   "body": "Several people say ssh to jump01 accepts their password and then just sits there with no prompt. Root can still get in from the VM console.",
+   "c": {
+    "journal": "sshd[33012]: Accepted password for nora from 10.4.2.31 port 52810 ssh2\nsshd[33012]: pam_unix(sshd:session): session opened for user nora(uid=24017) by (uid=0)\nsystemd-logind[811]: New session 412 of user nora.\n(no further lines for this session)",
+    "dmesg": "[Sun Dec  6 08:02:55 2026] nfs: server homes.corp.example not responding, still trying\n[Sun Dec  6 08:05:58 2026] nfs: server homes.corp.example not responding, still trying",
+    "proc": "ps -eo pid,stat,user,cmd | awk '$2 ~ /^D/'\n 33019 Ds   nora     -bash\n 33102 Ds   eli      -bash\n 33240 Ds   omar     -bash",
+    "df": "df -h hangs.\ndf -h -l: all local filesystems below 50%.\nautomount: /home/<user> from homes.corp.example:/export/home/<user>",
+    "ip": "Default route and gateway fine; DNS answers quickly."
+   },
+   "key": [
+    "dmesg",
+    "proc"
+   ],
+   "why": "Home directories are automounted over NFS from homes.corp.example, which stopped answering. sshd authenticates and opens the session, but each user's shell blocks (D state) as soon as it reads files in the home directory. Root's home is local, so the console still works.",
+   "lesson": "'Accepted password' in the log but no prompt → the session hangs after authentication: suspect the home directory's storage or a profile script. Keep at least one admin account with a local home directory.",
+   "topics": [
+    "NFS",
+    "SSH"
+   ],
+   "near": {
+    "nologin_shell": "With nologin the session ends at once with a message; here the shell starts and freezes.",
+    "lxb_account_locked": "Authentication succeeds, so the account isn't locked."
+   }
+  },
+  {
+   "dx": "fw_block",
+   "from": "Jonas, sysadmin",
+   "subj": "I opened 8443 on app11 but it's still unreachable",
+   "body": "Added 8443/tcp on app11 (Rocky 9) with --permanent and got 'success'. The load balancer still marks it down, and curl from web01 fails straight away. Am I missing something?",
+   "c": {
+    "fw": "firewall-cmd --list-ports\n\nfirewall-cmd --permanent --list-ports\n8443/tcp\n\nfirewall-cmd --get-active-zones\npublic\n  interfaces: ens192",
+    "error": "curl https://app11:8443/health\ncurl: (7) Failed to connect to app11 port 8443: No route to host",
+    "ss": "LISTEN 0 4096 *:8443 *:* users:((\"java\",pid=1290,fd=41))",
+    "ip": "From web01: ping app11 → 0% loss, ip route get 10.0.6.21 → direct on the same subnet.",
+    "history": "root on app11:\n  301  firewall-cmd --permanent --add-port=8443/tcp\n  302  systemctl status app"
+   },
+   "key": [
+    "fw",
+    "history"
+   ],
+   "why": "--permanent only writes the saved configuration. The running firewall stays unchanged until firewall-cmd --reload (or a reboot), so the runtime public zone still rejects 8443 with an ICMP admin-prohibited, which curl shows as 'No route to host'.",
+   "lesson": "firewalld has a runtime and a permanent configuration. After --permanent, run firewall-cmd --reload and verify with --list-all. 'No route to host' while ping works usually means a REJECT rule, not routing.",
+   "topics": [
+    "Firewalls",
+    "firewalld"
+   ],
+   "near": {
+    "no_default_route": "Ping works and both hosts are on the same subnet; the 'no route' comes from an ICMP reject."
+   }
+  },
+  {
+   "dx": "fw_block",
+   "from": "Grace, application support",
+   "subj": "Password reset emails stopped going out",
+   "body": "Since the security hardening on portal02 last week, password reset mails never arrive. The app log says something about the mail relay timing out. Other apps use the same relay fine.",
+   "c": {
+    "error": "app.log:\n2026-12-06 09:14:03 ERROR mailer: failed to send reset mail to relay.corp.example:587: [Errno 110] Connection timed out",
+    "fw": "nft list chain inet filter output\ntable inet filter {\n\tchain output {\n\t\ttype filter hook output priority filter; policy drop;\n\t\tct state established,related accept\n\t\toifname \"lo\" accept\n\t\tudp dport 53 accept\n\t\ttcp dport { 80, 443 } accept\n\t}\n}",
+    "dig": "getent hosts relay.corp.example → 10.0.1.25. Resolves fine.",
+    "history": "2026-11-30: ansible-playbook hardening.yml → deployed /etc/nftables.conf (new output chain with policy drop).",
+    "ip": "Default route via 10.0.8.1 present; same subnet as the other app servers."
+   },
+   "key": [
+    "fw",
+    "error"
+   ],
+   "why": "The hardening playbook added an output chain with policy drop that only allows DNS and web traffic. The app's connection to the relay on 587 is dropped on the way out, so it waits and times out.",
+   "lesson": "Firewalls can filter outgoing traffic too. If one host can't reach a service that others can, check its output rules, not only input. Errno 110 (timed out) = silently dropped; 'refused' = something answered.",
+   "topics": [
+    "Firewalls",
+    "nftables"
+   ],
+   "near": {
+    "lxb_upstream_fw": "Other servers reach the same relay; the drop is in this host's own output chain."
+   }
+  },
+  {
+   "dx": "no_default_route",
+   "from": "Tom, infrastructure",
+   "subj": "dnf can't reach the mirror on new static-IP box",
+   "body": "Converted mq03 from DHCP to a static address with nmcli this morning. Now dnf update fails with 'Curl error (7)'. I can still ssh to it from the same VLAN.",
+   "c": {
+    "ip": "ip route\n10.0.12.0/24 dev ens192 proto kernel scope link src 10.0.12.40 metric 100\n\nping -c1 10.0.5.10\nping: connect: Network is unreachable",
+    "error": "Curl error (7): Couldn't connect to server for https://mirror.corp.example/rocky/9/BaseOS/x86_64/os/repodata/repomd.xml [Failed to connect to mirror.corp.example port 443: Network is unreachable]",
+    "history": "nmcli con mod ens192 ipv4.method manual ipv4.addresses 10.0.12.40/24 ipv4.dns 10.0.12.53\nnmcli con up ens192",
+    "dig": "getent hosts mirror.corp.example → 10.0.5.10 (DNS server 10.0.12.53 is on the local subnet)."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The nmcli change set a manual address and DNS server but no ipv4.gateway. After the connection came back up, only the connected /24 route exists, so anything off-subnet fails with 'Network is unreachable'.",
+   "lesson": "'Network is unreachable' (ENETUNREACH) means the kernel has no route at all, so check `ip route` for a default. When switching to a static address, set the gateway explicitly.",
+   "topics": [
+    "Networking",
+    "NetworkManager"
+   ],
+   "near": {
+    "static_ip_wrong": "Address and mask are right; the same VLAN works. What's missing for everything beyond it?",
+    "dns_resolver": "Names resolve fine; the error happens when connecting."
+   }
+  },
+  {
+   "dx": "nologin_shell",
+   "from": "Automation pipeline (AWX)",
+   "subj": "AWX job fails on 14 new hosts: MODULE FAILURE",
+   "body": "Patch job against the new batch of Debian VMs fails on every host at Gathering Facts. Older hosts in the same inventory are fine. The credential is the same svc_ansible SSH key everywhere.",
+   "c": {
+    "error": "fatal: [web21]: FAILED! => {\"changed\": false, \"module_stderr\": \"Shared connection to web21 closed.\\r\\n\", \"module_stdout\": \"This account is currently not available.\\r\\n\", \"msg\": \"MODULE FAILURE\\nSee stdout/stderr for the exact error\", \"rc\": 1}",
+    "journal": "sshd[1022]: Accepted publickey for svc_ansible from 10.0.0.15 port 40110 ssh2: ED25519 SHA256:(fingerprint)\nsshd[1022]: pam_unix(sshd:session): session opened for user svc_ansible(uid=998) by (uid=0)\nsshd[1022]: pam_unix(sshd:session): session closed for user svc_ansible",
+    "perms": "getent passwd svc_ansible\nsvc_ansible:x:998:998::/home/svc_ansible:/usr/sbin/nologin\n\nls -ld /home/svc_ansible/.ssh\ndrwx------ 2 svc_ansible svc_ansible 4096 Nov 28 10:02 /home/svc_ansible/.ssh",
+    "history": "New VM template build script:\nadduser --system --group svc_ansible"
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The new template creates svc_ansible with `adduser --system`, which on Debian gives the account /usr/sbin/nologin. Key authentication succeeds, but every command Ansible sends runs through the user's shell, and nologin prints its message and exits 1.",
+   "lesson": "'This account is currently not available.' is nologin's own message: authentication worked, the shell refused. Check the last field of `getent passwd`. Accounts used for interactive or automated logins need a real shell.",
+   "topics": [
+    "Ansible",
+    "User accounts"
+   ],
+   "near": {
+    "ssh_perms": "The key was accepted ('Accepted publickey'); the failure comes after login.",
+    "lxb_account_locked": "The account logs in fine; then the shell itself exits."
+   }
+  },
+  {
+   "dx": "ssh_perms",
+   "from": "Fatima, security engineer",
+   "subj": "Nobody can use keys on bastion02 since the hardening change",
+   "body": "We moved users' public key files out of home directories on bastion02 into /etc/ssh/keys/<user>. sshd -t is happy, but every key login now falls back to asking for a password.",
+   "c": {
+    "journal": "sshd[7710]: Authentication refused: bad ownership or modes for directory /etc/ssh/keys",
+    "perms": "namei -l /etc/ssh/keys/amir\nf: /etc/ssh/keys/amir\ndrwxr-xr-x root root   /\ndrwxr-xr-x root root   etc\ndrwxr-xr-x root root   ssh\ndrwxrwxr-x root sshadm keys\n-rw-r--r-- root root   amir",
+    "history": "/etc/ssh/sshd_config.d/10-keys.conf:\nAuthorizedKeysFile /etc/ssh/keys/%u\n\nchange notes: 'chmod 775 /etc/ssh/keys so the sshadm group can manage keys'",
+    "selinux": "Ubuntu 24.04: AppArmor has no profile for sshd; no DENIED lines."
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "sshd's StrictModes checks the key file and every directory above it. /etc/ssh/keys is group-writable, so any member of sshadm could plant a key for anyone; sshd refuses to trust the files and falls back to passwords.",
+   "lesson": "StrictModes applies wherever AuthorizedKeysFile points, not only ~/.ssh: every directory in the path must be owned by root or the user and not group/world-writable. Read the server's auth log; the client only sees the fallback.",
+   "topics": [
+    "SSH",
+    "Permissions"
+   ],
+   "near": {
+    "sshd_no_pubkey": "Pubkey auth is on: sshd reads the path and rejects it because of the directory mode.",
+    "ssh_key_missing": "The keys are in the files; sshd refuses to use them."
+   }
+  },
+  {
+   "dx": "ssh_perms",
+   "from": "Leo, developer",
+   "subj": "ssh won't even try to connect from my workstation",
+   "body": "Every ssh or git push from my Ubuntu desktop dies instantly, before asking anything. It worked yesterday afternoon. Colleagues can connect to the same servers.",
+   "c": {
+    "error": "$ ssh build01\nBad owner or permissions on /home/leo/.ssh/config",
+    "perms": "ls -la ~/.ssh\ndrwx------  2 leo leo 4096 Dec  5 17:40 .\n-rw-rw-r--  1 leo leo  412 Dec  5 17:40 config\n-rw-------  1 leo leo  411 Mar 12  2025 id_ed25519\n-rw-r--r--  1 leo leo  101 Mar 12  2025 id_ed25519.pub\n-rw-r--r--  1 leo leo 2210 Dec  1 09:05 known_hosts",
+    "history": "  1012  rm ~/.ssh/config\n  1013  cp ~/dotfiles/ssh_config ~/.ssh/config\n(umask 0002)",
+    "ip": "nc -zv build01 22 → Connection to build01 22 port [tcp/ssh] succeeded!"
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The ssh client refuses to use a config file other people could modify. Leo's new ~/.ssh/config was created group-writable (664, because of umask 002), so ssh stops before connecting to any host, including git over ssh.",
+   "lesson": "Client-side ssh is strict too: ~/.ssh/config must not be writable by others, and private keys must not be readable by others. 'Bad owner or permissions' names the exact file; chmod 600 it.",
+   "topics": [
+    "SSH",
+    "Permissions"
+   ],
+   "near": {
+    "ssh_wrong_key": "ssh never gets far enough to offer a key; it stops while reading its config."
+   }
+  },
+  {
+   "dx": "wrong_owner",
+   "from": "Ines, DBA",
+   "subj": "Postgres refuses to start on restored VM",
+   "body": "We restored pg03's data directory from the file-level backup with rsync to rebuild the replica. The service fails within a second. Disk is fine, plenty of space.",
+   "c": {
+    "systemctl": "× postgresql-16.service - PostgreSQL 16 database server\n     Active: failed (Result: exit-code) since Sun 2026-12-06 09:12:03 UTC; 40s ago\n    Process: 2215 ExecStart=/usr/pgsql-16/bin/postgres -D ${PGDATA} (code=exited, status=1/FAILURE)",
+    "journal": "postgres[2215]: FATAL:  data directory \"/var/lib/pgsql/16/data\" has wrong ownership\npostgres[2215]: HINT:  The server must be started by the user that owns the data directory.",
+    "perms": "ls -ld /var/lib/pgsql/16/data\ndrwx------. 20 root root 4096 Dec  6 08:55 /var/lib/pgsql/16/data",
+    "selinux": "ls -Zd shows postgresql_db_t; no AVC denials.",
+    "history": "rsync -rt --delete backup01:/backups/pg03/data/ /var/lib/pgsql/16/data/"
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "The restore ran as root with rsync -rt, which copies files and times but not owners, so the data directory and its files now belong to root. PostgreSQL refuses to run unless the postgres user owns the data directory.",
+   "lesson": "After restoring or copying service data as root, check ownership (ls -ln shows numeric uids) before starting the service. Use rsync -a as root to keep owners, or chown -R afterwards.",
+   "topics": [
+    "PostgreSQL",
+    "Permissions"
+   ],
+   "near": {
+    "selinux_context": "Labels are correct (postgresql_db_t) and there are no AVCs."
+   }
+  },
+  {
+   "dx": "wrong_owner",
+   "from": "Kai, web developer",
+   "subj": "git pull on the staging box suddenly fails",
+   "body": "I can't update the staging checkout in /srv/www/shop anymore. Last week a colleague had to hotfix something there in a hurry. Now git complains about the object database.",
+   "c": {
+    "error": "error: insufficient permission for adding an object to repository database .git/objects\nfatal: failed to write object\nfatal: unpack-objects failed",
+    "perms": "find /srv/www/shop/.git ! -user kai -ls | head -3\n1318721  4 drwxr-xr-x  2 root root 4096 Nov 28 22:41 /srv/www/shop/.git/objects/3f\n1318722  4 drwxr-xr-x  2 root root 4096 Nov 28 22:41 /srv/www/shop/.git/objects/a9\n1318730  4 -rw-r--r--  1 root root  209 Nov 28 22:41 /srv/www/shop/.git/ORIG_HEAD",
+    "history": "Colleague's history, Nov 28 22:40:\ncd /srv/www/shop && sudo git pull origin hotfix/checkout",
+    "selinux": "SELinux disabled on this host (Debian)."
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The colleague ran git pull with sudo, so git created new object directories and files as root. Kai's later pulls need to write into those root-owned directories and are denied.",
+   "lesson": "Never run git (or npm, pip, composer) with sudo in a working tree that belongs to a normal user: it leaves root-owned files behind. Find them with `find ! -user`, fix with chown -R.",
+   "topics": [
+    "Git",
+    "Permissions"
+   ],
+   "near": {
+    "dir_traverse": "Kai can enter and read every directory; he just can't write into the root-owned ones."
+   }
+  },
+  {
+   "dx": "nproc_limit",
+   "from": "Monitoring: APM",
+   "subj": "orders-api throws OutOfMemoryError but heap is only 40% used",
+   "body": "orders-api on app07 started failing requests at 14:05 with java.lang.OutOfMemoryError. Heap graphs are flat at 40%. Restarting fixes it for a day or so. Traffic has doubled since the sale started.",
+   "c": {
+    "error": "[warning][os,thread] Failed to start thread \"Unknown thread\" - pthread_create failed (EAGAIN) for attributes: stacksize: 1024k, guardsize: 0k, detached.\nException in thread \"http-nio-8080-exec-212\" java.lang.OutOfMemoryError: unable to create native thread: possibly out of memory or process/resource limits reached",
+    "proc": "free -m: 31 GB total, 12 GB available. No OOM killer messages.\nps -o nlwp= -p 2210   (threads in orders-api)\n 4091\ngrep 'Max processes' /proc/2210/limits\nMax processes             4096                 4096                 processes",
+    "systemctl": "systemctl show orders-api -p User,LimitNPROC,TasksMax\nUser=orders\nLimitNPROC=4096\nTasksMax=19660",
+    "change": "\"No deploys this week. Thread pool max was raised to 'unlimited' a while ago so we'd never queue requests.\""
+   },
+   "key": [
+    "error",
+    "proc",
+    "systemctl"
+   ],
+   "why": "Every Java thread is a Linux task that counts against the user's process limit (RLIMIT_NPROC). With doubled traffic the unbounded thread pool grew to about 4,090 threads, hit LimitNPROC=4096, and pthread_create failed with EAGAIN, which Java reports as an OutOfMemoryError even though the heap is fine.",
+   "lesson": "'unable to create native thread' is almost never the heap: compare the thread count (ps -o nlwp) with Max processes in /proc/PID/limits and with TasksMax. Cap the thread pool and size the limit to it.",
+   "topics": [
+    "Java",
+    "Limits"
+   ],
+   "near": {
+    "oom": "No OOM killer and the heap is at 40%. The JVM failed to create a thread.",
+    "lxb_tasksmax": "TasksMax is far above the thread count; the limit that matches 4096 is Max processes."
+   }
+  },
+  {
+   "dx": "not_enabled",
+   "from": "Network on-call",
+   "subj": "VIP didn't fail over when lb01 died",
+   "body": "lb01 lost power at 03:20 and the virtual IP 10.0.0.10 just vanished instead of moving to lb02. lb02 was patched and rebooted on Thursday, otherwise untouched.",
+   "c": {
+    "systemctl": "systemctl status keepalived   (on lb02)\n○ keepalived.service - LVS and VRRP High Availability Monitor\n     Loaded: loaded (/usr/lib/systemd/system/keepalived.service; disabled; preset: disabled)\n     Active: inactive (dead)",
+    "ip": "ip -br a   (on lb02)\nlo      UNKNOWN 127.0.0.1/8\nens192  UP      10.0.0.12/24\n(no 10.0.0.10)",
+    "journal": "journalctl -u keepalived -b -1 | tail -1\nDec 03 22:14:09 lb02 systemd[1]: Stopped LVS and VRRP High Availability Monitor.\n\njournalctl -u keepalived -b\n-- No entries --",
+    "history": "Build notes, lb02 (August): 'systemctl start keepalived, checked VRRP state BACKUP, done.'\nThursday: dnf update -y && reboot",
+    "fw": "VRRP (protocol 112) allowed between lb01 and lb02."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "keepalived on lb02 was started by hand when the pair was built but never set to start at boot. Thursday's reboot left it stopped, so there was no standby VRRP instance to take over the VIP when lb01 went down.",
+   "lesson": "Starting a unit doesn't make it survive a reboot: use `systemctl enable --now` and check `systemctl is-enabled`. Standby nodes fail silently, so monitor that the backup's daemon is running too.",
+   "topics": [
+    "systemd",
+    "High availability"
+   ],
+   "near": {
+    "svc_not_running": "True, it isn't running. Why didn't it come back after Thursday's reboot?"
+   }
+  }
+ ]
+}

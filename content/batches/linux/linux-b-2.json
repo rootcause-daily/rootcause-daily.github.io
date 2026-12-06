@@ -1,0 +1,574 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxb_nfs_stale": {
+   "name": "Stale NFS file handle",
+   "cat": "fs",
+   "aka": [
+    "nfs",
+    "stale file handle",
+    "estale",
+    "export",
+    "mount"
+   ]
+  },
+  "lxb_nfs_export": {
+   "name": "NFS export doesn't allow the client",
+   "cat": "fs",
+   "aka": [
+    "nfs",
+    "exports",
+    "exportfs",
+    "access denied by server",
+    "mount"
+   ]
+  },
+  "lxb_unit_masked": {
+   "name": "systemd unit masked",
+   "cat": "svc",
+   "aka": [
+    "masked",
+    "unmask",
+    "systemctl",
+    "/dev/null",
+    "systemd"
+   ]
+  },
+  "lxb_tasksmax": {
+   "name": "systemd TasksMax (pids cgroup) limit",
+   "cat": "proc",
+   "aka": [
+    "tasksmax",
+    "pids",
+    "cgroup",
+    "threads",
+    "too many processes"
+   ]
+  },
+  "lxb_account_locked": {
+   "name": "User account locked or expired",
+   "cat": "perm",
+   "aka": [
+    "account",
+    "locked",
+    "expired",
+    "chage",
+    "passwd -l",
+    "login",
+    "faillock"
+   ]
+  },
+  "lxb_upstream_fw": {
+   "name": "Upstream network ACL / security group blocking",
+   "cat": "net",
+   "aka": [
+    "security group",
+    "acl",
+    "network firewall",
+    "port blocked",
+    "timeout",
+    "firewall"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "fstab_bad",
+   "from": "Sven, sysadmin",
+   "subj": "media01 stuck in a loop at the console after my edit",
+   "body": "Added a line for the new 2 TB volume on media01 (Ubuntu 24.04) and rebooted to be safe. Now the console says the root account is locked, and pressing the key it asks for just shows the same message again.",
+   "c": {
+    "error": "You are in emergency mode. After logging in, type \"journalctl -xb\" to view\nsystem logs, \"systemctl reboot\" to reboot, \"systemctl default\" or \"exit\"\nto boot into default mode.\nCannot open access to console, the root account is locked.\nSee sulogin(8) man page for more details.\n\nPress Enter to continue.",
+    "journal": "Booted with systemd.unit=rescue.target from GRUB, journalctl -b -1 -p err:\nmount[512]: mount: /srv/media: wrong fs type, bad option, bad superblock on /dev/sdb1, missing codepage or helper program, or other error.\nsystemd[1]: Failed to mount srv-media.mount - /srv/media.\nsystemd[1]: Dependency failed for local-fs.target - Local File Systems.",
+    "dmesg": "EXT4-fs (sdb1): Unrecognized mount option \"defualts\" or missing value",
+    "history": "New line in /etc/fstab:\nUUID=0b6f3c2e-91d4-4a7b-bf10-6c2e8d4a9f31  /srv/media  ext4  defualts,noatime  0  2"
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The new fstab line misspells 'defaults'. ext4 rejects the unknown option, the mount fails, local-fs.target fails and systemd stops in emergency mode. Ubuntu's root account is locked, so the emergency shell can't even open.",
+   "lesson": "Test fstab edits before rebooting: `sudo findmnt --verify` and `sudo mount -a`. If a box is already stuck, add systemd.unit=rescue.target (or init=/bin/bash) on the GRUB kernel line and fix the file.",
+   "topics": [
+    "Boot",
+    "fstab"
+   ],
+   "near": {
+    "fsck_needed": "The filesystem is fine; the kernel rejected an option name.",
+    "lxb_account_locked": "Root being locked on Ubuntu is normal. Why is the box in emergency mode in the first place?"
+   }
+  },
+  {
+   "dx": "crlf",
+   "from": "Nadia, release manager",
+   "subj": "Deploy script ran its cleanup in the wrong folder?!",
+   "body": "Our deploy.sh on stage02 printed an error about cd and then the cleanup step ran in /root instead of the app folder. Luckily nothing important was there. The script worked for months; Sam edited it last Friday.",
+   "c": {
+    "error": "deploy.sh: line 2: $'\\r': command not found\ndeploy.sh: line 4: cd: $'/opt/shop/releases\\r': No such file or directory",
+    "perms": "file deploy.sh\ndeploy.sh: Bourne-Again shell script, ASCII text executable, with CRLF line terminators\n\nls -ld /opt/shop/releases\ndrwxr-xr-x 14 deploy deploy 4096 Dec  4 18:20 /opt/shop/releases",
+    "change": "\"Sam says he only changed the cleanup path, in Notepad on his laptop, and uploaded it again.\"",
+    "history": "CI job step: cd /opt/shop && bash deploy.sh"
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The file now has CRLF line endings. bash reads every line with a trailing carriage return, so `cd /opt/shop/releases` asks for a directory whose name ends in \\r. The cd fails and, with no error handling, the script carries on in the current directory.",
+   "lesson": "$'...\\r' in a bash error = CRLF line endings. Fix with dos2unix, and make scripts stop on failure (`set -e`, or `cd dir || exit 1`) so a failed cd can't turn into cleanup in the wrong place.",
+   "topics": [
+    "Shell scripting"
+   ],
+   "near": {
+    "dir_traverse": "The directory exists and is accessible. Look at the exact name bash tried."
+   }
+  },
+  {
+   "dx": "crlf",
+   "from": "Mo, developer",
+   "subj": "Container exits immediately: exec /entrypoint.sh: no such file or directory",
+   "body": "Built our image on the CI runner and the container dies right away. The file is definitely in the image, I can see it with docker run --entrypoint sh. The same Dockerfile works when Lena builds it on her machine.",
+   "c": {
+    "error": "docker logs api\nexec /entrypoint.sh: no such file or directory",
+    "perms": "docker run --rm --entrypoint sh api:dev -c 'ls -l /entrypoint.sh; head -1 /entrypoint.sh | od -c'\n-rwxr-xr-x    1 root     root           412 Dec  6 10:02 /entrypoint.sh\n0000000   #   !   /   b   i   n   /   s   h  \\r  \\n\n0000013",
+    "history": "CI runner: Windows build agent, git config core.autocrlf=true (checks out text files with CRLF).\nLena: macOS, files checked out with LF.",
+    "others": "\"Only images built on the CI runner are broken.\""
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "The Windows build agent's git converted the script to CRLF on checkout, so the shebang names '/bin/sh\\r'. The kernel can't find that interpreter and execve returns ENOENT, which Docker reports as 'no such file or directory' for the script itself.",
+   "lesson": "'exec ...: no such file or directory' for a file that exists → the interpreter in the shebang is missing, often because of a \\r. Pin line endings in the repo with .gitattributes (`*.sh text eol=lf`) instead of relying on each machine's settings.",
+   "topics": [
+    "Docker",
+    "Git"
+   ],
+   "near": {
+    "script_not_exec": "It's executable (rwxr-xr-x). Look at the bytes after the interpreter path."
+   }
+  },
+  {
+   "dx": "deleted_open",
+   "from": "Nagios",
+   "subj": "DISK CRITICAL - /tmp on dbrep02 at 99%",
+   "body": "DISK CRITICAL - free space: /tmp 41 MB (1% inode=99%). Second time this week, both during the Monday report window. On-call couldn't find any big files in /tmp.",
+   "c": {
+    "df": "df -h /tmp\nFilesystem            Size  Used Avail Use% Mounted on\n/dev/mapper/vg0-tmp    20G   20G   41M 100% /tmp\n\ndu -sh /tmp\n52K\t/tmp",
+    "proc": "lsof +L1 /tmp\nCOMMAND  PID  USER   FD   TYPE DEVICE    SIZE/OFF NLINK NODE NAME\nmysqld  1187 mysql   41u   REG  253,4 21299331072     0   14 /tmp/ibPq3Xa1 (deleted)\nmysqld  1187 mysql   47u   REG  253,4      131072     0   17 /tmp/ibQ0dkLm (deleted)",
+    "history": "crontab (reports): 0 8 * * 1 /opt/reports/run_weekly.sh   # big GROUP BY over two years of orders",
+    "systemctl": "● mysqld.service - MySQL Server\n     Active: active (running) since Tue 2026-11-03 04:10:22 UTC; 1 month 3 days ago"
+   },
+   "key": [
+    "df",
+    "proc"
+   ],
+   "why": "MySQL creates its temporary files in tmpdir and unlinks them straight away, so they never appear in ls or du. The Monday report query spills a ~20 GB temporary table into /tmp; the space comes back when the query ends or its connection closes.",
+   "lesson": "When df and du disagree, the missing space is in files that are deleted but still open, and some programs do this on purpose for scratch data. `lsof +L1` shows which process. Fix the cause (the query, tmpdir size), not by hunting for files you can't see.",
+   "topics": [
+    "Disk space",
+    "MySQL"
+   ],
+   "near": {
+    "disk_full": "It's full, but no file in /tmp is big. Which process owns the space?"
+   }
+  },
+  {
+   "dx": "fs_readonly",
+   "from": "Service desk",
+   "subj": "Several VMs throwing 'Read-only file system' at the same time",
+   "body": "Four VMs on cluster B started showing 'Read-only file system' errors at about the same time this afternoon. Apps fail to write logs. VMs on cluster A are fine.",
+   "c": {
+    "dmesg": "sd 0:0:1:0: [sdb] tag#3 abort\nsd 0:0:1:0: [sdb] tag#3 FAILED Result: hostbyte=DID_TIME_OUT driverbyte=DRIVER_OK cmd_age=180s\nblk_update_request: I/O error, dev sdb, sector 2048376 op 0x1:(WRITE) flags 0x800 phys_seg 4 prio class 0\nBuffer I/O error on dev sdb1, logical block 255791, lost async page write\nEXT4-fs error (device sdb1): ext4_journal_check_start:83: Detected aborted journal\nEXT4-fs (sdb1): Remounting filesystem read-only",
+    "df": "findmnt /var\nTARGET SOURCE    FSTYPE OPTIONS\n/var   /dev/sdb1 ext4   ro,relatime",
+    "others": "\"All four VMs are on datastore DS-B-07. Storage team: array controller failover at 14:32, took about three minutes.\"",
+    "change": "\"Nothing changed inside the VMs. Kernel and open-vm-tools were updated two weeks ago.\""
+   },
+   "key": [
+    "dmesg",
+    "others"
+   ],
+   "why": "During the array controller failover the virtual disks stopped answering for about three minutes. The guests' SCSI commands timed out, writes failed, and ext4 aborted its journal and went read-only to protect itself. Storage is back, but the filesystems stay ro.",
+   "lesson": "Many machines going read-only at the same moment points at shared storage, not the guests. dmesg shows the SCSI timeouts and I/O errors; recovery is unmount, fsck, mount (or reboot). Guest disk timeouts must be longer than the array's failover time.",
+   "topics": [
+    "Filesystems",
+    "VMware"
+   ],
+   "near": {
+    "failing_disk": "No disk is failing: every VM on one datastore hit errors at the same moment.",
+    "mounted_ro": "Nobody changed mount options: dmesg shows ext4 switching itself to ro."
+   }
+  },
+  {
+   "dx": "fs_readonly",
+   "from": "Field technician",
+   "subj": "Gateway in warehouse 3 forgets its settings on every restart",
+   "body": "The Raspberry Pi gateway at warehouse 3 keeps 'forgetting' config changes. I change the scanner IP in the web UI, it says saved, and after a power cycle it's back to the old value. It has been running fine for four years.",
+   "c": {
+    "dmesg": "mmc0: timeout waiting for hardware interrupt.\nmmcblk0: error -110 transferring data, sector 9012456, nr 8, cmd response 0x900, card status 0xb00\nblk_update_request: I/O error, dev mmcblk0, sector 9012456 op 0x1:(WRITE) flags 0x800 phys_seg 1 prio class 0\nEXT4-fs error (device mmcblk0p2): ext4_journal_check_start:83: Detected aborted journal\nEXT4-fs (mmcblk0p2): Remounting filesystem read-only",
+    "journal": "gateway-ui[612]: ERROR could not write /etc/gateway/config.yaml: [Errno 30] Read-only file system",
+    "df": "findmnt /\nTARGET SOURCE         FSTYPE OPTIONS\n/      /dev/mmcblk0p2 ext4   ro,noatime",
+    "change": "\"Nothing. It has logged every scan to the SD card, 24/7, since 2022.\""
+   },
+   "key": [
+    "dmesg",
+    "journal"
+   ],
+   "why": "The SD card is wearing out: writes time out with I/O errors, and ext4 switches the root filesystem to read-only a few minutes after each boot. The UI's save fails with EROFS (errno 30) but it shows 'saved' anyway, so after the next power cycle the old file is still there.",
+   "lesson": "Cheap flash wears out under constant writes. If changes 'don't stick', check whether the filesystem is ro and why (dmesg). Replace the card, move logs off it, and use industrial media for 24/7 devices.",
+   "topics": [
+    "Filesystems",
+    "Edge devices"
+   ],
+   "accept": [
+    "failing_disk"
+   ],
+   "near": {
+    "mounted_ro": "It mounts read-write at boot and flips to ro after write errors."
+   }
+  },
+  {
+   "dx": "nfs_hang",
+   "from": "Monitoring team",
+   "subj": "check_disk UNKNOWN on 9 app servers at once",
+   "body": "Since 05:40 the disk check on app20 to app28 returns 'CHECK_NRPE: Socket timeout after 10 seconds'. The apps themselves seem OK. Load average on those hosts keeps climbing slowly.",
+   "c": {
+    "proc": "ps -eo pid,stat,etime,cmd | awk '$2 ~ /^D/' | head -4\n 40211 D    03:12:44 /usr/lib64/nagios/plugins/check_disk -w 10% -c 5%\n 40876 D    02:57:41 /usr/lib64/nagios/plugins/check_disk -w 10% -c 5%\n 41502 D    02:42:39 /usr/lib64/nagios/plugins/check_disk -w 10% -c 5%\n(one more stuck process every 15 minutes)",
+    "dmesg": "[Sun Dec  6 05:39:58 2026] nfs: server archive01.corp.example not responding, still trying",
+    "df": "df -h hangs.\ndf -h -l returns at once: all local filesystems below 50%.\nfindmnt -t nfs4\nTARGET       SOURCE                                FSTYPE OPTIONS\n/mnt/archive archive01.corp.example:/export/archive nfs4   rw,relatime,vers=4.2,hard,proto=tcp",
+    "others": "\"archive01 is down for a firmware upgrade since 05:30 (change CHG-2231).\"",
+    "ip": "Default route fine; other hosts reachable. archive01 doesn't answer ping."
+   },
+   "key": [
+    "proc",
+    "dmesg"
+   ],
+   "why": "All nine servers hard-mount /mnt/archive from archive01, which went down for maintenance. check_disk asks every mounted filesystem for its usage, blocks on the dead NFS mount in D state, and NRPE times out. Each stuck check adds 1 to the load average.",
+   "lesson": "Processes in D state count towards load average even when the CPUs are idle, so a slowly climbing load plus hanging df = hung network mount. Use local-only checks (df -l) in monitoring and coordinate NFS server maintenance with its clients.",
+   "topics": [
+    "NFS",
+    "Monitoring"
+   ],
+   "near": {
+    "io_saturation": "Local disks are idle; the waits are on a network server that isn't answering.",
+    "cpu_runaway": "CPU is idle; the load comes from processes waiting, not computing."
+   }
+  },
+  {
+   "dx": "fw_block",
+   "from": "Dana, backend developer",
+   "subj": "New Postgres on db05 unreachable from app servers",
+   "body": "Set up db05 (Ubuntu 24.04), listen_addresses = '*', pg_hba has our app subnet. psql on db05 itself works. From app01 psql just sits there until it times out.",
+   "c": {
+    "ss": "ss -tlnp | grep 5432\nLISTEN 0      200          0.0.0.0:5432      0.0.0.0:*    users:((\"postgres\",pid=1820,fd=6))\nLISTEN 0      200             [::]:5432         [::]:*    users:((\"postgres\",pid=1820,fd=7))",
+    "fw": "sudo ufw status verbose\nStatus: active\nLogging: on (low)\nDefault: deny (incoming), allow (outgoing), disabled (routed)\nNew profiles: skip\n\nTo                         Action      From\n--                         ------      ----\n22/tcp (OpenSSH)           ALLOW IN    Anywhere\n22/tcp (OpenSSH (v6))      ALLOW IN    Anywhere (v6)",
+    "journal": "kernel: [UFW BLOCK] IN=ens18 OUT= MAC=bc:24:11:5e:0a:31:bc:24:11:9f:2c:07:08:00 SRC=10.0.20.11 DST=10.0.20.35 LEN=60 TOS=0x00 PREC=0x00 TTL=64 ID=51220 DF PROTO=TCP SPT=48712 DPT=5432 WINDOW=64240 RES=0x00 SYN URGP=0",
+    "error": "psql: error: connection to server at \"db05\" (10.0.20.35), port 5432 failed: Connection timed out\n\tIs the server running on that host and accepting TCP/IP connections?"
+   },
+   "key": [
+    "fw",
+    "journal"
+   ],
+   "why": "ufw was enabled during the build with only OpenSSH allowed, and its default policy drops incoming traffic. Postgres listens on all addresses, but the SYNs from app01 are dropped (see [UFW BLOCK] ... DPT=5432), so the client times out instead of being refused.",
+   "lesson": "Timeout = something silently drops packets; 'refused' = the host answered but nothing listens. Check the listener (ss), then the host firewall. ufw logs what it drops as [UFW BLOCK] in the kernel log.",
+   "topics": [
+    "Firewalls",
+    "ufw",
+    "PostgreSQL"
+   ],
+   "near": {
+    "bind_localhost": "ss shows 0.0.0.0:5432 and [::]:5432; it isn't bound to localhost.",
+    "pg_hba_reject": "pg_hba would answer quickly with a FATAL error, not a timeout."
+   }
+  },
+  {
+   "dx": "fw_block",
+   "from": "Erik, network engineer",
+   "subj": "'No route' errors to legacy01, but I can ping it?",
+   "body": "From the new monitoring server, connecting to the SNMP exporter on legacy01:9116 fails instantly with a 'no route' error. Ping works, traceroute is one hop, routing looks perfect from my side. Is the switch doing something weird?",
+   "c": {
+    "ip": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.1.0.77",
+       "10.1.0.42",
+       "TCP",
+       74,
+       "41822 → 9116 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "0.000211",
+       "10.1.0.42",
+       "10.1.0.77",
+       "ICMP",
+       102,
+       "Destination unreachable (Host administratively prohibited)"
+      ],
+      [
+       "1.004532",
+       "10.1.0.77",
+       "10.1.0.42",
+       "ICMP",
+       98,
+       "Echo (ping) request  id=0x0c1f, seq=1/256, ttl=64"
+      ],
+      [
+       "1.004790",
+       "10.1.0.42",
+       "10.1.0.77",
+       "ICMP",
+       98,
+       "Echo (ping) reply    id=0x0c1f, seq=1/256, ttl=64"
+      ]
+     ],
+     "note": "tcpdump on legacy01. Its routing table: default via 10.1.0.1 dev eth0, 10.1.0.0/24 dev eth0."
+    },
+    "fw": "iptables -S INPUT   (legacy01, CentOS 7)\n-P INPUT ACCEPT\n-A INPUT -m state --state RELATED,ESTABLISHED -j ACCEPT\n-A INPUT -p icmp -j ACCEPT\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m state --state NEW -m tcp --dport 22 -j ACCEPT\n-A INPUT -j REJECT --reject-with icmp-host-prohibited",
+    "ss": "LISTEN     0      128          *:9116                     *:*      users:((\"snmp_exporter\",pid=2290,fd=3))",
+    "change": "\"snmp_exporter was installed on legacy01 last week. Nothing else changed.\""
+   },
+   "key": [
+    "fw",
+    "ip"
+   ],
+   "why": "legacy01 still has the stock CentOS 7 iptables rules: anything not explicitly allowed hits the final REJECT with icmp-host-prohibited. The monitoring server's kernel turns that ICMP into EHOSTUNREACH, which prints as 'No route to host' even though routing is fine. Ping works because ICMP is allowed.",
+   "lesson": "'No route to host' while ping and routes are fine usually means a firewall REJECT (host-prohibited / admin-prohibited). A capture shows the ICMP error coming back from the target itself.",
+   "topics": [
+    "Firewalls",
+    "iptables"
+   ],
+   "near": {
+    "no_default_route": "Routes on both ends are fine; the 'unreachable' comes from legacy01's own reject rule."
+   }
+  },
+  {
+   "dx": "no_default_route",
+   "from": "Lab instructor",
+   "subj": "Lab VMs get an address but can't download anything",
+   "body": "Students' new Ubuntu VMs in lab B get a 192.168.50.x address from the lab DHCP server, but apt fails for everyone. Lab A works. The VMs can ping each other and the DHCP server.",
+   "c": {
+    "ip": "ip route\n192.168.50.0/24 dev ens33 proto kernel scope link src 192.168.50.112 metric 100\n\nping -c1 203.0.113.80\nping: connect: Network is unreachable",
+    "journal": "Lab B VM:  systemd-networkd[612]: ens33: DHCPv4 address 192.168.50.112/24 acquired from 192.168.50.2\nLab A VM:  systemd-networkd[598]: ens33: DHCPv4 address 192.168.40.87/24, gateway 192.168.40.1 acquired from 192.168.40.2",
+    "error": "Err:1 http://mirror.lab.example/ubuntu noble InRelease\n  Cannot initiate the connection to mirror.lab.example:80 (203.0.113.80). - connect (101: Network is unreachable)",
+    "dig": "resolvectl: DNS server 192.168.50.2 (same subnet). Names resolve.",
+    "others": "\"The lab B DHCP scope was cloned from lab A's and edited yesterday.\""
+   },
+   "key": [
+    "ip",
+    "journal"
+   ],
+   "why": "The lab B DHCP scope hands out addresses but no router option, so the VMs only get the connected /24 route. Anything outside the subnet fails with 'Network is unreachable'. Lab A's lease log shows the gateway that lab B's lacks.",
+   "lesson": "Got an address but nothing beyond the subnet works → check `ip route` for a default and look at what the lease actually contained. Fix the DHCP scope, not each client.",
+   "topics": [
+    "Networking",
+    "DHCP"
+   ],
+   "near": {
+    "static_ip_wrong": "The address comes from DHCP and is correct; what's missing is the router.",
+    "iface_down": "The link is up: the VMs reach each other and the DHCP server."
+   }
+  },
+  {
+   "dx": "no_default_route",
+   "from": "Security team",
+   "subj": "Log timestamps on vpn-gw02 drifting, SIEM rejecting events",
+   "body": "The SIEM is dropping events from vpn-gw02 because their timestamps are 6 minutes in the future. Its time service was fine until the network re-config on the 1st.",
+   "c": {
+    "systemctl": "timedatectl\n System clock synchronized: no\n              NTP service: active\n\nchronyc sources\nMS Name/IP address         Stratum Poll Reach LastRx Last sample\n===============================================================================\n^? ntp1.corp.example             0  10     0     -     +0ns[   +0ns] +/-    0ns\n^? ntp2.corp.example             0  10     0     -     +0ns[   +0ns] +/-    0ns",
+    "ip": "ip route\n10.30.0.0/24 dev ens3 proto kernel scope link src 10.30.0.14\n172.16.40.0/24 dev ens4 proto kernel scope link src 172.16.40.2\n\nping -c1 10.8.0.123   (ntp1)\nping: connect: Network is unreachable",
+    "history": "/etc/netplan/50-cloud-init.yaml, changed Dec 1:\n    ens3:\n      dhcp4: true\n      dhcp4-overrides:\n        use-routes: false",
+    "dig": "getent hosts ntp1.corp.example → 10.8.0.123 (resolver on 10.30.0.2, same subnet)."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The netplan change told systemd-networkd to ignore routes from DHCP on ens3 (meant to drop one unwanted route), and that also threw away the default gateway. chrony can't reach the NTP servers on another subnet, so the clock free-runs and drifts.",
+   "lesson": "A symptom far away (clock drift, failed updates) can come from basic routing. When something that talks to other networks quietly stops working, check `ip route` first. use-routes: false also drops the DHCP default route.",
+   "topics": [
+    "Networking",
+    "Netplan"
+   ],
+   "near": {
+    "clock_wrong": "The clock is wrong and chrony is running. Why can't it reach its servers?"
+   }
+  },
+  {
+   "dx": "nologin_shell",
+   "from": "Nils, developer",
+   "subj": "Can't switch to the app user to check its environment",
+   "body": "I want to see what the 'billing' user sees when the service runs, so I did sudo su - billing on app14. It prints one line and drops me straight back to my own prompt. sudo works otherwise.",
+   "c": {
+    "error": "$ sudo su - billing\nThis account is currently not available.\n$",
+    "perms": "getent passwd billing\nbilling:x:981:981:Billing service:/opt/billing:/sbin/nologin",
+    "journal": "su[30122]: (to billing) root on pts/1\nsu[30122]: pam_unix(su-l:session): session opened for user billing(uid=981) by nils(uid=0)\nsu[30122]: pam_unix(su-l:session): session closed for user billing",
+    "history": "billing was created by the package's %pre script: useradd -r -d /opt/billing -s /sbin/nologin billing"
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The service account was created with /sbin/nologin as its shell on purpose. `su -` starts that shell, which prints its message and exits. Nothing is broken; it's a deliberate guard against interactive use.",
+   "lesson": "Don't give service accounts a shell to look around. Run what you need explicitly: `sudo -u billing bash`, `su -s /bin/bash - billing`, or `sudo -u billing <command>`, and use `systemctl show` to see the unit's real environment.",
+   "topics": [
+    "User accounts"
+   ],
+   "near": {
+    "no_sudo": "sudo worked: the session opened and closed straight away."
+   }
+  },
+  {
+   "dx": "nologin_shell",
+   "from": "Carla, marketing",
+   "subj": "Terminal window shows one line and then the session ends",
+   "body": "I can upload the website images with FileZilla using my login, but when IT told me to use PuTTY to run one command, the window opens, shows a single sentence and says the session has ended. Same username and password.",
+   "c": {
+    "journal": "sshd[9921]: Accepted password for carla from 10.10.4.88 port 61022 ssh2\nsshd[9921]: pam_unix(sshd:session): session opened for user carla(uid=2017) by (uid=0)\nsshd[9921]: pam_unix(sshd:session): session closed for user carla",
+    "perms": "getent passwd carla\ncarla:x:2017:2017:Carla (web uploads):/srv/web/uploads:/usr/sbin/nologin",
+    "history": "/etc/ssh/sshd_config:\nSubsystem sftp internal-sftp",
+    "error": "\"It says: This account is currently not available.\""
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "Carla's account was created for file uploads with /usr/sbin/nologin. SFTP works because sshd serves it with internal-sftp, which doesn't need a login shell. An interactive session runs her shell, and nologin prints its message and exits.",
+   "lesson": "SFTP working while terminal sessions end immediately is a classic nologin setup. Decide whether the user should have a shell at all; if not, give her another way to get that one command run.",
+   "topics": [
+    "SSH",
+    "User accounts"
+   ],
+   "near": {
+    "lxb_account_locked": "Her password is accepted and the session opens, so the account isn't locked.",
+    "ssh_perms": "She logs in with a password; no key is involved."
+   }
+  },
+  {
+   "dx": "ssh_perms",
+   "from": "Peter, platform team",
+   "subj": "Key login broke on 30 servers after the access-management run",
+   "body": "We rolled out our new user-access role with Ansible to the Debian fleet. Since then my key is ignored everywhere and I'm asked for a password. The key in the file is correct, I checked.",
+   "c": {
+    "journal": "sshd[5012]: Authentication refused: bad ownership or modes for file /home/peter/.ssh/authorized_keys",
+    "perms": "ls -la /home/peter/.ssh\ndrwx------ 2 peter peter 4096 Dec  5 16:02 .\ndrwxr-x--- 6 peter peter 4096 Nov 20 11:41 ..\n-rw-rw-rw- 1 peter peter  402 Dec  5 16:02 authorized_keys",
+    "history": "roles/access/tasks/main.yml:\n- name: Install authorized_keys\n  ansible.builtin.copy:\n    src: \"keys/{{ item }}.pub\"\n    dest: \"/home/{{ item }}/.ssh/authorized_keys\"\n    owner: \"{{ item }}\"\n    mode: \"0666\"",
+    "others": "\"Every user managed by the new role, on all 30 servers.\""
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "The role writes authorized_keys with mode 0666, so anyone on the box could add a key. sshd's StrictModes refuses such a file and quietly falls back to password authentication.",
+   "lesson": "authorized_keys must not be group- or world-writable (600 is standard). In automation, set modes deliberately, or use a module made for the job (ansible.posix.authorized_key) that gets them right.",
+   "topics": [
+    "SSH",
+    "Ansible"
+   ],
+   "near": {
+    "ssh_key_missing": "The right key is in the file; sshd refuses to read the file at all."
+   }
+  },
+  {
+   "dx": "wrong_owner",
+   "from": "Ahmed, DevOps",
+   "subj": "Grafana container restarts in a loop after moving its data",
+   "body": "Moved Grafana's data volume to a bind mount on the new disk, /data/grafana on docker02. The container now restarts every few seconds. With the old named volume it was fine.",
+   "c": {
+    "error": "docker logs grafana\nGF_PATHS_DATA='/var/lib/grafana' is not writable.\nYou may have issues with file permissions, more information here: http://docs.grafana.org/installation/docker/#migrate-to-v51-or-later\nmkdir: can't create directory '/var/lib/grafana/plugins': Permission denied",
+    "perms": "ls -ldn /data/grafana\ndrwxr-xr-x 2 0 0 4096 Dec  6 11:20 /data/grafana\n\ndocker image inspect grafana/grafana --format '{{.Config.User}}'\n472",
+    "selinux": "Ubuntu host: docker-default AppArmor profile, no DENIED entries.",
+    "history": "sudo mkdir -p /data/grafana\ndocker compose up -d"
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The bind-mounted directory was created by root (uid 0, mode 755). The Grafana image runs as uid 472, which can read but not write there. The old named volume had been initialised by Docker with the image's ownership.",
+   "lesson": "Containers see host directories by numeric uid. Find the user the image runs as (image inspect, or `id` inside) and chown the bind mount to that uid, or run the container with a matching --user.",
+   "topics": [
+    "Docker",
+    "Permissions"
+   ],
+   "near": {
+    "dir_traverse": "Mode 755 lets everyone enter the directory; the container user just can't write to it."
+   }
+  },
+  {
+   "dx": "nproc_limit",
+   "from": "DBA team",
+   "subj": "Can't open new sessions as oracle on dbhost3",
+   "body": "Logging in as oracle on dbhost3 (RHEL 8) fails for all of us since the afternoon. PuTTY says 'Server refused to start a shell/command'. Sessions that were already open still work, but they print odd errors when we run things.",
+   "c": {
+    "error": "In an existing oracle session:\n$ ls\n-bash: fork: retry: Resource temporarily unavailable\n-bash: fork: retry: Resource temporarily unavailable\n-bash: fork: Resource temporarily unavailable",
+    "proc": "ps -L -u oracle --no-headers | wc -l\n16384\n\nps -u oracle -o comm= | sort | uniq -c | sort -rn | head -3\n  14310 sqlplus\n    820 oracle\n     96 bash\n\nfree -g: 92 of 128 GB available. Load 2.1.",
+    "history": "/etc/security/limits.d/oracle-database-preinstall-19c.conf:\noracle   soft   nproc    16384\noracle   hard   nproc    16384",
+    "others": "\"The app team added a monitoring script last week. It runs sqlplus -s from oracle's crontab every few seconds.\""
+   },
+   "key": [
+    "error",
+    "proc"
+   ],
+   "why": "Every process and thread of the shared oracle user counts against one per-user limit of 16,384. The new monitoring script leaves hung sqlplus processes behind until the limit is reached; after that no new process can start as oracle, including the shell of a new login.",
+   "lesson": "'fork: retry: Resource temporarily unavailable' with plenty of memory → the user's process limit. Count with `ps -L -u user | wc -l`, find what's piling up and stop the leak; raising the limit only buys time.",
+   "topics": [
+    "Limits",
+    "Processes"
+   ],
+   "near": {
+    "oom": "Memory is fine; fork fails because the user has too many processes.",
+    "lxb_tasksmax": "These are login and cron sessions of one user, and the count matches the nproc value in limits.d."
+   }
+  },
+  {
+   "dx": "nproc_limit",
+   "from": "Logging team",
+   "subj": "New search node refuses to join: bootstrap checks failed",
+   "body": "es-data-07 is a fresh RHEL 9 VM built from our template. Elasticsearch starts, prints a bootstrap check failure and exits. The other six data nodes are fine.",
+   "c": {
+    "journal": "elasticsearch[2810]: ERROR: [1] bootstrap checks failed. You must address the points described in the following [1] lines before starting Elasticsearch.\nelasticsearch[2810]: bootstrap check failure [1] of [1]: max number of threads [1024] for user [elasticsearch] is too low, increase to at least [4096]",
+    "systemctl": "systemctl cat elasticsearch | grep -E '^#|Limit'\n# /usr/lib/systemd/system/elasticsearch.service\nLimitNOFILE=65535\nLimitNPROC=4096\n# /etc/systemd/system/elasticsearch.service.d/hardening.conf\nLimitNPROC=1024",
+    "history": "Template build: CIS hardening role adds hardening.conf drop-ins with LimitNPROC=1024 to every service in its list.",
+    "proc": "16 GB RAM, heap 8g, vm.max_map_count=262144 (that check passes)."
+   },
+   "key": [
+    "journal",
+    "systemctl"
+   ],
+   "why": "A hardening drop-in overrides the package's LimitNPROC=4096 with 1024. Elasticsearch's bootstrap check requires the ability to create at least 4096 threads, sees 1024, and refuses to start in production mode.",
+   "lesson": "`systemctl cat <unit>` shows the unit plus every drop-in, and later settings win. /etc/security/limits.conf doesn't apply to systemd services; their limits come from Limit* lines.",
+   "topics": [
+    "Elasticsearch",
+    "systemd"
+   ],
+   "near": {
+    "fd_limit": "Open files are 65535, which passes; the failed check is about threads.",
+    "lxb_tasksmax": "The check reads RLIMIT_NPROC, which is set by LimitNPROC, not the cgroup's TasksMax."
+   }
+  },
+  {
+   "dx": "not_enabled",
+   "from": "Bea, sysadmin",
+   "subj": "Metrics shipper gone after every reboot, my fix didn't stick",
+   "body": "Our metrics shipper on web08 doesn't come back after reboots, so I ran the usual systemctl command to make it start at boot. It printed a long warning about the unit file, and after the next reboot it was gone again.",
+   "c": {
+    "error": "The unit files have no installation config (WantedBy=, RequiredBy=, UpheldBy=,\nAlso=, or Alias= settings in the [Install] section, and DefaultInstance= for\ntemplate units). This means they are not meant to be enabled or disabled using systemctl.",
+    "systemctl": "○ shipper.service - Metrics shipper\n     Loaded: loaded (/etc/systemd/system/shipper.service; static)\n     Active: inactive (dead)",
+    "history": "cat /etc/systemd/system/shipper.service\n[Unit]\nDescription=Metrics shipper\nAfter=network-online.target\n\n[Service]\nExecStart=/opt/shipper/bin/shipper --config /etc/shipper.yml\nRestart=on-failure",
+    "journal": "journalctl -u shipper -b -1: ran without errors until 'Stopped shipper.service' at shutdown.\njournalctl -u shipper -b: -- No entries --"
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "The hand-written unit has no [Install] section, so systemctl has nothing to link into a boot target: it shows as 'static' and enable can't do anything. The shipper only ever ran when someone started it by hand.",
+   "lesson": "A unit starts at boot only if something wants it. Add [Install] with WantedBy=multi-user.target, run systemctl daemon-reload, then enable --now. 'static' means 'no install config', not 'set to start at boot'.",
+   "topics": [
+    "systemd"
+   ],
+   "near": {
+    "lxb_unit_masked": "A masked unit would say 'masked' and refuse to start even by hand.",
+    "svc_segfault": "It runs fine until shutdown; it's just never started again."
+   }
+  }
+ ]
+}

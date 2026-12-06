@@ -48,3 +48,16 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Fibre optics: -4 dBm normal vs -14.9 dBm bad for 10GBASE-SR is approximate.
 - Writer notes several words had to be kept out of tickets (e.g. "activation", "office", "raid"); adding look-alikes
   for those would allow more natural wording.
+
+## Linux (linux-b) — pending merge (waits for other Linux batches; spread cap)
+- Exact wording unverified: Elasticsearch "max number of threads [1024] ... at least [4096]"; Prometheus "lock DB directory
+  ... permission denied"; Kafka LogDirFailureChannel lines; MariaDB "Errcode: 13"; Grafana "GF_PATHS_DATA ... is not
+  writable"; Chrome "pthread_create: Resource temporarily unavailable (11)"; JVM "pthread_create failed (EAGAIN)";
+  rsync "io.c(232)".
+- util-linux/systemd strings: "su: failed to execute /bin/bash: Resource temporarily unavailable";
+  "Unmounting timed out. Terminating."; ifupdown "Error: Nexthop has invalid gateway."
+- Formats: `file` output for CRLF Python scripts; `quota -s` layout; smbd lsof line; WSL drvfs mount line.
+- Behaviour claims: netplan dhcp4-overrides use-routes:false drops the DHCP default gateway; Debian `adduser --system`
+  → /usr/sbin/nologin; InnoDB temp files as /tmp/ibXXXXXX (deleted); VMware cmd_age=180s vs Tools' 180 s disk timeout.
+- NFS hang wchan shown as rpc_wait_bit_killable (killable on modern kernels, so no "can't kill" claim).
+- CRLF hosts-list case: ssh's garbled ": Name or service not known" line is approximated.
