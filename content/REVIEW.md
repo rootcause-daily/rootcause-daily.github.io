@@ -23,3 +23,14 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - DisplayPort pin 20 (DP_PWR) cable preventing wake; HDMI "High Speed" 10.2 Gbps vs ~18 Gbps for 4K60.
 - Encoder strip cleaning advice (lint-free cloth lightly dampened with water) and symptom set.
 - Local-proxy adware (127.0.0.1 proxy + rogue root cert); Android "Special app access > Display over other apps / Device admin apps".
+
+## Helpdesk (helpdesk-d)
+- RDP with NLA: expired password shown as "The Local Security Authority cannot be contacted" (widely reported, unverified).
+- Litigation hold case: Recoverable Items folder full (100 GB) while main mailbox is 12.6 GB → answer mailbox_full.
+- Exact wording unverified: NPS Event 6273 reason for a disabled computer account; Server Manager "...requires a restart";
+  NETLOGON 3210; Kerberos 4768 result 0x12 for a disabled computer account.
+- Paraphrased: Power BI "Upgrade to Power BI Pro" prompt; Outlook "Mailbox full" bar; OTP server, copier and NAS log lines.
+- Probably fine: msiexec 3010; camera error 0xA00F4244; Kubernetes CronJob UTC without spec.timeZone; Exchange Online
+  98/99/100 GB quota tiers; LDAP 49 sub-code 532; Kerberos 0x17/0x18/0x12/0x25.
+- Nit: hd-0143 (Realtek audio driver) uses a US date format while other tickets use DD/MM.
+- Domain-typo case uses fabrikam.example vs fabirkam.example; ".example" never resolves in reality.
