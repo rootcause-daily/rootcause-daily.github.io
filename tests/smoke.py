@@ -77,7 +77,19 @@ def main():
         # Fresh profile: first visit shows help.
         b.go(base)
         b.wait("return document.querySelector('.ticket .subj')")
-        assert b.js("return document.getElementById('dlgHelp').open"), "help dialog should open on first visit"
+        # first visit: disclaimer (site/disclaimer.html) → I understand → How to play
+        b.wait("return document.getElementById('dlgDisclaimer').open")
+        assert not b.js("return document.getElementById('dlgHelp').open"), "help should wait for the disclaimer"
+        assert "fictional" in b.js("return document.getElementById('disclaimerBody').innerText").lower(), "disclaimer text not loaded"
+        b.js("document.getElementById('btnAccept').click()")
+        assert b.js("return document.getElementById('dlgHelp').open"), "help dialog should open after the disclaimer"
+        b.js("document.getElementById('dlgHelp').close()")
+        b.go(base); b.wait("return document.querySelector('.ticket .subj')")
+        assert not b.js("return document.getElementById('dlgDisclaimer').open || document.getElementById('dlgHelp').open"), "should not reappear"
+        b.js("document.getElementById('btnDisclaimer').click()")
+        assert b.js("return document.getElementById('dlgDisclaimer').open"), "footer link should reopen the disclaimer"
+        b.js("document.getElementById('dlgDisclaimer').close()")
+        print("ok   disclaimer → help on first visit, footer link")
         assert b.js("return getComputedStyle(document.body).backgroundColor !== 'rgba(0, 0, 0, 0)'"), "stylesheet not applied (CSP?)"
 
         for meta in index:

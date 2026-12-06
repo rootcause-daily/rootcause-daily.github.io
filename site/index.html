@@ -64,6 +64,7 @@
   <footer>
     <span id="disclaimer"></span>
     Fictional tickets, real pain. A new ticket every day at midnight, your local time.
+    <button class="linkbtn" id="btnDisclaimer" hidden>Disclaimer</button>
   </footer>
 </div>
 
@@ -80,6 +81,11 @@
   </div>
   <div class="ticketlist" id="ticketList"></div>
   <p class="hint">Only today's daily counts toward your streak. Everything else is practice, and your results are remembered.</p>
+</dialog>
+
+<dialog id="dlgDisclaimer" aria-labelledby="disclaimerTitle">
+  <div class="disclaimer" id="disclaimerBody"></div>
+  <div class="row"><button class="primary" id="btnAccept">I understand</button></div>
 </dialog>
 
 <dialog id="dlgHelp">

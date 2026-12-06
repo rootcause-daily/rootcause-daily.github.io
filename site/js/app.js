@@ -459,6 +459,41 @@ function showError(err){
     If you opened index.html straight from disk, serve the folder instead (see README).</p>`;
 }
 
+// ---------- disclaimer (site/disclaimer.html, editable) → then How to play ----------
+function showHelpOnce(){
+  if(!store.get("ticketdle:seenHelp", false)){ $("dlgHelp").showModal(); store.set("ticketdle:seenHelp", true); }
+}
+async function setupDisclaimer(){
+  let html = "";
+  try{
+    const r = await fetch("disclaimer.html", { cache: "no-cache" });
+    if(r.ok) html = (await r.text()).replace(/<!--[\s\S]*?-->/g, "").trim();
+  }catch(e){}
+  if(!html){ showHelpOnce(); return; }                       // empty or missing file = no disclaimer
+
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  t.content.querySelectorAll("script,style,iframe,object,embed,form").forEach(n => n.remove());
+  t.content.querySelectorAll("*").forEach(el => [...el.attributes].forEach(a => {
+    if(/^on/i.test(a.name) || a.name === "style") el.removeAttribute(a.name);
+  }));
+  t.content.querySelectorAll("a[href]").forEach(a => { a.target = "_blank"; a.rel = "noopener"; });
+  $("disclaimerBody").replaceChildren(t.content);
+  $("disclaimerBody").querySelector("h1,h2,h3")?.setAttribute("id", "disclaimerTitle");
+  $("btnDisclaimer").hidden = false;
+
+  const version = String(hash(html));                         // edit the file → shown once again
+  const dlg = $("dlgDisclaimer");
+  $("btnAccept").onclick = () => dlg.close();
+  dlg.addEventListener("close", () => {                       // button, Esc or click outside
+    store.set("ticketdle:disclaimerSeen", version);
+    showHelpOnce();
+  });
+  $("btnDisclaimer").onclick = () => dlg.showModal();
+  if(store.get("ticketdle:disclaimerSeen", null) !== version) dlg.showModal();
+  else showHelpOnce();
+}
+
 // ---------- boot ----------
 (async () => {
   try{
@@ -472,7 +507,7 @@ function showError(err){
                : { kind: "daily", no: todayNo() };
     await selectPack(want, next);
     if(next.kind === "practice" && !P.cases[next.idx]) open({ kind: "daily", no: todayNo() });
-    if(!store.get("ticketdle:seenHelp", false)){ $("dlgHelp").showModal(); store.set("ticketdle:seenHelp", true); }
+    await setupDisclaimer();
   }catch(err){ showError(err); }
 })();
 })();

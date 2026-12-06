@@ -131,3 +131,11 @@ dialog h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var
 .tk.started{box-shadow:inset 4px 0 0 var(--yellow)}
 .tk.new small{color:var(--accent);font-weight:600}
 .tk[aria-current="true"]{outline:2px solid var(--accent);outline-offset:1px}
+
+/* disclaimer (content from site/disclaimer.html) */
+.disclaimer h2{margin-top:0}
+.disclaimer ul{padding-left:20px}
+.disclaimer li{margin:6px 0}
+.disclaimer a{color:var(--accent)}
+.linkbtn{border:0;background:none;padding:0;color:var(--muted);text-decoration:underline;font-size:12px;margin-left:6px}
+.linkbtn:hover:not(:disabled){color:var(--accent)}
