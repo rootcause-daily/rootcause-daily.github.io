@@ -1,0 +1,1064 @@
+{
+ "id": "helpdesk",
+ "title": "Helpdesk & Sysadmin",
+ "blurb": "Real-world corporate IT tickets: networks, identity, email, servers and the printer that hates you.",
+ "categories": {
+  "net": "Network",
+  "id": "Identity & Access",
+  "end": "Endpoint",
+  "srv": "Server",
+  "mail": "Email",
+  "sec": "Security",
+  "prn": "Printing"
+ },
+ "actions": [
+  {
+   "id": "when",
+   "label": "When did it start?",
+   "group": "Ask the user",
+   "default": "\"Um... today? Maybe yesterday. It was fine before.\""
+  },
+  {
+   "id": "change",
+   "label": "Anything change recently?",
+   "group": "Ask the user",
+   "default": "\"No, I didn't touch anything. I swear.\""
+  },
+  {
+   "id": "others",
+   "label": "Is anyone else affected?",
+   "group": "Ask the user",
+   "default": "\"No idea, I haven't asked anyone.\""
+  },
+  {
+   "id": "error",
+   "label": "What's the exact error?",
+   "group": "Ask the user",
+   "default": "\"There's no error. It just doesn't work.\""
+  },
+  {
+   "id": "ping",
+   "label": "Ping test",
+   "group": "Network",
+   "default": "Gateway, DNS servers and 8.8.8.8 all reply. 0% loss, normal latency."
+  },
+  {
+   "id": "ipcfg",
+   "label": "Check IP configuration",
+   "group": "Network",
+   "default": "Valid address, gateway and DNS servers, all from the corporate DHCP server."
+  },
+  {
+   "id": "dns",
+   "label": "DNS lookup",
+   "group": "Network",
+   "default": "Names resolve to the expected addresses via the corporate DNS servers."
+  },
+  {
+   "id": "logs",
+   "label": "Read the event / system logs",
+   "group": "System",
+   "default": "Nothing relevant in the last 24 hours."
+  },
+  {
+   "id": "res",
+   "label": "Check disk / CPU / RAM",
+   "group": "System",
+   "default": "Disk, CPU and memory all within normal ranges."
+  },
+  {
+   "id": "clock",
+   "label": "Check system time",
+   "group": "System",
+   "default": "Clock matches the domain controller / NTP within a second."
+  },
+  {
+   "id": "ad",
+   "label": "Look up the account",
+   "group": "Identity",
+   "default": "Account enabled, not locked, password not expired, normal group memberships."
+  },
+  {
+   "id": "svc",
+   "label": "Check server / service status",
+   "group": "Infrastructure",
+   "default": "Monitoring is green for every service involved."
+  },
+  {
+   "id": "chg",
+   "label": "Check the change calendar",
+   "group": "Infrastructure",
+   "default": "No changes logged against anything involved in the last two weeks."
+  },
+  {
+   "id": "remote",
+   "label": "Remote in and watch",
+   "group": "Infrastructure",
+   "default": "You watch them reproduce it. It fails exactly as described, which doesn't tell you much."
+  }
+ ],
+ "diagnoses": {
+  "dns_record": {
+   "name": "Stale / wrong DNS record",
+   "cat": "net"
+  },
+  "hosts_file": {
+   "name": "Hosts file override",
+   "cat": "net"
+  },
+  "dhcp_exhausted": {
+   "name": "DHCP scope exhausted",
+   "cat": "net"
+  },
+  "rogue_dhcp": {
+   "name": "Rogue DHCP server",
+   "cat": "net"
+  },
+  "ip_conflict": {
+   "name": "Duplicate IP address",
+   "cat": "net"
+  },
+  "bad_cable": {
+   "name": "Faulty cable / switch port",
+   "cat": "net"
+  },
+  "wrong_vlan": {
+   "name": "Switch port on wrong VLAN",
+   "cat": "net"
+  },
+  "mtu": {
+   "name": "MTU mismatch / fragmentation",
+   "cat": "net"
+  },
+  "proxy": {
+   "name": "Proxy / PAC misconfiguration",
+   "cat": "net"
+  },
+  "firewall_rule": {
+   "name": "Firewall rule blocking traffic",
+   "cat": "net"
+  },
+  "wifi_guest": {
+   "name": "Connected to guest Wi-Fi",
+   "cat": "net"
+  },
+  "subnet_overlap": {
+   "name": "Home subnet overlaps corporate range",
+   "cat": "net"
+  },
+  "stp_loop": {
+   "name": "Switching loop / broadcast storm",
+   "cat": "net"
+  },
+  "locked_out": {
+   "name": "Account locked out",
+   "cat": "id"
+  },
+  "pw_expired": {
+   "name": "Password expired",
+   "cat": "id"
+  },
+  "clock_skew": {
+   "name": "Clock skew breaking Kerberos",
+   "cat": "id"
+  },
+  "trust_broken": {
+   "name": "Broken domain trust (machine account)",
+   "cat": "id"
+  },
+  "stale_creds": {
+   "name": "Stale saved credentials",
+   "cat": "id"
+  },
+  "mfa_old_phone": {
+   "name": "MFA still registered to old phone",
+   "cat": "id"
+  },
+  "group_missing": {
+   "name": "Missing security group membership",
+   "cat": "id"
+  },
+  "license": {
+   "name": "Software licence not assigned",
+   "cat": "id"
+  },
+  "disk_full": {
+   "name": "Workstation disk full",
+   "cat": "end"
+  },
+  "pending_reboot": {
+   "name": "Pending reboot from updates",
+   "cat": "end"
+  },
+  "keyboard": {
+   "name": "Caps Lock / wrong keyboard layout",
+   "cat": "end"
+  },
+  "monitor_input": {
+   "name": "Monitor on wrong input",
+   "cat": "end"
+  },
+  "driver": {
+   "name": "Bad driver update",
+   "cat": "end"
+  },
+  "profile_corrupt": {
+   "name": "Corrupt user profile",
+   "cat": "end"
+  },
+  "browser_cache": {
+   "name": "Stale browser cache / cookies",
+   "cat": "end"
+  },
+  "memory_leak": {
+   "name": "Application memory leak",
+   "cat": "end"
+  },
+  "cert_expired": {
+   "name": "Expired TLS certificate",
+   "cat": "srv"
+  },
+  "service_crashed": {
+   "name": "Service crashed and didn't restart",
+   "cat": "srv"
+  },
+  "inode": {
+   "name": "Inode exhaustion",
+   "cat": "srv"
+  },
+  "runaway_log": {
+   "name": "Runaway log filling server disk",
+   "cat": "srv"
+  },
+  "raid_degraded": {
+   "name": "Degraded RAID array",
+   "cat": "srv"
+  },
+  "cron_tz": {
+   "name": "Scheduled job in wrong time zone",
+   "cat": "srv"
+  },
+  "db_blocking": {
+   "name": "Database blocking / open transaction",
+   "cat": "srv"
+  },
+  "ssh_hostkey": {
+   "name": "SSH host key changed after rebuild",
+   "cat": "srv"
+  },
+  "mailbox_full": {
+   "name": "Mailbox over quota",
+   "cat": "mail"
+  },
+  "spf_fail": {
+   "name": "SPF / DMARC failure",
+   "cat": "mail"
+  },
+  "mail_rule": {
+   "name": "Mail flow rule dropping messages",
+   "cat": "mail"
+  },
+  "ost_corrupt": {
+   "name": "Corrupt Outlook cache (OST)",
+   "cat": "mail"
+  },
+  "phish": {
+   "name": "Account compromised via phishing",
+   "cat": "sec"
+  },
+  "ransomware": {
+   "name": "Ransomware infection",
+   "cat": "sec"
+  },
+  "spooler": {
+   "name": "Print spooler stuck",
+   "cat": "prn"
+  },
+  "printer_ip": {
+   "name": "Printer changed IP address",
+   "cat": "prn"
+  },
+  "printer_driver": {
+   "name": "Wrong / generic printer driver",
+   "cat": "prn"
+  }
+ },
+ "cases": [
+  {
+   "dx": "dns_record",
+   "from": "Priya, Accounts Payable",
+   "subj": "Intranet is down??",
+   "body": "Hi, the intranet won't load for me. Chrome just spins and then says the site can't be reached. I need the expense form today!",
+   "c": {
+    "others": "\"Yeah, the whole floor is complaining.\"",
+    "ping": "ping intranet.corp.local → 10.20.0.40: Request timed out (4/4 lost).",
+    "dns": "intranet.corp.local → 10.20.0.40 (A record, TTL 86400, server 10.20.0.10)",
+    "chg": "CHG-2291 (Sat): Intranet migrated from WEB01 (10.20.0.40) to WEB07 (10.20.1.15). WEB01 decommissioned. Task 'update DNS' marked N/A.",
+    "svc": "WEB07 (10.20.1.15): IIS running, intranet site responding locally."
+   },
+   "why": "The site moved to a new server but the DNS A record still points at the old, now powered-off, box. Update the record (and maybe lower the TTL before your next migration).",
+   "key": [
+    "chg",
+    "dns"
+   ]
+  },
+  {
+   "dx": "dhcp_exhausted",
+   "from": "Marcus, Reception",
+   "subj": "Visitors and new starters can't get on the network",
+   "body": "Morning. We've got 12 new starters in today and none of their laptops will connect. My PC is fine.",
+   "c": {
+    "when": "\"Since about 9:30. Everyone who got in early is fine.\"",
+    "ipcfg": "New starter laptop: IPv4 169.254.88.12 (Autoconfiguration), no gateway, no DNS.",
+    "logs": "Dhcp-Client: Your computer was not able to renew its address from the network.",
+    "svc": "DHCP01: scope 10.20.4.0/24 Floor 2. 250/250 addresses leased (100%). Lease duration: 8 days.",
+    "ping": "From the new laptop: gateway unreachable (no route).",
+    "chg": "CHG-2310: Floor 3 users temporarily moved to Floor 2 during refurbishment."
+   },
+   "why": "Every address in the scope is leased (the 8-day lease and the extra Floor 3 users don't help). Clients get APIPA 169.254.x.x addresses. Expand the scope or shorten the lease.",
+   "key": [
+    "ipcfg",
+    "svc"
+   ]
+  },
+  {
+   "dx": "ip_conflict",
+   "from": "Dev, Engineering",
+   "subj": "Network keeps dropping out",
+   "body": "Every so often my desktop loses the network for a minute, then it comes back. Teams calls keep cutting out.",
+   "c": {
+    "change": "\"Facilities put a new badge reader on the wall by my desk on Tuesday. Not sure that's related.\"",
+    "logs": "Tcpip 4199: The system detected an address conflict for IP address 10.20.6.33 with the system having network hardware address 00-1E-C0-7A-11-02.",
+    "ipcfg": "IPv4 10.20.6.33/24, DHCP enabled, lease obtained this morning.",
+    "ping": "Mostly fine. Bursts of timeouts every few minutes.",
+    "svc": "Switch MAC table: 10.20.6.33 seen on Gi1/0/14 (Dev's desk) AND Gi1/0/22 (vendor 'Microchip', not in inventory)."
+   },
+   "why": "Someone statically assigned the badge reader an IP inside the DHCP range. Give the device a reservation or an address outside the pool.",
+   "key": [
+    "logs",
+    "svc"
+   ]
+  },
+  {
+   "dx": "bad_cable",
+   "from": "Hannah, Legal",
+   "subj": "Everything is SO slow",
+   "body": "File shares take forever and opening anything from the S: drive takes ages. Internet is slow too.",
+   "c": {
+    "change": "\"I rearranged my desk on Friday. Got a new chair too, it rolls much better.\"",
+    "ping": "10.20.0.1: 17% packet loss, latency 1–240 ms.",
+    "res": "CPU 6%, RAM 41%, disk 55%. Machine is idle.",
+    "logs": "e1iexpress: Network link has been established at 10 Mbps half duplex.",
+    "others": "\"Just me I think, Tom next to me is fine.\"",
+    "svc": "Switch Gi2/0/7: 4,812 CRC errors, 1,033 runts in last 24h. Neighbouring ports clean.",
+    "remote": "The NIC link light flickers. The cable is pinched under the new chair's wheels."
+   },
+   "why": "The cable is damaged (CRC errors, 10 Mbps half duplex). Replace it and route it away from the chair.",
+   "key": [
+    "logs",
+    "svc"
+   ]
+  },
+  {
+   "dx": "wrong_vlan",
+   "from": "Olu, Marketing",
+   "subj": "Can get on internet but not the shared drives",
+   "body": "After my desk move yesterday I can browse the web but none of my mapped drives work and Teams says some files are unavailable.",
+   "c": {
+    "ipcfg": "IPv4 10.30.8.71/24, gateway 10.30.8.1, DNS 10.20.0.10. (10.30.8.0/24 = VLAN 308 'PRINTERS-IOT')",
+    "ping": "8.8.8.8 OK. 10.20.0.25 (FILES01): Request timed out.",
+    "dns": "files01.corp.local → 10.20.0.25 (correct).",
+    "chg": "CHG-2302: Desk move for O. Adeyemi to 3-14. Patching ticket: 'use any free port'.",
+    "svc": "Switch Gi3/0/31: switchport access vlan 308. Standard user ports are VLAN 120."
+   },
+   "why": "The new desk port was patched into the printer/IoT VLAN, which can reach the internet but is firewalled from servers. Move the port to the user VLAN.",
+   "key": [
+    "ipcfg",
+    "svc"
+   ]
+  },
+  {
+   "dx": "mtu",
+   "from": "Ravi, remote Sales",
+   "subj": "VPN: websites half-load, uploads hang",
+   "body": "On VPN, small internal pages load fine but the CRM hangs on big pages and uploading any attachment just sits at 0%.",
+   "c": {
+    "change": "\"My ISP swapped my router for a new fibre one last week.\"",
+    "ping": "ping -f -l 1472 10.20.0.1 → Packet needs to be fragmented but DF set. ping -f -l 1350 → OK.",
+    "logs": "Nothing relevant on the client.",
+    "others": "\"Other remote people seem fine.\"",
+    "svc": "VPN concentrator: tunnel up, no drops. TCP sessions from Ravi stall after handshake on large transfers."
+   },
+   "why": "The new ISP link (PPPoE plus VPN overhead) has a smaller path MTU, and large packets with DF set get dropped. Clamp MSS or lower the tunnel MTU.",
+   "key": [
+    "ping"
+   ]
+  },
+  {
+   "dx": "proxy",
+   "from": "Grace, HR",
+   "subj": "No internet but Teams works?",
+   "body": "Edge and Chrome both say 'No internet' but Teams and Outlook are working fine. Very confused.",
+   "c": {
+    "ping": "8.8.8.8: Reply, 12 ms.",
+    "dns": "www.bbc.co.uk resolves fine.",
+    "logs": "WinHTTP-AutoProxy: The PAC file at http://wpad.corp.local/wpad.dat could not be downloaded (0x80072EE7).",
+    "chg": "CHG-2288 (Fri): Decommission old proxy PROXY01. 'Removed from service.'",
+    "others": "\"Everyone in HR has it.\"",
+    "remote": "Browser shows ERR_PROXY_CONNECTION_FAILED."
+   },
+   "why": "Browsers still use a PAC/WPAD file that points at the decommissioned proxy. Teams and Outlook bypass it. Fix the PAC/GPO proxy settings.",
+   "key": [
+    "logs",
+    "chg"
+   ]
+  },
+  {
+   "dx": "firewall_rule",
+   "from": "Tomás, Finance Systems",
+   "subj": "New budgeting app unreachable",
+   "body": "Vendor installed the budget app on BUD01 yesterday and said it's live on https://bud01:8443 but nobody can open it.",
+   "c": {
+    "ping": "bud01.corp.local (10.40.2.18): Reply 1 ms.",
+    "dns": "bud01.corp.local → 10.40.2.18 (correct).",
+    "svc": "BUD01: service 'BudgetSvc' running, listening 0.0.0.0:8443. curl https://localhost:8443 on the server → 200 OK.",
+    "remote": "Test-NetConnection bud01 -Port 8443 → TcpTestSucceeded: False (timed out, no RST).",
+    "chg": "CHG-2299 (Tue): Data-centre firewall rule cleanup, 'remove unused permits'. Request for 8443 to BUD01 still awaiting approval."
+   },
+   "why": "The server answers ping and works locally, but the data-centre firewall silently drops TCP 8443 because the permit was never approved.",
+   "key": [
+    "remote",
+    "chg"
+   ]
+  },
+  {
+   "dx": "wifi_guest",
+   "from": "Ellie, Training",
+   "subj": "Laptop can't print or see drives",
+   "body": "I'm in training room 2 on my laptop. Internet is fine but I can't print the handouts or open the S: drive.",
+   "c": {
+    "ipcfg": "Wireless LAN adapter: SSID 'Corp-Guest', IPv4 192.168.200.44, DNS 1.1.1.1.",
+    "dns": "files01.corp.local: Non-existent domain (server: one.one.one.one).",
+    "ping": "8.8.8.8 OK. 10.20.0.25: timed out.",
+    "change": "\"The normal Wi-Fi asked me to sign in again so I just picked the other one.\""
+   },
+   "why": "The laptop is on the guest SSID, which is isolated from internal resources. Reconnect to the corporate Wi-Fi.",
+   "key": [
+    "ipcfg"
+   ]
+  },
+  {
+   "dx": "subnet_overlap",
+   "from": "Jun, remote Analyst",
+   "subj": "VPN connects but nothing internal works",
+   "body": "VPN says Connected but I can't reach any internal sites or the file server. Works from the office.",
+   "c": {
+    "change": "\"I set up a new mesh Wi-Fi at home over the weekend.\"",
+    "ipcfg": "Wi-Fi: 10.20.0.23/24, GW 10.20.0.1 (home mesh). VPN: 172.16.9.4, routes pushed for 10.20.0.0/16.",
+    "ping": "10.20.0.25: Reply from 10.20.0.1: Destination host unreachable.",
+    "remote": "route print: 10.20.0.0/24 on-link via Wi-Fi interface is more specific than the VPN's /16.",
+    "others": "\"Other remote people are fine.\""
+   },
+   "why": "The new home router hands out 10.20.0.0/24, the same range as the office servers, so that traffic stays on the home LAN. Change the home subnet (or use full-tunnel).",
+   "key": [
+    "ipcfg",
+    "remote"
+   ]
+  },
+  {
+   "dx": "stp_loop",
+   "from": "Sam, Office Manager",
+   "subj": "URGENT whole floor has no network",
+   "body": "Nothing works on the 4th floor. Phones, PCs, everything. The lights on the switch in the cupboard are all flashing like crazy.",
+   "c": {
+    "when": "\"Right after lunch. About 1:10.\"",
+    "change": "\"We set up conference room 4B for the board meeting, plugged in the extra cables they gave us.\"",
+    "svc": "SW-4F-01: CPU 99%, 85,000 broadcast pps on every port. Spanning-tree disabled on access ports ('portfast, bpduguard off').",
+    "ping": "Gateway: 60% loss, 900 ms+.",
+    "remote": "Conference room 4B: a patch cable runs from wall jack 4B-01 straight into wall jack 4B-02."
+   },
+   "why": "A cable looped two jacks on the same switch, and with no spanning tree / BPDU guard it caused a broadcast storm. Unplug it and enable BPDU guard.",
+   "key": [
+    "svc",
+    "remote"
+   ]
+  },
+  {
+   "dx": "locked_out",
+   "from": "Fatima, Procurement",
+   "subj": "Can't log into my PC",
+   "body": "My password isn't working. I'm 100% sure it's right. It worked an hour ago!",
+   "c": {
+    "change": "\"I changed my password yesterday because it told me to.\"",
+    "ad": "Account: Locked out = TRUE. badPwdCount 5. Lockout source: MAIL01 (ActiveSync, device 'Fatima's iPhone').",
+    "error": "\"It says the referenced account is currently locked out and may not be logged on to.\"",
+    "logs": "DC: Event 4740 account locked out, caller computer: MAIL01. Event 4625 x5 from ActiveSync."
+   },
+   "why": "The phone kept trying the old password after the change and locked the account. Unlock it and update the password on the phone.",
+   "key": [
+    "ad",
+    "logs"
+   ]
+  },
+  {
+   "dx": "pw_expired",
+   "from": "Liam, Field Engineer",
+   "subj": "VPN says authentication failed",
+   "body": "Just back from 3 weeks' leave and the VPN won't let me in. Says authentication failed. Typed it slowly about 10 times.",
+   "c": {
+    "ad": "Account enabled, not locked. Password last set 97 days ago. Domain max password age: 90 days. pwdExpired = TRUE.",
+    "when": "\"Since I got back this morning.\"",
+    "logs": "RADIUS: Reject, reason: 'password must be changed before logging on'.",
+    "clock": "Laptop clock correct."
+   },
+   "why": "The password expired while they were on leave. The VPN can't prompt for a change, so it just fails. Reset it, or let them change it at an office PC or the SSPR portal.",
+   "key": [
+    "ad"
+   ]
+  },
+  {
+   "dx": "clock_skew",
+   "from": "Nadia, Design",
+   "subj": "Can't open shared drives, weird error",
+   "body": "Mapped drives show a red X and when I click them I get some error about 'trust' or 'authentication'. Internet works.",
+   "c": {
+    "clock": "Workstation: 10:52:13. DC: 11:00:41. Skew 8m 28s. Windows Time service: Stopped (Disabled).",
+    "logs": "Kerberos Event 4: KRB_AP_ERR_SKEW: the clock on this machine differs from the domain controller.",
+    "ad": "Account healthy.",
+    "change": "\"My laptop went flat over the weekend; when I turned it on the clock was wrong so I fixed it by hand.\""
+   },
+   "why": "Kerberos allows 5 minutes of skew by default. Turn Windows Time back on and resync with the domain.",
+   "key": [
+    "clock",
+    "logs"
+   ]
+  },
+  {
+   "dx": "trust_broken",
+   "from": "George, Warehouse",
+   "subj": "Can't log on: 'trust relationship' thing",
+   "body": "PC says something about a trust relationship failing. I clicked OK and it just goes back to the login screen.",
+   "c": {
+    "chg": "CHG-2296: WH-PC07 re-imaged from the March golden image after disk failure (restored image, not rejoined).",
+    "ad": "Computer object WH-PC07: pwdLastSet 31 days ago. The machine's local secret is from March.",
+    "logs": "NETLOGON 3210: This computer could not authenticate with \\\\DC01, a Windows domain controller for domain CORP.",
+    "error": "\"The trust relationship between this workstation and the primary domain failed.\""
+   },
+   "why": "The restored image carries an old machine account password that no longer matches AD. Reset the computer account (Reset-ComputerMachinePassword) or rejoin the domain.",
+   "key": [
+    "chg",
+    "logs"
+   ]
+  },
+  {
+   "dx": "stale_creds",
+   "from": "Aisha, Finance",
+   "subj": "P: drive asks for password then fails",
+   "body": "My P: drive keeps asking me for a password and then says it's wrong. Everything else is fine.",
+   "c": {
+    "change": "\"I changed my password on Monday.\"",
+    "ad": "Not locked. badPwdCount 3, bad password source: FIN-PC12 (this PC). Password changed 2 days ago.",
+    "remote": "Credential Manager: Windows credential for 'files02', saved 14 months ago.",
+    "logs": "SMBClient: logon failure for \\\\files02\\finance using saved credentials."
+   },
+   "why": "Credential Manager still holds the old password for that server. Delete the saved credential and remap the drive (before it locks the account).",
+   "key": [
+    "ad",
+    "remote"
+   ]
+  },
+  {
+   "dx": "mfa_old_phone",
+   "from": "Chris, Sales Director",
+   "subj": "Microsoft keeps asking me to approve on my phone",
+   "body": "Laptop wants me to approve a sign-in in the Authenticator app but nothing pops up on my phone. Flying out in 2 hours!!",
+   "c": {
+    "change": "\"Got the new iPhone at the weekend, moved everything across.\"",
+    "logs": "Entra sign-in log: MFA push sent to device 'iPhone 12 (registered 2023-04-02)'. Result: timeout.",
+    "ad": "Account healthy. Authentication methods: Microsoft Authenticator, 1 device (iPhone 12).",
+    "remote": "New phone's Authenticator app shows the account, but with 'Action required'."
+   },
+   "why": "Pushes still go to the old phone, because Authenticator registrations don't carry over in a backup. Verify their identity, issue a Temporary Access Pass, and re-register.",
+   "key": [
+    "logs",
+    "change"
+   ]
+  },
+  {
+   "dx": "group_missing",
+   "from": "Ben, Finance",
+   "subj": "Access denied on Finance share",
+   "body": "I can't open \\\\files01\\finance. It says Access Denied. Everyone else in my team can get in.",
+   "c": {
+    "change": "\"I only transferred over from Sales on Monday.\"",
+    "ad": "Member of: Domain Users, SG-Sales-All, SG-VPN-Users. (Finance share requires SG-Finance-RW.)",
+    "error": "\"'You do not have permission to access \\\\files01\\finance.'\"",
+    "logs": "FILES01 Event 5145: access check failed for CORP\\bwalker on share 'finance'."
+   },
+   "why": "The department move was never reflected in group membership. Add them to SG-Finance-RW (and probably remove the Sales groups), then log off and on.",
+   "key": [
+    "ad",
+    "change"
+   ]
+  },
+  {
+   "dx": "license",
+   "from": "Maya, Contractor → Staff",
+   "subj": "Word says 'Unlicensed Product'",
+   "body": "Word and Excel have a red banner saying Unlicensed Product and I can't edit anything.",
+   "c": {
+    "change": "\"I got converted from contractor to permanent last week! New account name and everything.\"",
+    "ad": "M365 licences: none. Group-based licensing via 'All-Staff-E3'. User not a member (account created via HR sync 5 days ago).",
+    "error": "\"'Product deactivated. Your account doesn't have an Office licence.'\""
+   },
+   "why": "The new staff account isn't in the group that assigns the E3 licence. Add it, wait for sync, sign in to Office again.",
+   "key": [
+    "ad"
+   ]
+  },
+  {
+   "dx": "disk_full",
+   "from": "Kwame, Video Team",
+   "subj": "Laptop crawling, can't save",
+   "body": "Everything is super slow and Premiere says it can't save my project. I've restarted twice.",
+   "c": {
+    "res": "C: 99.8% used (212 MB free of 476 GB). C:\\Users\\kwame\\Videos\\Renders = 391 GB. CPU 14%, RAM 61%.",
+    "logs": "srv 2013: The C: disk is at or near capacity.",
+    "error": "\"'Error writing file. Disk full.'\""
+   },
+   "why": "Local renders filled the drive. Move them to the media server and point the render cache at it.",
+   "key": [
+    "res"
+   ]
+  },
+  {
+   "dx": "pending_reboot",
+   "from": "Leah, Accounting",
+   "subj": "Can't install the new tax software",
+   "body": "The installer keeps saying another installation is in progress. There isn't one, I've checked Task Manager.",
+   "c": {
+    "logs": "WindowsUpdateClient: Restart required to complete updates (pending for 19 days). MsiInstaller 1618.",
+    "res": "Uptime: 34 days.",
+    "change": "\"I never shut down, I just lock it. It's faster in the morning.\"",
+    "remote": "Registry: RebootPending and PendingFileRenameOperations both set."
+   },
+   "why": "Windows Update is waiting for a reboot and holds the installer mutex (error 1618). Reboot, then install.",
+   "key": [
+    "logs",
+    "remote"
+   ]
+  },
+  {
+   "dx": "keyboard",
+   "from": "Pierre, Translation",
+   "subj": "Password wrong but works on my phone",
+   "body": "My Windows password says incorrect but I can log into Outlook on my phone with the same password. It has an @ in it.",
+   "c": {
+    "ad": "Not locked. badPwdCount 3 from LANG-PC04.",
+    "change": "\"I was typing in Spanish documents yesterday, I pressed some shortcut maybe.\"",
+    "remote": "Lock screen shows 'ESP' in the corner. In the password box, Shift+2 types \" instead of @."
+   },
+   "why": "An Alt+Shift shortcut switched the keyboard layout, so the @ comes out as something else. Switch back (Win+Space) and remove unused layouts.",
+   "key": [
+    "remote"
+   ]
+  },
+  {
+   "dx": "monitor_input",
+   "from": "Ruth, Payroll",
+   "subj": "Screen is black, computer is on",
+   "body": "My PC is on (lights, fan) but my screen is just black. Have tried turning it off and on.",
+   "c": {
+    "error": "\"There's a little box that says 'No Signal - HDMI 2' and then it goes away.\"",
+    "change": "\"The cleaners were dusting my desk last night.\"",
+    "ping": "PAY-PC02 replies. RDP works and the desktop is normal.",
+    "remote": "PC is outputting on DisplayPort. Monitor is set to HDMI 2."
+   },
+   "why": "Someone pressed the monitor's input button while cleaning. Set it back to DisplayPort.",
+   "key": [
+    "error",
+    "remote"
+   ]
+  },
+  {
+   "dx": "driver",
+   "from": "Ivan, CAD",
+   "subj": "Screen flickering then blue screen",
+   "body": "Since this morning my screen flickers and twice now it's blue-screened. Lost an hour of work.",
+   "c": {
+    "logs": "BugCheck 0x116 VIDEO_TDR_FAILURE, nvlddmkm.sys. WindowsUpdateClient: installed 'NVIDIA - Display - 31.0.15.xxxx' at 03:12.",
+    "res": "Temps normal. RAM test passed.",
+    "change": "\"Nothing! It updated overnight I guess.\"",
+    "others": "\"Other CAD people with the same PC have it too.\""
+   },
+   "why": "Windows Update pushed a display driver that crashes on these workstations. Roll it back and block driver updates via policy.",
+   "key": [
+    "logs"
+   ]
+  },
+  {
+   "dx": "profile_corrupt",
+   "from": "Zoe, Admissions",
+   "subj": "All my files and desktop are gone!!",
+   "body": "I logged in and my desktop is blank, wallpaper is default, all my shortcuts are gone. PLEASE HELP.",
+   "c": {
+    "error": "\"A popup said 'We can't sign into your account. You've been signed in with a temporary profile.'\"",
+    "logs": "User Profile Service 1511: Windows cannot find the local profile and is logging you on with a temporary profile.",
+    "res": "C:\\Users\\zoe still exists (28 GB). Registry ProfileList contains SID entry with '.bak' suffix.",
+    "when": "\"After the PC crashed yesterday afternoon.\""
+   },
+   "why": "The crash damaged the profile registry entry, so Windows loaded a temp profile. The files are still there. Fix the ProfileList .bak entry or rebuild the profile and copy the data back.",
+   "key": [
+    "error",
+    "logs"
+   ]
+  },
+  {
+   "dx": "browser_cache",
+   "from": "Owen, Customer Service",
+   "subj": "Customer portal is broken for me",
+   "body": "Since the new portal launched, buttons don't work for me and the layout is all over the place. Colleagues say it looks fine.",
+   "c": {
+    "others": "\"Just me, Jess next to me is fine.\"",
+    "remote": "In an InPrivate window the portal works perfectly.",
+    "logs": "Browser console: Uncaught TypeError in app.js (served from disk cache, dated 3 weeks ago).",
+    "chg": "CHG-2305: Customer portal v3 go-live Tuesday."
+   },
+   "why": "The browser is still using cached old JavaScript/CSS against the new site. Clear cache and site data (and ask the devs about cache-busting filenames).",
+   "key": [
+    "remote",
+    "logs"
+   ]
+  },
+  {
+   "dx": "memory_leak",
+   "from": "Rosa, Claims",
+   "subj": "PC gets slower and slower all day",
+   "body": "Every morning it's fine, by 3pm it's unusable. Rebooting fixes it until tomorrow.",
+   "c": {
+    "res": "RAM 15.6/16 GB. ClaimsDesk.exe working set 11.4 GB and growing ~900 MB/hour. Disk 40%.",
+    "chg": "CHG-2300: ClaimsDesk upgraded to 7.2 last Thursday.",
+    "others": "\"A couple of the others have said the same.\"",
+    "logs": "Resource-Exhaustion-Detector 2004: Windows low on virtual memory. Largest consumer: ClaimsDesk.exe."
+   },
+   "why": "ClaimsDesk 7.2 leaks memory. Raise it with the vendor and roll back or schedule app restarts until it's patched.",
+   "key": [
+    "res",
+    "logs"
+   ]
+  },
+  {
+   "dx": "cert_expired",
+   "from": "Helpdesk queue (x37)",
+   "subj": "HR portal 'Your connection is not private'",
+   "body": "We're getting lots of tickets saying the HR portal shows a big red security warning. Some people are clicking through.",
+   "c": {
+    "others": "Everyone, every browser.",
+    "error": "NET::ERR_CERT_DATE_INVALID",
+    "svc": "hr.corp.example: cert CN=hr.corp.example, issuer Corp-Issuing-CA, NotAfter: yesterday 23:59:59 UTC.",
+    "clock": "Clients' clocks are correct.",
+    "chg": "No changes. (Renewal reminder email went to a former employee's mailbox.)"
+   },
+   "why": "The TLS certificate expired, and the reminder went to a dead mailbox. Renew it, and tell people NOT to click through warnings.",
+   "key": [
+    "svc",
+    "error"
+   ]
+  },
+  {
+   "dx": "service_crashed",
+   "from": "Nightly monitoring",
+   "subj": "Ticketing site: 502 Bad Gateway",
+   "body": "The internal ticketing site returns 502 Bad Gateway for everyone since around 3am.",
+   "c": {
+    "svc": "nginx: active. tickets-app.service: failed (Result: exit-code) since 03:04.",
+    "logs": "tickets-app.service: Main process exited, code=exited, status=1/FAILURE. Unit has Restart=no. Preceded by 'unattended-upgrades: restarting services'.",
+    "res": "Disk 38%, RAM 22% (app not running), CPU idle.",
+    "chg": "Unattended OS patching window: 03:00–03:30."
+   },
+   "why": "Patching restarted the app, it failed to start once, and with Restart=no systemd left it down. Start it, check why the first start failed, and add Restart=on-failure.",
+   "key": [
+    "svc",
+    "logs"
+   ]
+  },
+  {
+   "dx": "inode",
+   "from": "Dev team",
+   "subj": "'No space left on device' but disk is half empty",
+   "body": "Our app server MAILAPP02 keeps failing to write temp files: 'No space left on device'. df says only 41% used!",
+   "c": {
+    "res": "df -h: / 41% used. df -i: / IUse% 100% (6,553,600/6,553,600).",
+    "logs": "postfix/postdrop: warning: mail_queue_enter: create file maildrop/…: No space left on device",
+    "svc": "/var/spool/postfix/maildrop: 3.2 million tiny files (undeliverable cron output)."
+   },
+   "why": "Millions of tiny files used up every inode while disk space stayed free. Clear the maildrop backlog and fix the cron job that's spamming mail.",
+   "key": [
+    "res"
+   ]
+  },
+  {
+   "dx": "runaway_log",
+   "from": "Monitoring alert",
+   "subj": "APP03 disk 100%, app down",
+   "body": "APP03 / is at 100% and the order service has stopped accepting requests.",
+   "c": {
+    "res": "/: 100% used. du: /var/log/orders/debug.log = 187 GB.",
+    "chg": "CHG-2294: Developer set LOG_LEVEL=DEBUG on APP03 to troubleshoot an issue. Revert not scheduled.",
+    "logs": "logrotate: config only matches *.log in /var/log/orders/archive/."
+   },
+   "why": "DEBUG logging was left on and logrotate doesn't cover that file. Truncate it, revert the log level, fix the logrotate config.",
+   "key": [
+    "res",
+    "chg"
+   ]
+  },
+  {
+   "dx": "raid_degraded",
+   "from": "Office Manager, Branch 2",
+   "subj": "Branch file server painfully slow",
+   "body": "Opening files on the branch server takes 30+ seconds since yesterday. There's also an orange light on the front of the server.",
+   "c": {
+    "logs": "Storage controller: Virtual Disk 0 (RAID 5) state Degraded. Physical disk 0:1:2 Failed. Rebuild not started (no hot spare).",
+    "res": "Disk latency 180–400 ms. CPU low.",
+    "remote": "Front panel: drive bay 2 amber, others green."
+   },
+   "why": "One disk in the RAID 5 array failed. The array is degraded and slow, and one more failure loses the data. Replace the drive, let it rebuild, and check the backups now.",
+   "key": [
+    "logs"
+   ]
+  },
+  {
+   "dx": "cron_tz",
+   "from": "Ops Manager",
+   "subj": "Daily report arriving at midnight instead of 7am",
+   "body": "The daily sales report used to arrive at 7am. Since last week it turns up just after midnight with yesterday's partial numbers.",
+   "c": {
+    "chg": "CHG-2287: REPORT01 migrated from on-prem VM to cloud instance (built from vendor base image).",
+    "clock": "timedatectl: Time zone Etc/UTC. Office is UTC−7 (Mountain). crontab: 0 7 * * *.",
+    "logs": "cron: (reports) CMD (/opt/reports/daily.sh) at 07:00 UTC.",
+    "svc": "Report job completes successfully."
+   },
+   "why": "The new server runs in UTC, so '7am' is 7am UTC, i.e. midnight local time. Set the server or crontab (CRON_TZ) to the right time zone.",
+   "key": [
+    "clock",
+    "chg"
+   ]
+  },
+  {
+   "dx": "db_blocking",
+   "from": "Warehouse team (x14)",
+   "subj": "Stock system freezes when saving",
+   "body": "The stock system hangs whenever anyone presses Save. It started mid-morning. Viewing still works.",
+   "c": {
+    "svc": "SQL01: SPID 87 (user jparker, app 'Excel - ODBC') holding X lock on dbo.Stock, open transaction since 09:47. 143 sessions blocked.",
+    "res": "SQL01 CPU 9%, plenty of memory and disk.",
+    "others": "\"Everybody.\"",
+    "remote": "J. Parker's PC: Excel query with 'BEGIN TRANSACTION' and no commit. Laptop lid closed, user in a meeting."
+   },
+   "why": "One user's ad-hoc Excel query left a transaction open, which locks the stock table for every writer. Kill the session (after checking with them) and remove write access for that tool.",
+   "key": [
+    "svc",
+    "remote"
+   ]
+  },
+  {
+   "dx": "ssh_hostkey",
+   "from": "Junior Sysadmin",
+   "subj": "SSH says I'm being hacked??",
+   "body": "I can't SSH to build02 anymore. There's a huge warning saying someone could be doing something nasty. Should I panic?",
+   "c": {
+    "error": "\"@@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@ ... Host key for build02 has changed.\"",
+    "chg": "CHG-2303: build02 rebuilt from scratch on new OS release (Wed).",
+    "dns": "build02 → 10.60.1.22 (unchanged)."
+   },
+   "why": "The rebuild generated new host keys. Check the new fingerprint out-of-band, then remove the old one (ssh-keygen -R build02). Don't skip the check: that warning exists for MITM attacks.",
+   "key": [
+    "error",
+    "chg"
+   ]
+  },
+  {
+   "dx": "mailbox_full",
+   "from": "Daniel, Partnerships",
+   "subj": "People say emails to me are bouncing",
+   "body": "Two clients said their emails to me bounced back. I'm getting some emails but not all?",
+   "c": {
+    "error": "Bounce (from client): 552 5.2.2 The recipient's mailbox is full and can't accept messages now.",
+    "svc": "Mailbox: 49.9 GB / 50 GB. Prohibit send/receive quota reached. Archive mailbox: not enabled.",
+    "others": "\"No, just me.\""
+   },
+   "why": "The mailbox reached its quota. Enable archiving or auto-expanding archive, clear out big attachments.",
+   "key": [
+    "error",
+    "svc"
+   ]
+  },
+  {
+   "dx": "spf_fail",
+   "from": "Billing team",
+   "subj": "Customers not getting our invoices",
+   "body": "Customers say our invoice emails are going to junk or not arriving at all. Normal emails from Outlook are fine.",
+   "c": {
+    "chg": "CHG-2298: Billing moved to new SaaS platform 'Invoicr', sends as billing@ our domain.",
+    "svc": "DMARC aggregate reports: 41% of mail from our domain fails SPF+DKIM, source IPs 198.51.100.0/24 (Invoicr). SPF record has no include for them. DMARC p=quarantine.",
+    "error": "Bounce: 550 5.7.509 Access denied, sending domain does not pass DMARC verification."
+   },
+   "why": "The new invoicing platform sends as your domain without being in SPF or signing with your DKIM, so DMARC fails. Add their SPF include and set up DKIM.",
+   "key": [
+    "svc",
+    "chg"
+   ]
+  },
+  {
+   "dx": "mail_rule",
+   "from": "Several staff",
+   "subj": "Emails with attachments to customers vanish",
+   "body": "Any email with an attachment that I send outside the company never arrives. No bounce. Internal ones are fine.",
+   "c": {
+    "chg": "CHG-2307: Security team created DLP transport rule 'Block outbound attachments – TEST' (state: Enforce).",
+    "logs": "Message trace: Status 'Dropped', reason: Transport rule 'Block outbound attachments – TEST'.",
+    "others": "\"Everyone in my team at least.\""
+   },
+   "why": "A test DLP mail flow rule went in as Enforce instead of Test mode and silently drops external attachments. Set it to test mode, and resend the affected mail.",
+   "key": [
+    "logs",
+    "chg"
+   ]
+  },
+  {
+   "dx": "ost_corrupt",
+   "from": "Linda, Exec Assistant",
+   "subj": "Outlook stuck on 'Updating Inbox'",
+   "body": "Outlook says 'Updating Inbox' forever, search finds nothing and new emails show up hours late. On my phone everything is fine.",
+   "c": {
+    "others": "\"Webmail works perfectly, it's just Outlook on my PC.\"",
+    "res": "OST file: 46 GB. Disk fine.",
+    "logs": "Outlook: errors 0x8004010F and 'The data file … has errors' during sync.",
+    "svc": "Exchange Online healthy."
+   },
+   "why": "The local OST cache is damaged. Mail on the server is fine. Close Outlook, rename the OST and let it rebuild (and consider a smaller cached-mode window).",
+   "key": [
+    "others",
+    "logs"
+   ]
+  },
+  {
+   "dx": "phish",
+   "from": "Tariq, Procurement",
+   "subj": "Getting weird replies to emails I never sent",
+   "body": "People are replying to an email from me with an 'invoice' link I never sent. Also I'm not getting some emails.",
+   "c": {
+    "change": "\"I did sign a DocuSign thing yesterday... it asked me to log in with my Microsoft account.\"",
+    "logs": "Entra sign-ins: success from 185.x.x.x (foreign country) 02:14, MFA satisfied (approved push 02:13). New inbox rule '..' moves messages containing 'invoice','payment' to RSS Feeds.",
+    "ad": "Account enabled. MFA: push approved at 02:13 from Tariq's phone.",
+    "remote": "\"Oh yeah a sign-in prompt popped up last night, I just pressed approve.\""
+   },
+   "why": "They entered credentials on a fake DocuSign page and approved the attacker's MFA push. Revoke sessions, reset the password, remove the inbox rule, check for data access, and switch to number-matching MFA.",
+   "key": [
+    "logs",
+    "change"
+   ]
+  },
+  {
+   "dx": "ransomware",
+   "from": "Paul, Accounts",
+   "subj": "All my files have funny names",
+   "body": "All the files on the S: drive have .lckd on the end and won't open. There's a text file called README_RESTORE in every folder.",
+   "c": {
+    "svc": "FILES01: 40,000 files modified in the last 20 minutes by CORP\\pmorris from ACC-PC03.",
+    "logs": "ACC-PC03: unsigned process 'svchost32.exe' from %APPDATA% spawned at 10:04. Shadow copies deleted (vssadmin).",
+    "change": "\"I opened a zip from a delivery company about a parcel.\""
+   },
+   "why": "Ransomware is encrypting through the user's share access. Isolate ACC-PC03 NOW, disable the account, trigger incident response, and restore from offline backups.",
+   "key": [
+    "svc",
+    "logs"
+   ]
+  },
+  {
+   "dx": "spooler",
+   "from": "Everyone, apparently",
+   "subj": "No one can print to anything",
+   "body": "None of the printers in the building are printing. Jobs just sit in the queue.",
+   "c": {
+    "svc": "PRT01: Print Spooler service Running (not responding). 1,212 jobs queued. Job #1: 'A0_Poster_FINAL_v9.pdf', 2.4 GB, status 'Spooling' for 2 hours.",
+    "ping": "All printers reply.",
+    "others": "\"Every floor.\"",
+    "logs": "PrintService 372 errors on PRT01, spoolsv.exe hung."
+   },
+   "why": "A huge job hung the spooler on the print server, which blocks every queue. Restart the spooler, clear the stuck job, and set a size limit or a direct queue for the plotter.",
+   "key": [
+    "svc"
+   ]
+  },
+  {
+   "dx": "printer_ip",
+   "from": "Sophie, 2nd floor",
+   "subj": "Floor 2 printer shows offline",
+   "body": "The big printer on floor 2 shows Offline for everyone since Monday. It's on and the screen looks fine.",
+   "c": {
+    "change": "\"There was a power cut on Saturday.\"",
+    "ping": "Queue port 10.20.4.50: Request timed out.",
+    "svc": "DHCP01 leases: MAC of PRN-F2 now holds 10.20.4.198 (no reservation). 10.20.4.50 lease expired.",
+    "remote": "Printer front panel → Network: 10.20.4.198."
+   },
+   "why": "After the power cut the printer picked up a different DHCP address and the queue still points at the old one. Create a DHCP reservation (or use the hostname as the port).",
+   "key": [
+    "svc",
+    "remote"
+   ]
+  },
+  {
+   "dx": "printer_driver",
+   "from": "Arjun, Studio",
+   "subj": "Printouts are full of gibberish",
+   "body": "When I print to the studio printer I get pages and pages of random symbols. Other people's prints are fine.",
+   "c": {
+    "others": "\"Just me.\"",
+    "change": "\"I re-added the printer myself after the laptop rebuild, Windows found it automatically.\"",
+    "remote": "Printer properties: driver 'Generic / Text Only'. Others use 'Studio PCL6 Universal'."
+   },
+   "why": "Windows added the printer with the wrong (generic) driver, so the printer gets data it can't interpret. Remove it and add the managed queue.",
+   "key": [
+    "remote"
+   ]
+  },
+  {
+   "dx": "hosts_file",
+   "from": "Mike, QA",
+   "subj": "Old version of the test site only on my PC",
+   "body": "Everyone else sees the new test site but my PC keeps showing the old one, even in a different browser.",
+   "c": {
+    "dns": "nslookup test.corp.local → 10.20.1.80 (correct, new server).",
+    "ping": "ping test.corp.local → Pinging test.corp.local [10.20.0.80] (old server).",
+    "others": "\"Just me.\"",
+    "remote": "C:\\Windows\\System32\\drivers\\etc\\hosts: '10.20.0.80 test.corp.local  # temp - Mike 2023'.",
+    "change": "\"Hmm, I did some testing ages ago...\""
+   },
+   "why": "nslookup asks DNS directly, but ping and browsers check the hosts file first, and it still has an old override. Remove the entry.",
+   "key": [
+    "dns",
+    "ping",
+    "remote"
+   ]
+  },
+  {
+   "dx": "rogue_dhcp",
+   "from": "Several users, Floor 1",
+   "subj": "Some people on floor 1 have no network",
+   "body": "About half the people on floor 1 have no internet or drives. The other half are fine. Rebooting sometimes fixes it.",
+   "c": {
+    "ipcfg": "Affected PC: IPv4 192.168.0.143, gateway 192.168.0.1, DHCP server 192.168.0.1, DNS 192.168.0.1.",
+    "change": "\"Marketing are running an event in the atrium, they brought their own Wi-Fi box.\"",
+    "svc": "DHCP01: scope healthy, 40% used. Switch: 192.168.0.1 seen on Gi1/0/40 (atrium), vendor 'TP-Link'.",
+    "ping": "Affected PC: 8.8.8.8 timeout. Gateway 192.168.0.1 replies."
+   },
+   "why": "A consumer router plugged in on its LAN side is answering DHCP faster than the real server. Unplug it, then turn on DHCP snooping.",
+   "key": [
+    "ipcfg",
+    "svc"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticketdle</title>
+<meta name="description" content="A daily IT troubleshooting puzzle. Read the ticket, gather clues, find the root cause.">
+<!-- Public URL included in shared results. Leave empty to omit. e.g. https://ticketdle.example.com/ -->
+<meta name="ticketdle:share-url" content="">
+<meta property="og:title" content="Ticketdle">
+<meta property="og:description" content="A daily IT troubleshooting puzzle for helpdesk techs, sysadmins and students.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#2457d6">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="topin">
+    <button class="icon" id="btnMenu" aria-label="Menu: packs and past tickets" title="Packs & past tickets">☰</button>
+    <div class="brand">
+      <h1>Ticket<span>dle</span></h1>
+      <div class="sub" id="subtitle">Loading…</div>
+    </div>
+    <div class="right">
+      <button class="icon" id="btnStats" title="Statistics" aria-label="Statistics">📊</button>
+      <button class="icon" id="btnHelp" title="How to play" aria-label="How to play">?</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="modebar" id="modeBar" hidden>
+    <span id="modeText"></span>
+    <button id="btnToday">Back to today</button>
+  </div>
+
+  <section class="card ticket" id="ticket"></section>
+  <section class="card" id="resultCard" hidden></section>
+
+  <section class="card" id="guessCard">
+    <h2>Root cause</h2>
+    <p class="hint" id="guessHint">Guess straight from the ticket, or troubleshoot first. Each wrong guess unlocks a new finding for free.</p>
+    <div class="guesses" id="guesses"></div>
+    <div class="guessbox" id="guessBox">
+      <input id="guessInput" placeholder="Type a diagnosis, e.g. DNS, RAM, permission…" autocomplete="off" aria-label="Diagnosis">
+      <button class="primary" id="btnGuess">Submit</button>
+      <div class="sugg" id="sugg" hidden></div>
+    </div>
+    <div class="meter" id="meter"></div>
+  </section>
+
+  <section class="card">
+    <h2>Troubleshoot <span class="hint">· costs 1 clue each</span></h2>
+    <div class="groups" id="actions"></div>
+  </section>
+
+  <section class="card">
+    <h2>Findings</h2>
+    <div class="log" id="log"></div>
+  </section>
+
+  <footer>
+    <span id="disclaimer"></span>
+    Fictional tickets, real pain. A new ticket every day at midnight, your local time.
+  </footer>
+</div>
+
+<dialog id="dlgMenu" class="sheet" aria-labelledby="menuTitle">
+  <div class="sheethead"><h2 id="menuTitle">Ticket queue</h2><button class="icon" data-close aria-label="Close">✕</button></div>
+  <h3>Pack</h3>
+  <div class="packlist" id="menuPacks"></div>
+  <h3 id="archiveTitle">Daily tickets</h3>
+  <div class="archive" id="archive"></div>
+  <h3>Practice</h3>
+  <div class="row">
+    <button id="btnRandom">Random ticket</button>
+    <button id="btnBrowse">Browse all tickets</button>
+  </div>
+  <p class="hint">Practice and past tickets don't affect your streak.</p>
+</dialog>
+
+<dialog id="dlgHelp">
+  <h2>How to play</h2>
+  <p>A ticket lands in your queue. Find the <b>root cause</b>.</p>
+  <ul>
+    <li><b>Troubleshoot</b>: each step costs <b>1 clue</b>. Some return real evidence, some are dead ends (that's information too).</li>
+    <li><b>Diagnose</b>: pick from the list of root causes. You get <b>5 guesses</b>.
+      Each wrong guess <b>unlocks a new finding</b> for free.</li>
+    <li class="legend"><span class="sw sw-green"></span>correct
+      <span class="sw sw-yellow"></span>right category
+      <span class="sw sw-grey"></span>wrong category</li>
+    <li>Score = clues you paid for + wrong guesses. <b>Lower is better.</b></li>
+    <li>Use <b>☰</b> to switch packs (Helpdesk, A+ style, Linux), replay past days or practise.</li>
+  </ul>
+  <p class="hint" id="helpCats"></p>
+  <div class="row"><button class="primary" data-close>Open the queue</button></div>
+</dialog>
+
+<dialog id="dlgStats">
+  <h2 id="statsTitle">Stats</h2>
+  <div class="stats" id="statsGrid"></div>
+  <h3>Score distribution</h3>
+  <div class="dist" id="dist"></div>
+  <div class="row"><button data-close>Close</button></div>
+</dialog>
+
+<dialog id="dlgBrowse">
+  <h2 id="browseTitle">All tickets</h2>
+  <p class="hint">Practise any ticket. Instructors: each link opens that exact ticket on the public site, so you can share it with a class.</p>
+  <ol class="browse" id="browseList"></ol>
+  <div class="row"><button data-close>Close</button></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="wrap">Ticketdle needs JavaScript.</p></noscript>
+</body>
+</html>

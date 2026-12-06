@@ -1,0 +1,49 @@
+name: Deploy
+# Set the repository variable DEPLOY_TARGET to "azure" or "aws" (Settings → Secrets and variables → Actions → Variables).
+#   azure: needs secret AZURE_STATIC_WEB_APPS_API_TOKEN (from the Static Web App's "Manage deployment token").
+#   aws:   needs variables AWS_ROLE_ARN (stack output DeployRoleArn), AWS_REGION, and optionally STACK (default "ticketdle").
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # AWS OIDC
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/validate.py
+      - run: python3 tests/smoke.py
+
+  azure:
+    needs: test
+    if: vars.DEPLOY_TARGET == 'azure'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: site
+          output_location: ""
+          skip_app_build: true
+
+  aws:
+    needs: test
+    if: vars.DEPLOY_TARGET == 'aws'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      - run: bash deploy/aws/deploy.sh
+        env:
+          STACK: ${{ vars.STACK || 'ticketdle' }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}

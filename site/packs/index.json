@@ -1,0 +1,23 @@
+[
+ {
+  "id": "helpdesk",
+  "title": "Helpdesk & Sysadmin",
+  "blurb": "Real-world corporate IT tickets: networks, identity, email, servers and the printer that hates you.",
+  "file": "helpdesk.json",
+  "cases": 46
+ },
+ {
+  "id": "aplus",
+  "title": "A+ Style: Bench Tech",
+  "blurb": "Entry-level hardware, OS, mobile, security and printer troubleshooting in the style of CompTIA A+ scenarios.",
+  "file": "aplus.json",
+  "cases": 20
+ },
+ {
+  "id": "linux",
+  "title": "Linux Admin",
+  "blurb": "Servers that won't serve. systemd, filesystems, permissions, SELinux, networking and the 3 a.m. cron job.",
+  "file": "linux.json",
+  "cases": 19
+ }
+]

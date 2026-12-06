@@ -1,0 +1,66 @@
+# Writing tickets and packs
+
+A pack is one JSON file in `site/packs/`. Its file name must match its `id`. After adding or
+renaming a pack, run `python3 tools/validate.py --write` to update `packs/index.json`.
+
+## Pack structure
+
+```jsonc
+{
+  "id": "linux",                         // lowercase, = file name
+  "title": "Linux Admin",                // shown on the pack button
+  "blurb": "One-line description",       // tooltip
+  "disclaimer": "optional footer text",  // e.g. trademark / not-affiliated notice
+  "categories": { "net": "Networking", "fs": "Storage" },          // drive the 🟨 'right category' hint
+  "actions": [                                                      // the troubleshooting buttons
+    { "id": "df", "label": "df -h && df -i", "group": "Resources",
+      "default": "All filesystems below 60% space and 10% inodes." } // shown when a case has no specific clue
+  ],
+  "diagnoses": {                                                    // the answer list (include distractors!)
+    "inode": { "name": "Inode exhaustion", "cat": "fs" }
+  },
+  "cases": [ /* tickets, see below */ ]
+}
+```
+
+## A ticket
+
+```jsonc
+{
+  "dx": "inode",                                  // the answer (a key in diagnoses)
+  "from": "Dev team",                             // fictional requester
+  "subj": "'No space left on device' but disk is half empty",
+  "body": "What the user actually wrote: vague, emotional, realistic.",
+  "c": {                                          // case-specific clue per action id
+    "df":  "df -h: / 41% used. df -i: / IUse% 100%",
+    "journal": "postdrop: No space left on device"
+  },
+  "key": ["df"],                                  // the decisive evidence (highlighted afterwards)
+  "why": "What happened, in two or three sentences.",
+  "lesson": "The general rule to remember next time.",      // optional, but this is the teaching part
+  "topics": ["Filesystems"],                                 // optional tags, shown as chips
+  "p1": true                                                 // optional: force the P1 badge
+}
+```
+
+## How wrong guesses reveal findings
+Each wrong guess reveals one case-specific clue (an entry in `c`) the player hasn't seen yet, for free:
+first the clues that are **not** in `key` (in the pack's action order), then the `key` clues.
+So early misses give context and later misses give the decisive evidence. Give each ticket
+3–5 clues in `c`, so a struggling player gets a few unlocks before the guesses run out.
+
+## What makes a good ticket
+- **The ticket body alone shouldn't give it away.** The user describes symptoms, not causes.
+- **Make it solvable.** At least one clue in `key` should point clearly at the answer.
+- **Add a red herring.** One clue that looks suspicious but rules something out teaches
+  elimination (e.g. "firewall allows 5432" when the service is bound to localhost).
+- **Use defaults on purpose.** Any action you don't override gives a "normal" answer. That
+  rules things out, so make sure the default doesn't contradict your story.
+- **Same-category distractors** make the 🟨 hint useful. Each category should have 3+ diagnoses.
+- **Keep it fictional.** No real people, companies, public IPs or internal hostnames.
+  Use RFC 5737 / RFC 1918 addresses and `example.com`.
+- **Teaching packs**: write the `lesson` as the transferable rule ("169.254.x.x = no DHCP
+  answer"), not a repeat of `why`. Put exam objective names in `topics` if you want to map to a syllabus.
+
+Run `python3 tools/validate.py` after editing. It catches unknown action ids, missing answers,
+key evidence without a clue, duplicate names and too-easy cases.

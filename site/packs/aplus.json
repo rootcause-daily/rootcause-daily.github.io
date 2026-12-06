@@ -1,0 +1,658 @@
+{
+ "id": "aplus",
+ "title": "A+ Style: Bench Tech",
+ "blurb": "Entry-level hardware, OS, mobile, security and printer troubleshooting in the style of CompTIA A+ scenarios.",
+ "disclaimer": "Practice scenarios written in the style of A+ exam topics. Not affiliated with, endorsed by, or sourced from CompTIA. CompTIA and A+ are trademarks of CompTIA, Inc.",
+ "categories": {
+  "hw": "Hardware",
+  "net": "Networking",
+  "os": "Operating System",
+  "mob": "Mobile Devices",
+  "sec": "Security",
+  "prn": "Printers"
+ },
+ "actions": [
+  {
+   "id": "symptom",
+   "label": "Describe exactly what happens",
+   "group": "Ask the user",
+   "default": "\"It just doesn't work properly. Same as I said in the ticket.\""
+  },
+  {
+   "id": "change",
+   "label": "Anything change recently?",
+   "group": "Ask the user",
+   "default": "\"Nothing, honestly. It was fine last week.\""
+  },
+  {
+   "id": "others",
+   "label": "Anyone else affected?",
+   "group": "Ask the user",
+   "default": "\"Just me, as far as I know.\""
+  },
+  {
+   "id": "visual",
+   "label": "Visual inspection (cables, LEDs, damage)",
+   "group": "Inspect",
+   "default": "Cables seated, no visible damage, no burning smell, status LEDs look normal."
+  },
+  {
+   "id": "post",
+   "label": "Power on & watch POST",
+   "group": "Inspect",
+   "default": "Fans spin, one short beep, manufacturer logo, boots to the OS normally."
+  },
+  {
+   "id": "bios",
+   "label": "Check BIOS/UEFI settings",
+   "group": "Inspect",
+   "default": "Date/time correct, drives detected, boot order: Windows Boot Manager first. Temperatures normal."
+  },
+  {
+   "id": "multimeter",
+   "label": "Test the PSU / power",
+   "group": "Inspect",
+   "default": "PSU tester: +3.3 V, +5 V, +12 V all within tolerance. Outlet tested good."
+  },
+  {
+   "id": "swap",
+   "label": "Swap in a known-good part",
+   "group": "Inspect",
+   "default": "Swapping the obvious suspect part makes no difference."
+  },
+  {
+   "id": "devmgr",
+   "label": "Check Device Manager",
+   "group": "Operating system",
+   "default": "No warning icons. All devices report 'This device is working properly'."
+  },
+  {
+   "id": "eventvwr",
+   "label": "Check Event Viewer",
+   "group": "Operating system",
+   "default": "No critical or error events that line up with the problem."
+  },
+  {
+   "id": "taskmgr",
+   "label": "Task Manager (processes, startup, perf)",
+   "group": "Operating system",
+   "default": "CPU 5%, memory 45%, disk 2%. Nothing unusual running."
+  },
+  {
+   "id": "msinfo",
+   "label": "System Information (msinfo32)",
+   "group": "Operating system",
+   "default": "Windows 11 Pro 64-bit, 16 GB RAM, UEFI mode, Secure Boot on."
+  },
+  {
+   "id": "safemode",
+   "label": "Boot to Safe Mode / clean boot",
+   "group": "Operating system",
+   "default": "Behaves exactly the same in Safe Mode."
+  },
+  {
+   "id": "ipconfig",
+   "label": "ipconfig / ping test",
+   "group": "Network & security",
+   "default": "IPv4 192.168.1.42/24, gateway 192.168.1.1, DNS 192.168.1.1. Gateway and internet ping fine."
+  },
+  {
+   "id": "av",
+   "label": "Run an anti-malware scan",
+   "group": "Network & security",
+   "default": "Full scan complete: no threats found."
+  }
+ ],
+ "diagnoses": {
+  "psu_failed": {
+   "name": "Failed power supply",
+   "cat": "hw"
+  },
+  "ram_seated": {
+   "name": "RAM not seated / failed module",
+   "cat": "hw"
+  },
+  "cmos_battery": {
+   "name": "Dead CMOS battery",
+   "cat": "hw"
+  },
+  "overheating": {
+   "name": "Overheating (dust / failed fan)",
+   "cat": "hw"
+  },
+  "failing_drive": {
+   "name": "Failing hard drive",
+   "cat": "hw"
+  },
+  "boot_order": {
+   "name": "Wrong boot order / USB left in",
+   "cat": "hw"
+  },
+  "backlight": {
+   "name": "Failed display backlight",
+   "cat": "hw"
+  },
+  "video_port": {
+   "name": "Monitor plugged into onboard video",
+   "cat": "hw"
+  },
+  "motherboard": {
+   "name": "Failed motherboard",
+   "cat": "hw"
+  },
+  "gpu_failed": {
+   "name": "Failed graphics card",
+   "cat": "hw"
+  },
+  "airplane_mode": {
+   "name": "Wireless disabled (airplane mode / switch)",
+   "cat": "net"
+  },
+  "dhcp_unavail": {
+   "name": "No DHCP server (APIPA address)",
+   "cat": "net"
+  },
+  "wifi_interference": {
+   "name": "Wi-Fi interference / weak signal",
+   "cat": "net"
+  },
+  "dup_ip": {
+   "name": "Duplicate IP address",
+   "cat": "net"
+  },
+  "bad_driver": {
+   "name": "Faulty device driver",
+   "cat": "os"
+  },
+  "startup_bloat": {
+   "name": "Too many startup programs",
+   "cat": "os"
+  },
+  "os_arch": {
+   "name": "32-bit OS / incompatible architecture",
+   "cat": "os"
+  },
+  "sys_files": {
+   "name": "Corrupt system files",
+   "cat": "os"
+  },
+  "browser_hijack": {
+   "name": "Browser hijacker / adware",
+   "cat": "sec"
+  },
+  "tech_scam": {
+   "name": "Tech-support scam / rogue remote access",
+   "cat": "sec"
+  },
+  "swollen_battery": {
+   "name": "Swollen battery",
+   "cat": "mob"
+  },
+  "digitizer": {
+   "name": "Damaged digitizer (touchscreen)",
+   "cat": "mob"
+  },
+  "storage_full": {
+   "name": "Device storage full",
+   "cat": "mob"
+  },
+  "fuser": {
+   "name": "Failed fuser (laser)",
+   "cat": "prn"
+  },
+  "printhead_clog": {
+   "name": "Clogged printhead (inkjet)",
+   "cat": "prn"
+  },
+  "pickup_roller": {
+   "name": "Worn pickup roller",
+   "cat": "prn"
+  }
+ },
+ "cases": [
+  {
+   "dx": "psu_failed",
+   "from": "Dana, Front Office",
+   "subj": "PC completely dead",
+   "body": "My desktop won't turn on at all. Pressing the power button does nothing. No lights, no fans.",
+   "c": {
+    "change": "\"We had a big thunderstorm last night and the power flickered a few times.\"",
+    "visual": "No standby LED on the motherboard. Power cable firmly seated, PSU switch is ON. Faint burnt smell from the PSU vent.",
+    "post": "Nothing happens. No fans, no beeps, no LEDs.",
+    "multimeter": "Wall outlet: 120 V OK. PSU tester: no output on any rail.",
+    "swap": "Known-good PSU fitted: system powers on and boots normally."
+   },
+   "key": [
+    "multimeter",
+    "swap"
+   ],
+   "topics": [
+    "Hardware troubleshooting",
+    "Power"
+   ],
+   "why": "A power surge killed the PSU. The outlet is fine, the PSU puts out nothing, and a known-good PSU fixes it.",
+   "lesson": "No power at all: check the outlet first, then the PSU (tester or swap), then the motherboard. Recommend a surge protector or UPS. Never open a PSU; replace it as a unit."
+  },
+  {
+   "dx": "ram_seated",
+   "from": "Marcus, Design",
+   "subj": "PC beeps and no picture",
+   "body": "My computer turns on, the fans spin, but it beeps over and over and the screen stays black.",
+   "c": {
+    "change": "\"I put extra RAM in myself yesterday to speed it up. Found it online.\"",
+    "post": "Fans spin. Repeating long beeps. No video output.",
+    "visual": "DIMM in slot A2 is tilted; the retention clip on one side isn't latched.",
+    "swap": "Reseat the new DIMM firmly until both clips latch: single short beep, boots normally, 32 GB detected.",
+    "bios": "Can't get into setup, no video."
+   },
+   "key": [
+    "post",
+    "visual"
+   ],
+   "topics": [
+    "Hardware troubleshooting",
+    "Memory",
+    "POST codes"
+   ],
+   "why": "The newly installed memory module isn't fully seated, so POST fails with the memory beep code.",
+   "lesson": "Repeating long beeps at POST usually mean memory (codes vary by BIOS vendor, so check the manual). Reseat, try one stick at a time, check compatibility (DDR generation, QVL). Use an ESD strap."
+  },
+  {
+   "dx": "cmos_battery",
+   "from": "Ellen, Reception",
+   "subj": "Clock keeps going back to 2009",
+   "body": "Every morning when I turn my PC on, the time and date are wrong and some websites give security warnings until I fix the clock.",
+   "c": {
+    "post": "Message on boot: 'CMOS checksum error - Defaults loaded. Press F1 to continue.'",
+    "bios": "Date reset to 01/01/2009. Boot settings are back to factory defaults.",
+    "symptom": "\"It's only after I switch it off at the power strip overnight. If I just restart it's fine.\"",
+    "msinfo": "Machine is about 7 years old.",
+    "multimeter": "CR2032 coin cell on motherboard: 1.9 V (should be ~3 V)."
+   },
+   "key": [
+    "post",
+    "multimeter"
+   ],
+   "topics": [
+    "Hardware troubleshooting",
+    "BIOS/UEFI"
+   ],
+   "why": "The CMOS coin-cell battery is dead, so BIOS settings and the RTC clock reset whenever mains power is removed. The wrong date then breaks TLS certificate checks.",
+   "lesson": "Time/date and BIOS settings resetting after power-off = replace the CR2032. A wrong clock is also a classic cause of certificate errors."
+  },
+  {
+   "dx": "overheating",
+   "from": "Jay, Warehouse",
+   "subj": "PC shuts off by itself",
+   "body": "The PC in the warehouse office keeps switching off randomly, usually when I run the big inventory report.",
+   "c": {
+    "eventvwr": "Kernel-Power 41 (critical): The system has rebooted without cleanly shutting down first. x14 this week.",
+    "bios": "Hardware monitor: CPU 78 °C while just sitting in BIOS setup (normal ~40 °C). CPU fan: 0 RPM.",
+    "visual": "Heatsink fins packed with dust. CPU fan cable unplugged from the CPU_FAN header (hanging loose).",
+    "taskmgr": "Runs fine until the report starts, then shuts off within about 2 minutes.",
+    "multimeter": "PSU rails within tolerance."
+   },
+   "key": [
+    "bios",
+    "visual"
+   ],
+   "topics": [
+    "Hardware troubleshooting",
+    "Cooling"
+   ],
+   "why": "The CPU fan is disconnected and the heatsink is clogged, so the CPU hits its thermal limit under load and the system cuts power to protect itself.",
+   "lesson": "Random shutdowns under load: check temperatures and fans before replacing parts. Clean with compressed air (hold the fan still), re-attach the fan, consider fresh thermal paste."
+  },
+  {
+   "dx": "failing_drive",
+   "from": "Ruth, Accounts",
+   "subj": "Computer clicking and super slow",
+   "body": "My computer has started making a clicking noise and it takes forever to open files. One spreadsheet said it was corrupted.",
+   "c": {
+    "symptom": "\"It's a tick... tick... tick noise, from the tower, especially when it's loading something.\"",
+    "eventvwr": "Disk, Event ID 7: The device \\Device\\Harddisk0\\DR0 has a bad block. (x212)",
+    "bios": "SMART status for HDD0: BAD, backup and replace. Reallocated sector count: 3,412.",
+    "taskmgr": "Disk 100% active time, response time 2,000+ ms.",
+    "av": "Scan is very slow; no threats found."
+   },
+   "key": [
+    "eventvwr",
+    "bios"
+   ],
+   "topics": [
+    "Hardware troubleshooting",
+    "Storage"
+   ],
+   "why": "The hard drive is mechanically failing: clicking, bad blocks and a SMART failure.",
+   "lesson": "Clicking plus SMART errors plus bad blocks: back up the data FIRST, then replace the drive (ideally with an SSD). Don't run long repair scans on a dying drive before the backup."
+  },
+  {
+   "dx": "boot_order",
+   "from": "Leo, Sales",
+   "subj": "'No bootable device' this morning",
+   "body": "My PC says 'Operating system not found' or something like that. It worked yesterday!",
+   "c": {
+    "change": "\"I copied the sales deck onto a USB stick last night to take to the client... oh, is it still plugged in?\"",
+    "visual": "A USB flash drive is plugged into the front panel.",
+    "bios": "Boot order: 1. USB Storage  2. Windows Boot Manager. Internal SSD detected and healthy.",
+    "post": "POST completes, then 'Operating system not found'."
+   },
+   "key": [
+    "visual",
+    "bios"
+   ],
+   "topics": [
+    "Hardware troubleshooting",
+    "BIOS/UEFI",
+    "Boot process"
+   ],
+   "why": "The BIOS tries the non-bootable USB stick first. Remove it (and put the internal drive first in the boot order).",
+   "lesson": "'No boot device' when the drive is detected in BIOS: check boot order and removable media first. If the drive isn't detected, suspect cables or the drive."
+  },
+  {
+   "dx": "backlight",
+   "from": "Priya, Field Sales",
+   "subj": "Laptop screen is black but it's on",
+   "body": "My laptop turns on (I can hear Windows start up and the keyboard lights up) but the screen is black.",
+   "c": {
+    "visual": "Shining a flashlight on the screen, you can faintly see the Windows desktop.",
+    "swap": "Connect an external monitor over HDMI: perfect picture.",
+    "change": "\"It flickered a bit last week when I opened the lid.\"",
+    "devmgr": "Display adapter working properly."
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "topics": [
+    "Hardware troubleshooting",
+    "Laptops",
+    "Displays"
+   ],
+   "why": "The panel is producing an image but the backlight has failed (often a damaged cable through the hinge, given the lid flicker).",
+   "lesson": "Faint image under a flashlight = backlight (or inverter on older CCFL panels). External monitor works = GPU is fine. Check the display cable through the hinge."
+  },
+  {
+   "dx": "video_port",
+   "from": "Sam, new hire",
+   "subj": "Brand-new PC, no picture",
+   "body": "My new workstation turns on, lights and fans going, but the monitor says 'No Signal'.",
+   "c": {
+    "visual": "Monitor cable is plugged into the HDMI port on the motherboard I/O panel. A dedicated graphics card is installed below with its own ports.",
+    "post": "Fans spin, no beeps, monitor shows 'No Signal'.",
+    "swap": "Different monitor: also 'No Signal' on the same port.",
+    "bios": "No video, can't see setup."
+   },
+   "key": [
+    "visual"
+   ],
+   "topics": [
+    "Hardware troubleshooting",
+    "Display",
+    "Expansion cards"
+   ],
+   "why": "With a dedicated GPU installed, onboard video is usually disabled. Plug the monitor into the graphics card.",
+   "lesson": "Always check which port the display is connected to when there's a discrete GPU. It's the cheapest fix there is."
+  },
+  {
+   "dx": "airplane_mode",
+   "from": "Hugo, Marketing",
+   "subj": "Laptop can't see any Wi-Fi",
+   "body": "My laptop doesn't show any wireless networks at all. Everyone else is on Wi-Fi fine.",
+   "c": {
+    "devmgr": "Intel Wi-Fi 6E AX211: working properly (not disabled).",
+    "ipconfig": "Wireless LAN adapter Wi-Fi: Media disconnected.",
+    "visual": "The airplane icon is lit on the F-key row. The quick-settings panel shows Airplane mode: On.",
+    "change": "\"I was on a flight on Friday.\""
+   },
+   "key": [
+    "visual",
+    "change"
+   ],
+   "topics": [
+    "Networking",
+    "Mobile devices",
+    "Laptops"
+   ],
+   "why": "Airplane mode is still on from the flight, so the radio is off. Turn it off.",
+   "lesson": "No networks visible at all: check airplane mode, a function-key toggle or a physical switch before you touch drivers."
+  },
+  {
+   "dx": "dhcp_unavail",
+   "from": "Small office (5 users)",
+   "subj": "Nobody has internet, says 'No internet'",
+   "body": "None of our PCs have internet. Wired or wireless. The router lights look normal.",
+   "c": {
+    "ipconfig": "IPv4 169.254.31.7 (Autoconfiguration). Subnet 255.255.0.0. No default gateway.",
+    "others": "\"All five of us.\"",
+    "change": "\"Our old router was slow so my nephew swapped in a new one on Saturday, and the ISP modem is in bridge mode now.\"",
+    "visual": "New router admin page: LAN DHCP server: Disabled."
+   },
+   "key": [
+    "ipconfig",
+    "visual"
+   ],
+   "topics": [
+    "Networking",
+    "SOHO",
+    "IP addressing"
+   ],
+   "why": "No DHCP server is answering, so clients self-assign APIPA (169.254.x.x) addresses with no gateway. Enable DHCP on the new router.",
+   "lesson": "A 169.254.x.x address = the client couldn't reach a DHCP server. Check DHCP service, cabling/VLAN and the scope, not DNS."
+  },
+  {
+   "dx": "wifi_interference",
+   "from": "Karen, Break-room desk",
+   "subj": "Wi-Fi drops at lunch time",
+   "body": "My Wi-Fi gets really slow and drops out around lunch. It's fine in the morning.",
+   "c": {
+    "ipconfig": "Connected to CorpWiFi on 2.4 GHz channel 6. Signal −79 dBm. Ping to gateway: 30% loss at 12:15.",
+    "visual": "Desk is next to the break room, two metres from the microwave.",
+    "others": "\"People on the other side of the office don't have the problem.\"",
+    "devmgr": "Wireless adapter working properly, current driver."
+   },
+   "key": [
+    "ipconfig",
+    "visual"
+   ],
+   "topics": [
+    "Networking",
+    "Wireless"
+   ],
+   "why": "Microwave ovens leak 2.4 GHz energy, and on top of a weak signal that wipes out the connection at lunchtime.",
+   "lesson": "Intermittent Wi-Fi at certain times or places: think interference (microwaves, cordless phones, Bluetooth) and signal strength. Move to 5/6 GHz, change the channel, or add an AP."
+  },
+  {
+   "dx": "bad_driver",
+   "from": "Neil, Engineering",
+   "subj": "Blue screen loop after installing webcam",
+   "body": "I plugged in a new webcam, installed the driver from the CD, and now my PC blue screens a minute after logging in.",
+   "c": {
+    "eventvwr": "BugCheck 0x000000D1 (DRIVER_IRQL_NOT_LESS_OR_EQUAL), caused by camdrv64.sys, installed today.",
+    "safemode": "Safe Mode boots fine and stays stable.",
+    "devmgr": "In Safe Mode: 'USB HD Cam' with driver version from 2016.",
+    "change": "\"Just the webcam. The disc was in the box.\""
+   },
+   "key": [
+    "eventvwr",
+    "safemode"
+   ],
+   "topics": [
+    "Operating system troubleshooting",
+    "Drivers"
+   ],
+   "why": "The old driver from the disc crashes Windows. It's stable in Safe Mode because that driver isn't loaded there.",
+   "lesson": "BSOD right after new hardware or a driver: boot Safe Mode, roll back or uninstall the driver, get the current one from the manufacturer. System Restore is a fallback."
+  },
+  {
+   "dx": "startup_bloat",
+   "from": "Gloria, Admin",
+   "subj": "PC takes 10 minutes to be usable",
+   "body": "After I log in it takes ages before I can open anything. Once it settles down it's OK.",
+   "c": {
+    "taskmgr": "Startup apps: 27 enabled, 9 rated 'High' impact (three cloud-storage clients, two printer utilities, game launcher, 'PC Speed Booster'...). Disk 100% for 6 minutes after logon.",
+    "safemode": "A clean boot (non-Microsoft startup items disabled) reaches the desktop in 40 seconds.",
+    "av": "No malware. 'PC Speed Booster' flagged as a potentially unwanted program.",
+    "msinfo": "8 GB RAM, SSD."
+   },
+   "key": [
+    "taskmgr",
+    "safemode"
+   ],
+   "topics": [
+    "Operating system troubleshooting",
+    "Performance"
+   ],
+   "why": "Too many apps load at startup and fight over the disk and CPU. The clean boot proves it.",
+   "lesson": "Slow logon: Task Manager → Startup, disable what isn't needed, uninstall PUPs. A clean boot isolates third-party causes."
+  },
+  {
+   "dx": "os_arch",
+   "from": "Ian, Lab PCs",
+   "subj": "Software says 'This app can't run on your PC'",
+   "body": "The new CAD viewer won't install on the lab PCs. The installer says 'This app can't run on your PC'.",
+   "c": {
+    "msinfo": "System type: x86-based PC. OS: Windows 10 Pro 32-bit. Installed RAM 8 GB (3.2 GB usable). Processor: x64 capable.",
+    "others": "\"All the older lab PCs. The new ones are fine.\"",
+    "symptom": "\"Vendor's site says the viewer needs a 64-bit OS.\""
+   },
+   "key": [
+    "msinfo"
+   ],
+   "topics": [
+    "Operating systems",
+    "Software installation"
+   ],
+   "why": "The lab PCs were imaged with 32-bit Windows (note the 3.2 GB usable RAM too). The 64-bit app can't run.",
+   "lesson": "Check app requirements against System Information: 32- vs 64-bit, RAM, OS version. A 32-bit OS limits usable RAM to about 4 GB, and the fix is a clean install of the 64-bit OS."
+  },
+  {
+   "dx": "browser_hijack",
+   "from": "Ted, Purchasing",
+   "subj": "My browser has gone crazy",
+   "body": "My homepage changed to some weird search site, I get pop-ups everywhere and Google searches go to other sites.",
+   "c": {
+    "change": "\"I downloaded a free PDF converter from a site I found on Google.\"",
+    "av": "Detected: PUP.Optional.SearchHijack, Adware.BrowserAssist (browser extension + scheduled task).",
+    "taskmgr": "Startup: 'BrowserAssist Updater'. Unknown extension 'Search Plus' in Chrome.",
+    "ipconfig": "DNS servers: 192.168.1.1 (normal)."
+   },
+   "key": [
+    "change",
+    "av"
+   ],
+   "topics": [
+    "Security",
+    "Malware removal"
+   ],
+   "why": "Adware/browser hijacker bundled with the free converter.",
+   "lesson": "Malware removal steps: identify and research symptoms → quarantine → disable System Restore (Windows) → remediate (update and scan, remove extensions) → schedule scans and updates → re-enable System Restore and create a restore point → educate the user."
+  },
+  {
+   "dx": "tech_scam",
+   "from": "Margaret, Retired volunteer",
+   "subj": "Microsoft fixed my computer",
+   "body": "A man from Microsoft called to say my computer had viruses. He fixed it remotely but now wants payment in gift cards before he 'unlocks' it.",
+   "c": {
+    "taskmgr": "Running and set to start: 'AnyDesk' (installed yesterday 14:02). Startup also shows an unknown 'syskey'-style lock tool.",
+    "eventvwr": "Yesterday 14:05–14:40: new local admin account 'support' created; remote sessions logged.",
+    "av": "Found: remote access tool (not malicious by itself) plus a screen locker.",
+    "change": "\"He was very nice and knew my name.\""
+   },
+   "key": [
+    "change",
+    "taskmgr",
+    "eventvwr"
+   ],
+   "topics": [
+    "Security",
+    "Social engineering"
+   ],
+   "why": "A classic tech-support scam: the caller got remote access and planted a locker plus a backdoor account.",
+   "lesson": "Disconnect from the network, remove the remote-access tool and rogue accounts, scan, change passwords (from a clean device), check banking, report it. Teach users that Microsoft never cold-calls and nobody legitimate wants gift cards."
+  },
+  {
+   "dx": "swollen_battery",
+   "from": "Owen, Sales",
+   "subj": "Phone screen is lifting up",
+   "body": "My work phone's screen seems to be coming away from the side. It also gets warm and the battery doesn't last.",
+   "c": {
+    "visual": "Screen bowed out at the edge. The back is slightly domed and the phone rocks when laid flat.",
+    "symptom": "\"It's three years old. I charge it overnight in my car.\"",
+    "devmgr": "N/A on phone. Battery health in settings: 71%, 'Service'."
+   },
+   "key": [
+    "visual"
+   ],
+   "topics": [
+    "Mobile devices",
+    "Safety"
+   ],
+   "why": "The lithium-ion battery is swelling, which pushes the screen out. This is a fire hazard.",
+   "lesson": "Swollen battery: stop using and charging it, don't puncture or press it, take it out of service and recycle it per local hazardous-waste rules. Heat (cars!) speeds up battery ageing."
+  },
+  {
+   "dx": "digitizer",
+   "from": "Bella, Courier tablet",
+   "subj": "Tablet ignores taps on one side",
+   "body": "The bottom-left of my delivery tablet screen doesn't respond to touch. The picture looks totally fine.",
+   "c": {
+    "visual": "Hairline crack across the bottom-left corner of the glass (dropped last week).",
+    "symptom": "\"Taps work everywhere else. Sometimes it registers taps I didn't do.\"",
+    "safemode": "Same dead zone in safe mode and in the touch-test diagnostic app."
+   },
+   "key": [
+    "visual",
+    "safemode"
+   ],
+   "topics": [
+    "Mobile devices",
+    "Hardware"
+   ],
+   "why": "The cracked glass damaged the touch digitizer layer. The LCD is fine, so the image looks normal.",
+   "lesson": "Display fine but touch dead or ghosting in one area = digitizer. Software test first (safe mode / diagnostics), then replace the screen assembly."
+  },
+  {
+   "dx": "fuser",
+   "from": "Copy room",
+   "subj": "Laser prints smudge and rub off",
+   "body": "Pages from the laser printer come out and the toner wipes off when you touch it. Smudges everywhere.",
+   "c": {
+    "visual": "Toner rubs off with a fingertip. Pages come out cool (normally warm).",
+    "symptom": "\"Started after it showed a 'Fuser error' and we restarted it.\"",
+    "swap": "New toner cartridge: same problem."
+   },
+   "key": [
+    "visual",
+    "symptom"
+   ],
+   "topics": [
+    "Printers",
+    "Laser printing process"
+   ],
+   "why": "The fuser isn't heating, so toner isn't melted onto the paper.",
+   "lesson": "Laser process: processing → charging → exposing → developing → transferring → fusing → cleaning. Toner that rubs off = fusing. Let the fuser cool before you touch it: it runs at around 200 °C."
+  },
+  {
+   "dx": "printhead_clog",
+   "from": "Studio",
+   "subj": "Inkjet prints have white lines",
+   "body": "Our inkjet prints have thin white lines through every photo and some colours are missing.",
+   "c": {
+    "symptom": "\"We hadn't used it for about three months.\"",
+    "visual": "Nozzle-check page: gaps in cyan and magenta patterns.",
+    "swap": "New ink cartridges: still the same gaps."
+   },
+   "key": [
+    "symptom",
+    "visual"
+   ],
+   "topics": [
+    "Printers",
+    "Inkjet"
+   ],
+   "why": "Ink dried in the printhead nozzles while the printer sat unused.",
+   "lesson": "Inkjet streaks: nozzle check → head cleaning cycles → alignment. Printing a little every week prevents it."
+  }
+ ]
+}

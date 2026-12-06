@@ -1,0 +1,5 @@
+{
+  "json.schemas": [
+    { "fileMatch": ["site/packs/*.json", "!site/packs/index.json"], "url": "./schema/pack.schema.json" }
+  ]
+}

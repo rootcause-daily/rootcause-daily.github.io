@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ticketdle content pack",
+  "type": "object",
+  "required": ["id", "title", "blurb", "categories", "actions", "diagnoses", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "Must match the file name." },
+    "title": { "type": "string" },
+    "blurb": { "type": "string", "description": "One line shown in the pack menu." },
+    "disclaimer": { "type": "string", "description": "Optional footer text (trademark / not-affiliated notice)." },
+    "categories": { "type": "object", "additionalProperties": { "type": "string" }, "description": "category id → display name" },
+    "actions": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["id", "label", "group", "default"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "label": { "type": "string", "description": "Button text." },
+          "group": { "type": "string", "description": "Buttons are grouped under this heading." },
+          "default": { "type": "string", "description": "Shown when a case has no specific clue for this action. Should read as 'normal'." }
+        }
+      }
+    },
+    "diagnoses": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9_]+$" },
+      "additionalProperties": {
+        "type": "object", "required": ["name", "cat"], "additionalProperties": false,
+        "properties": { "name": { "type": "string" }, "cat": { "type": "string", "description": "A key of categories." } }
+      }
+    },
+    "cases": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["dx", "from", "subj", "body", "c", "why"], "additionalProperties": false,
+        "properties": {
+          "dx": { "type": "string", "description": "The answer: a key of diagnoses." },
+          "from": { "type": "string", "description": "Fictional requester." },
+          "subj": { "type": "string", "description": "Ticket subject line." },
+          "body": { "type": "string", "description": "What the user wrote: symptoms, not causes." },
+          "c": { "type": "object", "additionalProperties": { "type": "string" }, "description": "action id → case-specific finding" },
+          "key": { "type": "array", "items": { "type": "string" }, "description": "Decisive evidence (action ids present in c). Revealed last by wrong guesses." },
+          "why": { "type": "string", "description": "What actually happened." },
+          "lesson": { "type": "string", "description": "The transferable rule (teaching takeaway)." },
+          "topics": { "type": "array", "items": { "type": "string" } },
+          "p1": { "type": "boolean", "description": "Force the P1 badge." }
+        }
+      }
+    }
+  }
+}

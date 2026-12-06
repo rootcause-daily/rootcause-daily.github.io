@@ -1,0 +1,614 @@
+{
+ "id": "linux",
+ "title": "Linux Admin",
+ "blurb": "Servers that won't serve. systemd, filesystems, permissions, SELinux, networking and the 3 a.m. cron job.",
+ "categories": {
+  "svc": "Services & systemd",
+  "fs": "Storage & filesystems",
+  "perm": "Permissions & access",
+  "net": "Networking",
+  "proc": "Processes & resources",
+  "boot": "Boot",
+  "cfg": "Scripts, time & scheduling"
+ },
+ "actions": [
+  {
+   "id": "change",
+   "label": "What changed recently?",
+   "group": "Ask",
+   "default": "\"Nothing that I know of. It was fine yesterday.\""
+  },
+  {
+   "id": "error",
+   "label": "Exact error message?",
+   "group": "Ask",
+   "default": "\"It just fails. No useful message.\""
+  },
+  {
+   "id": "others",
+   "label": "Who / what else is affected?",
+   "group": "Ask",
+   "default": "\"Just this one box as far as I know.\""
+  },
+  {
+   "id": "systemctl",
+   "label": "systemctl status <unit>",
+   "group": "systemd & logs",
+   "default": "● app.service: loaded (enabled), active (running) since 9 days ago."
+  },
+  {
+   "id": "journal",
+   "label": "journalctl -u <unit> / -xe",
+   "group": "systemd & logs",
+   "default": "Nothing beyond routine start/stop messages."
+  },
+  {
+   "id": "dmesg",
+   "label": "dmesg -T | tail",
+   "group": "systemd & logs",
+   "default": "No kernel warnings or errors."
+  },
+  {
+   "id": "df",
+   "label": "df -h && df -i",
+   "group": "Resources",
+   "default": "All filesystems below 60% space and 10% inodes."
+  },
+  {
+   "id": "proc",
+   "label": "top / free -m / lsof",
+   "group": "Resources",
+   "default": "Load 0.3, memory 35% used, swap unused. Nothing unusual holding files."
+  },
+  {
+   "id": "perms",
+   "label": "ls -l / namei -l / id",
+   "group": "Access",
+   "default": "Ownership and modes look sensible for the files involved."
+  },
+  {
+   "id": "selinux",
+   "label": "SELinux / AppArmor denials",
+   "group": "Access",
+   "default": "No recent AVC denials or AppArmor DENIED messages."
+  },
+  {
+   "id": "ss",
+   "label": "ss -tulpn (listening ports)",
+   "group": "Network",
+   "default": "Expected services listening on their expected ports, on 0.0.0.0/[::]."
+  },
+  {
+   "id": "ip",
+   "label": "ip a / ip route / ping",
+   "group": "Network",
+   "default": "Address, default route and gateway present. Pings to gateway and 1.1.1.1 succeed."
+  },
+  {
+   "id": "dig",
+   "label": "dig / getent hosts",
+   "group": "Network",
+   "default": "Names resolve correctly and quickly."
+  },
+  {
+   "id": "fw",
+   "label": "Firewall rules (nft / ufw / firewalld)",
+   "group": "Network",
+   "default": "Firewall allows the service ports involved."
+  },
+  {
+   "id": "history",
+   "label": "Package & shell history, crontab",
+   "group": "Config",
+   "default": "No package changes, edits or cron changes in the last two weeks."
+  }
+ ],
+ "diagnoses": {
+  "deleted_open": {
+   "name": "Deleted file still held open",
+   "cat": "fs"
+  },
+  "disk_full": {
+   "name": "Filesystem full",
+   "cat": "fs"
+  },
+  "nfs_hang": {
+   "name": "Hung NFS mount (D-state processes)",
+   "cat": "fs"
+  },
+  "fs_readonly": {
+   "name": "Filesystem remounted read-only after I/O errors",
+   "cat": "fs"
+  },
+  "dir_traverse": {
+   "name": "Missing execute (traverse) bit on parent directory",
+   "cat": "perm"
+  },
+  "selinux_context": {
+   "name": "Wrong SELinux file context",
+   "cat": "perm"
+  },
+  "ssh_perms": {
+   "name": "SSH refuses key: bad ~/.ssh permissions",
+   "cat": "perm"
+  },
+  "no_sudo": {
+   "name": "User not in sudoers / wheel group",
+   "cat": "perm"
+  },
+  "wrong_owner": {
+   "name": "Wrong file ownership",
+   "cat": "perm"
+  },
+  "not_enabled": {
+   "name": "Service not enabled at boot",
+   "cat": "svc"
+  },
+  "port_in_use": {
+   "name": "Port already in use by another service",
+   "cat": "svc"
+  },
+  "svc_segfault": {
+   "name": "Service crashing (segfault)",
+   "cat": "svc"
+  },
+  "bind_localhost": {
+   "name": "Service bound to localhost only",
+   "cat": "net"
+  },
+  "fw_block": {
+   "name": "Host firewall blocking the port",
+   "cat": "net"
+  },
+  "dns_resolver": {
+   "name": "Broken DNS resolver config",
+   "cat": "net"
+  },
+  "no_default_route": {
+   "name": "Missing default route",
+   "cat": "net"
+  },
+  "oom": {
+   "name": "OOM killer terminating process",
+   "cat": "proc"
+  },
+  "fd_limit": {
+   "name": "Open file descriptor limit (ulimit -n)",
+   "cat": "proc"
+  },
+  "swap_thrash": {
+   "name": "Swap thrashing",
+   "cat": "proc"
+  },
+  "fstab_bad": {
+   "name": "Bad /etc/fstab entry",
+   "cat": "boot"
+  },
+  "kernel_panic": {
+   "name": "Kernel panic after update",
+   "cat": "boot"
+  },
+  "cron_path": {
+   "name": "Cron's minimal PATH / environment",
+   "cat": "cfg"
+  },
+  "clock_wrong": {
+   "name": "System clock wrong (NTP not syncing)",
+   "cat": "cfg"
+  },
+  "crlf": {
+   "name": "Windows (CRLF) line endings in script",
+   "cat": "cfg"
+  }
+ },
+ "cases": [
+  {
+   "dx": "deleted_open",
+   "from": "Monitoring",
+   "subj": "Disk 100% but du can't find the space",
+   "body": "web01 / is at 100%. We deleted a huge log yesterday but df still says full, and du only adds up to 40%.",
+   "c": {
+    "df": "/dev/sda2  80G  80G  0  100% /",
+    "change": "\"I rm'd /var/log/app/access.log, it was ~45 GB.\"",
+    "proc": "lsof +L1 → app-worker  PID 2201  ...  /var/log/app/access.log (deleted)  48,318,201,856 bytes",
+    "systemctl": "app.service active (running) since 41 days ago.",
+    "journal": "app: write failed: No space left on device"
+   },
+   "key": [
+    "df",
+    "proc"
+   ],
+   "topics": [
+    "Filesystems",
+    "Processes"
+   ],
+   "why": "Deleting a file only removes its directory entry. The running app still has it open, so the blocks aren't freed until the handle closes.",
+   "lesson": "Truncate (': > file') instead of rm for active logs, or restart/reload the process holding it. Find these with 'lsof +L1'. Fix the logrotate config (copytruncate or postrotate reload)."
+  },
+  {
+   "dx": "dir_traverse",
+   "from": "Alex, developer",
+   "subj": "nginx 403 Forbidden on my new site",
+   "body": "I pointed an nginx server block at /home/alex/site and I get 403 Forbidden. The files are 644!",
+   "c": {
+    "perms": "namei -l /home/alex/site/index.html\n drwxr-xr-x root root /\n drwxr-xr-x root root home\n drwx------ alex alex alex\n drwxr-xr-x alex alex site\n -rw-r--r-- alex alex index.html",
+    "journal": "nginx: open() \"/home/alex/site/index.html\" failed (13: Permission denied)",
+    "selinux": "Ubuntu host: AppArmor in enforce mode for some profiles, no DENIED messages for nginx.",
+    "ss": "nginx listening on 0.0.0.0:80."
+   },
+   "key": [
+    "perms",
+    "journal"
+   ],
+   "topics": [
+    "Permissions"
+   ],
+   "why": "/home/alex is mode 700, so the nginx user (www-data) can't traverse into it, whatever the file modes say.",
+   "lesson": "To reach a file you need execute (x) on every parent directory. 'namei -l' shows the whole path. Better: serve from /var/www or /srv, not a home directory."
+  },
+  {
+   "dx": "selinux_context",
+   "from": "Rita, RHEL admin",
+   "subj": "httpd 403 after moving site files",
+   "body": "I moved our site from my home directory into /var/www/html with mv. Apache gives 403, but permissions are 644 and owned by apache.",
+   "c": {
+    "perms": "-rw-r--r--. apache apache  index.html. All parent directories 755.",
+    "selinux": "getenforce: Enforcing\nausearch -m AVC: denied { read } for comm=\"httpd\" name=\"index.html\" scontext=httpd_t tcontext=unconfined_u:object_r:user_home_t:s0",
+    "change": "\"I used mv instead of cp, if that matters?\"",
+    "journal": "httpd: (13)Permission denied: access to /index.html denied"
+   },
+   "key": [
+    "selinux",
+    "change"
+   ],
+   "topics": [
+    "SELinux",
+    "Permissions"
+   ],
+   "why": "mv keeps the original SELinux label (user_home_t), and httpd_t can't read that type. Classic permissions look fine.",
+   "lesson": "Run 'restorecon -Rv /var/www/html' (or semanage fcontext for custom paths). Check 'ls -Z' and the audit log. Don't 'setenforce 0' as the fix."
+  },
+  {
+   "dx": "not_enabled",
+   "from": "On-call",
+   "subj": "App down after patch reboot",
+   "body": "We rebooted app02 for kernel patching. Everything came back except our app. Starting it by hand works fine.",
+   "c": {
+    "systemctl": "● myapp.service - My App\n   Loaded: loaded (/etc/systemd/system/myapp.service; disabled; preset: disabled)\n   Active: inactive (dead)",
+    "history": "Two months ago: 'systemctl start myapp' run by deploy user. No 'enable'.",
+    "journal": "No entries for myapp.service since boot."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "topics": [
+    "systemd"
+   ],
+   "why": "The unit was started but never enabled, so nothing starts it at boot.",
+   "lesson": "'systemctl enable --now unit' both starts it and makes it start at boot. 'is-enabled' tells you. Make sure WantedBy= is set in [Install]."
+  },
+  {
+   "dx": "port_in_use",
+   "from": "Jo, web team",
+   "subj": "nginx won't start after install",
+   "body": "Installed nginx on the new box and it refuses to start.",
+   "c": {
+    "systemctl": "nginx.service: failed (Result: exit-code)",
+    "journal": "nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)",
+    "ss": "tcp LISTEN 0.0.0.0:80  users:((\"apache2\",pid=812))",
+    "history": "apt history: 'apt install php' pulled in apache2 and libapache2-mod-php as dependencies."
+   },
+   "key": [
+    "journal",
+    "ss"
+   ],
+   "topics": [
+    "systemd",
+    "Networking"
+   ],
+   "why": "Installing PHP pulled in Apache, which grabbed port 80 first.",
+   "lesson": "EADDRINUSE: find the owner with 'ss -tulpn' (or lsof -i :80). Stop/disable the other service, or install php-fpm instead of the Apache module."
+  },
+  {
+   "dx": "bind_localhost",
+   "from": "Data team",
+   "subj": "Can't connect to PostgreSQL from app server",
+   "body": "App server gets 'Connection refused' to db01:5432. psql works fine when we're logged into db01 itself.",
+   "c": {
+    "ss": "tcp LISTEN 127.0.0.1:5432  users:((\"postgres\",pid=1022))",
+    "fw": "firewalld public zone: services: ssh postgresql (5432/tcp allowed).",
+    "ip": "app → db01 ping OK.",
+    "error": "\"psql: error: connection to server at \"db01\" (10.0.4.20), port 5432 failed: Connection refused\""
+   },
+   "key": [
+    "ss",
+    "error"
+   ],
+   "topics": [
+    "Networking",
+    "Services"
+   ],
+   "why": "Postgres only listens on loopback (the listen_addresses default). The firewall is a red herring. 'Refused' means nothing is listening on that address.",
+   "lesson": "'Connection refused' = reached the host but no listener (or a REJECT rule). A timeout usually means a DROP firewall. Set listen_addresses, and allow the client in pg_hba.conf."
+  },
+  {
+   "dx": "fw_block",
+   "from": "Ben, QA",
+   "subj": "Can't reach new Grafana on :3000",
+   "body": "Grafana is running on mon01 and works with curl localhost:3000 on the box, but my browser times out.",
+   "c": {
+    "ss": "tcp LISTEN *:3000 users:((\"grafana\",pid=901))",
+    "fw": "firewall-cmd --list-all (public): services: cockpit dhcpv6-client ssh. ports: (none)",
+    "ip": "Ping from Ben's PC to mon01: OK.",
+    "error": "\"Browser: ERR_CONNECTION_TIMED_OUT\""
+   },
+   "key": [
+    "ss",
+    "fw"
+   ],
+   "topics": [
+    "Networking",
+    "Firewalls"
+   ],
+   "why": "Grafana is listening on all interfaces, but firewalld silently drops 3000/tcp.",
+   "lesson": "'firewall-cmd --permanent --add-port=3000/tcp && firewall-cmd --reload'. Timeout vs refused tells you a lot about where the block is."
+  },
+  {
+   "dx": "oom",
+   "from": "Search team",
+   "subj": "Elasticsearch keeps dying randomly",
+   "body": "Our search node's java process just disappears a few times a day. No error in the app log.",
+   "c": {
+    "dmesg": "Out of memory: Killed process 4121 (java) total-vm:18.2GB, anon-rss:7.8GB ... oom_score_adj 0",
+    "proc": "free -m: total 8000, used 7700. Swap: 0. JVM -Xmx7g on an 8 GB VM alongside other services.",
+    "systemctl": "elasticsearch.service: Main process exited, code=killed, status=9/KILL",
+    "journal": "App log just stops mid-line, no stack trace."
+   },
+   "key": [
+    "dmesg",
+    "systemctl"
+   ],
+   "topics": [
+    "Processes",
+    "Memory"
+   ],
+   "why": "The kernel OOM killer kills the JVM when the host runs out of memory: SIGKILL, so the app can't log anything.",
+   "lesson": "SIGKILL with no app error → check 'dmesg' / 'journalctl -k' for OOM. Right-size the heap (≈50% of RAM for ES), add RAM, or limit other services."
+  },
+  {
+   "dx": "fstab_bad",
+   "from": "Remote hands",
+   "subj": "Server boots to emergency mode",
+   "body": "After a reboot, file01 drops to 'You are in emergency mode' and asks for the root password.",
+   "c": {
+    "journal": "Timed out waiting for device /dev/disk/by-uuid/3f1c…a9.\nDependency failed for /data.\nDependency failed for Local File Systems.",
+    "change": "\"We replaced the data disk last week and copied everything over. Worked fine until the reboot.\"",
+    "history": "/etc/fstab: UUID=3f1c…a9 /data ext4 defaults 0 2   (blkid shows the new disk as UUID=88e0…41)"
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "topics": [
+    "Boot",
+    "Filesystems"
+   ],
+   "why": "fstab still points at the old disk's UUID. That mount is required, so boot falls back to emergency mode.",
+   "lesson": "After a disk swap, update fstab with the new UUID (blkid) and test with 'mount -a' / 'findmnt --verify' before rebooting. Use 'nofail' for non-critical mounts."
+  },
+  {
+   "dx": "cron_path",
+   "from": "Backup owner",
+   "subj": "Backup works by hand, not from cron",
+   "body": "backup.sh runs perfectly when I run it myself, but the nightly cron job never uploads anything.",
+   "c": {
+    "history": "crontab -l: 0 2 * * * /opt/scripts/backup.sh",
+    "journal": "CRON[3312]: (root) CMD (/opt/scripts/backup.sh)\nbackup.sh: line 14: aws: command not found",
+    "perms": "-rwxr-xr-x root root backup.sh. aws CLI installed at /usr/local/bin/aws.",
+    "error": "\"No error when I run it. It just works.\""
+   },
+   "key": [
+    "journal"
+   ],
+   "topics": [
+    "Cron",
+    "Shell scripting"
+   ],
+   "why": "Cron runs with a minimal PATH (/usr/bin:/bin) that doesn't include /usr/local/bin.",
+   "lesson": "In cron, use absolute paths or set PATH= at the top of the crontab/script. Send output to a log (>> /var/log/backup.log 2>&1) so failures are visible."
+  },
+  {
+   "dx": "dns_resolver",
+   "from": "Ops",
+   "subj": "apt update fails, 'Temporary failure resolving'",
+   "body": "build03 can't install packages: 'Temporary failure resolving archive.ubuntu.com'. It can ping 1.1.1.1 though.",
+   "c": {
+    "ip": "Default route via 10.0.0.1. ping 1.1.1.1: OK.",
+    "dig": "dig archive.ubuntu.com → ;; communication error to 10.0.0.53#53: timed out. ;; no servers could be reached",
+    "history": "Someone replaced the /etc/resolv.conf symlink with a static file: 'nameserver 10.0.0.53' (that DNS server was retired last month).",
+    "others": "\"Other build boxes are fine.\""
+   },
+   "key": [
+    "dig",
+    "history"
+   ],
+   "topics": [
+    "Networking",
+    "DNS"
+   ],
+   "why": "IP connectivity works but the hand-edited resolv.conf points at a retired DNS server.",
+   "lesson": "Ping by IP works but names fail = DNS. On systemd-resolved hosts, restore the resolv.conf symlink and set DNS in netplan/NetworkManager, not by hand."
+  },
+  {
+   "dx": "no_default_route",
+   "from": "Network team",
+   "subj": "VM can reach its subnet but nothing else",
+   "body": "web05 can talk to other hosts on 10.0.5.0/24 but nothing beyond it. Started after a netplan change.",
+   "c": {
+    "ip": "ip route:\n10.0.5.0/24 dev ens18 proto kernel scope link src 10.0.5.21\n(no default route)",
+    "history": "/etc/netplan/50-cloud-init.yaml edited yesterday: 'routes:' block deleted while removing an old static route.",
+    "dig": "dig fails: DNS server 10.0.0.53 is on another subnet."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "topics": [
+    "Networking",
+    "Routing"
+   ],
+   "why": "The edit removed the default route along with the old static route, so only the directly connected subnet is reachable.",
+   "lesson": "Local works, remote fails → check 'ip route' for a default. In netplan: routes: - to: default, via: <gw>. 'netplan try' rolls back automatically if you lock yourself out."
+  },
+  {
+   "dx": "ssh_perms",
+   "from": "CI pipeline",
+   "subj": "Deploy key suddenly rejected",
+   "body": "Our CI can't SSH to app01 as 'deploy' any more: Permission denied (publickey). The key hasn't changed.",
+   "c": {
+    "journal": "sshd: Authentication refused: bad ownership or modes for directory /home/deploy/.ssh",
+    "perms": "drwxrwxrwx deploy deploy /home/deploy/.ssh\n-rw-rw-rw- deploy deploy authorized_keys",
+    "change": "\"Someone ran chmod -R 777 in /home/deploy to 'fix' a permissions problem on Friday.\""
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "topics": [
+    "SSH",
+    "Permissions"
+   ],
+   "why": "sshd's StrictModes refuses to use keys when ~/.ssh or authorized_keys are writable by others.",
+   "lesson": "~/.ssh 700, authorized_keys 600, home not group/world-writable. Check sshd logs on the server side, because the client only ever says 'Permission denied'. And never chmod 777."
+  },
+  {
+   "dx": "nfs_hang",
+   "from": "Monitoring",
+   "subj": "Load average 60, CPU idle, df hangs",
+   "body": "app03 shows load average 60+, but CPU is mostly idle. Running df just hangs the terminal.",
+   "c": {
+    "proc": "top: 0.5% us, 0.3% sy, 98% id. 58 processes in state D (uninterruptible), all touching /mnt/shared.",
+    "dmesg": "nfs: server nas01 not responding, still trying (x400)",
+    "df": "df hangs (Ctrl-C does nothing). 'df -l' (local only) returns instantly, all fine.",
+    "others": "\"nas01 is being rebooted for a firmware upgrade.\""
+   },
+   "key": [
+    "proc",
+    "dmesg"
+   ],
+   "topics": [
+    "Filesystems",
+    "Processes",
+    "NFS"
+   ],
+   "why": "A hard-mounted NFS share whose server went away. Every process that touches it gets stuck in D state, which counts toward load average.",
+   "lesson": "Load = runnable + uninterruptible tasks, not just CPU. High load + idle CPU → look for D-state processes (I/O, NFS). Use 'df -l' to avoid hanging on network mounts."
+  },
+  {
+   "dx": "fd_limit",
+   "from": "API team",
+   "subj": "API errors under load: too many open files",
+   "body": "Our API starts throwing 500s at peak traffic, then recovers.",
+   "c": {
+    "journal": "api[2210]: accept4: Too many open files; retrying in 1s",
+    "proc": "ls /proc/2210/fd | wc -l → 1024. cat /proc/2210/limits → Max open files 1024 1024",
+    "systemctl": "api.service: no LimitNOFILE= set in unit.",
+    "change": "\"We raised the limit in /etc/security/limits.conf ages ago...\""
+   },
+   "key": [
+    "journal",
+    "proc"
+   ],
+   "topics": [
+    "Processes",
+    "systemd"
+   ],
+   "why": "The process hits its 1024 file-descriptor limit. limits.conf doesn't apply to systemd services (PAM sessions only).",
+   "lesson": "For systemd services, set LimitNOFILE= in the unit (or a drop-in), then daemon-reload and restart. Check the live value in /proc/<pid>/limits."
+  },
+  {
+   "dx": "clock_wrong",
+   "from": "Pat, sysadmin",
+   "subj": "apt: 'Release file is not valid yet'",
+   "body": "apt update fails on an old VM we just powered back on, and curl to HTTPS sites gives certificate errors.",
+   "c": {
+    "error": "\"E: Release file for http://archive... is not valid yet (invalid for another 412d 3h). Updates won't be applied.\"",
+    "systemctl": "chrony.service: inactive (dead), disabled.\ntimedatectl: System clock synchronized: no; Local time: 2025-10-11.",
+    "change": "\"Restored the VM from an old snapshot this morning.\""
+   },
+   "key": [
+    "error",
+    "systemctl"
+   ],
+   "topics": [
+    "Time",
+    "Package management"
+   ],
+   "why": "The restored VM's clock is over a year behind and NTP isn't running, so signatures and certificates look 'not yet valid'.",
+   "lesson": "'Not valid yet' errors and cert failures → check 'timedatectl'. Enable chrony/systemd-timesyncd. VMs restored from snapshots are the classic culprit."
+  },
+  {
+   "dx": "crlf",
+   "from": "Intern",
+   "subj": "Script: bad interpreter: No such file or directory",
+   "body": "My deploy script won't run. It says /bin/bash^M: bad interpreter. Bash is definitely installed!",
+   "c": {
+    "error": "\"-bash: ./deploy.sh: /bin/bash^M: bad interpreter: No such file or directory\"",
+    "change": "\"I wrote it in Notepad on my laptop and copied it up.\"",
+    "perms": "-rwxr-xr-x intern intern deploy.sh. file deploy.sh → Bourne-Again shell script, ASCII text, with CRLF line terminators."
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "topics": [
+    "Shell scripting"
+   ],
+   "why": "Windows CRLF line endings: the shebang line ends with \\r, so the kernel looks for an interpreter called 'bash\\r'.",
+   "lesson": "Fix with 'dos2unix deploy.sh' or: sed -i 's/\\r$//' deploy.sh. Set your editor or git (core.autocrlf / .gitattributes) to LF for scripts."
+  },
+  {
+   "dx": "fs_readonly",
+   "from": "Logging pipeline",
+   "subj": "'Read-only file system' errors on db02",
+   "body": "Postgres on db02 crashed and now nothing can write anywhere: 'Read-only file system'. Root even.",
+   "c": {
+    "dmesg": "blk_update_request: I/O error, dev sdb, sector 88123392\nEXT4-fs error (device sdb1): ... Remounting filesystem read-only",
+    "df": "/dev/sdb1 400G 210G 190G 53% /var/lib/postgresql (ro)",
+    "systemctl": "postgresql.service: failed. could not write to file \"pg_wal/xlogtemp\": Read-only file system",
+    "change": "\"Nothing changed. SMART alerts were in the inbox last week though.\""
+   },
+   "key": [
+    "dmesg"
+   ],
+   "topics": [
+    "Filesystems",
+    "Storage"
+   ],
+   "why": "The disk hit I/O errors, and ext4 (errors=remount-ro) switched the filesystem to read-only to protect the data.",
+   "lesson": "Sudden read-only filesystem → dmesg for I/O errors. Don't just remount rw: check SMART, fail over or restore, replace the disk, then run fsck while it's unmounted."
+  },
+  {
+   "dx": "no_sudo",
+   "from": "New team member",
+   "subj": "sudo says incident will be reported",
+   "body": "Trying to restart nginx on web02 and sudo says I'm not in the sudoers file and 'this incident will be reported'. Am I in trouble?",
+   "c": {
+    "perms": "id sam → uid=1007(sam) gid=1007(sam) groups=1007(sam)\n(on this RHEL host, admins are in 'wheel')",
+    "error": "\"sam is not in the sudoers file.  This incident will be reported.\"",
+    "others": "\"Everyone else on my team can sudo.\""
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "topics": [
+    "Permissions",
+    "User management"
+   ],
+   "why": "The account was never added to the admin group that sudoers trusts.",
+   "lesson": "'usermod -aG wheel sam' (Debian/Ubuntu: sudo group), then log out and back in. Use 'visudo' for any sudoers edits. Better still: grant only what's needed (e.g. systemctl restart nginx)."
+  }
+ ]
+}
