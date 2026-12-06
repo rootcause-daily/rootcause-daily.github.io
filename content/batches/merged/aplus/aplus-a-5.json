@@ -1,0 +1,288 @@
+{
+  "pack": "aplus",
+  "new_diagnoses": {
+    "apa_gpu_power": {"name": "Graphics card power connector not attached", "cat": "hw", "aka": ["gpu", "graphics card", "video card", "pcie power", "no signal", "8-pin"]},
+    "apa_display_cable": {"name": "Loose or damaged laptop display cable", "cat": "hw", "aka": ["display", "lcd", "screen", "flicker", "hinge", "lines"]},
+    "apa_low_brightness": {"name": "Brightness turned down / adaptive brightness", "cat": "os", "aka": ["dim", "brightness", "dark", "display", "screen"]},
+    "apa_hosts_file": {"name": "Tampered hosts file / proxy setting", "cat": "sec", "aka": ["hosts", "proxy", "redirect", "dns", "hijack", "browser"]},
+    "apa_separation_pad": {"name": "Worn separation pad (multi-feed)", "cat": "prn", "aka": ["paper", "jam", "double feed", "multiple sheets", "feed", "misfeed"]},
+    "apa_damp_paper": {"name": "Damp or curled paper stock", "cat": "prn", "aka": ["paper", "jam", "curl", "humidity", "wrinkled", "feed"]}
+  },
+  "cases": [
+    {
+      "dx": "backlight",
+      "from": "Petra, Logistics planner",
+      "subj": "Laptop picture fades out after twenty minutes",
+      "body": "My laptop starts normally, but after about twenty minutes the picture fades to almost black. If I shut it down and leave it for an hour, it's fine again for another twenty minutes. The external screen at my desk never has a problem.",
+      "c": {
+        "visual": "Once faded: a torch held at an angle shows the desktop clearly.",
+        "bios": "Left sitting in the UEFI setup screen: it fades after about 20 minutes as well.",
+        "swap": "Power and brightness settings reset to defaults, adaptive brightness off: still fades after about 20 minutes.",
+        "devmgr": "Graphics driver current. The user reinstalled it last week; no change."
+      },
+      "key": ["visual", "bios"],
+      "why": "The panel's backlight circuit is failing as it warms up. The image is still there under a torch, and it happens in the firmware setup screen too, so Windows, the driver and the brightness settings are ruled out.",
+      "lesson": "Faults that follow temperature or time-on are usually hardware. Reproduce outside Windows (firmware setup screen) to rule out software, then use the torch test.",
+      "topics": ["Hardware", "Laptops"]
+    },
+    {
+      "dx": "failing_drive",
+      "from": "Ahmed, Planning office",
+      "subj": "Blue screen KERNEL_DATA_INPAGE_ERROR a few times a week",
+      "body": "My desktop blue-screens with KERNEL_DATA_INPAGE_ERROR a few times a week, usually when I open big drawings. IT already swapped the RAM last month and it still happens.",
+      "c": {
+        "eventvwr": "System: BugCheck 0x0000007a (KERNEL_DATA_INPAGE_ERROR), parameter 2 = 0xc000009c (STATUS_DEVICE_DATA_ERROR). Also disk Event 7: 'The device, \\Device\\Harddisk0\\DR0, has a bad block.'",
+        "swap": "Memory test, 4 passes on the new RAM: no errors.",
+        "bios": "SMART status: Caution. Reallocated sectors 640, pending sectors 96.",
+        "change": "\"Nothing new. The PC is about six years old.\""
+      },
+      "key": ["eventvwr", "bios"],
+      "why": "Windows couldn't read paged data back from the drive because of bad sectors (status 0xC000009C), so it stopped with KERNEL_DATA_INPAGE_ERROR. The RAM tests clean; the drive is the cause.",
+      "lesson": "Stop 0x7A with 0xC000009C or 0xC000016A means Windows couldn't read paged data from disk. Check the drive (SMART, bad-block events) before replacing more RAM.",
+      "topics": ["Hardware", "Storage"]
+    },
+    {
+      "dx": "failing_drive",
+      "from": "Mia, Field sales (laptop)",
+      "subj": "Laptop super sluggish since it slid off the car seat",
+      "body": "My laptop slid off the passenger seat when I braked on Tuesday. It still starts, but it takes 15 minutes to get to the desktop and Outlook keeps going 'Not Responding'. I think I picked up a virus at a client's office.",
+      "c": {
+        "av": "Full scan took 9 hours: no threats found.",
+        "taskmgr": "Disk 0 (C:) 100% active time, average response time 4,800 ms, transfer rate under 1 MB/s. CPU 4%.",
+        "bios": "SMART status: Bad. Reallocated sectors 3,800. G-sense error rate 41 (0 in last month's inventory report).",
+        "msinfo": "Storage: 1 TB 2.5-inch 5400 rpm hard drive (not an SSD)."
+      },
+      "key": ["taskmgr", "bios"],
+      "why": "The drop damaged the laptop's mechanical hard drive. It is remapping thousands of sectors and retrying reads, which makes everything crawl. The shock counter (G-sense) confirms the impact.",
+      "lesson": "Mechanical drives hate shocks, especially while running. After a drop: check SMART (reallocated sectors, G-sense), back up immediately, and replace the drive, ideally with an SSD.",
+      "topics": ["Hardware", "Storage"],
+      "near": {"browser_hijack": "The slowness is real, but scans are clean. What changed on Tuesday?"}
+    },
+    {
+      "dx": "video_port",
+      "from": "Training lab, safety induction",
+      "subj": "VR headset lights up but the software can't find its display",
+      "body": "Our new VR rig for the safety induction: the headset's light comes on and the controllers pair, but the VR software says it can't find the headset display. The trainer moved the PC to the other side of the room yesterday.",
+      "c": {
+        "visual": "The headset's DisplayPort lead is in the DisplayPort socket on the motherboard's rear I/O. On the graphics card below, only the desk monitor is connected.",
+        "devmgr": "The headset's USB devices (cameras, audio, sensors) are present and working. Display adapters: NVIDIA GeForce RTX 4070 only.",
+        "change": "\"When we moved it, I unplugged everything and plugged it back wherever it fitted.\"",
+        "multimeter": "PSU and the card's auxiliary power connector fine; the desk monitor on the card works normally."
+      },
+      "key": ["visual", "devmgr"],
+      "why": "The headset's video lead went into the motherboard's output, which is inactive because the integrated graphics is disabled. Its USB side is fine, which is why the light and controllers work.",
+      "lesson": "Headsets, like monitors, must connect to the graphics card's outputs. Split symptoms (USB parts fine, no picture) point to the video connection specifically.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "video_port",
+      "from": "Esports club, Northfield College",
+      "subj": "144 Hz monitor stuck at 60 Hz on one lab PC",
+      "body": "On one of the lab PCs, the 144 Hz monitor only offers 60 Hz in Windows display settings. The same monitor model on the other nine PCs runs at 144 Hz. Students say games feel 'floaty' on that one.",
+      "c": {
+        "devmgr": "Advanced display settings: 'Display 1: Connected to Intel(R) UHD Graphics 730', 2560x1440, refresh rate options: 60 Hz only.",
+        "visual": "An HDMI cable goes into the motherboard's HDMI socket (HDMI 1.4 according to the board manual). On the other nine PCs, a DisplayPort cable goes to the NVIDIA card.",
+        "taskmgr": "In a game: GPU 0 Intel UHD Graphics 730 at 100%, GPU 1 NVIDIA GeForce RTX 3060 at 0%.",
+        "swap": "Monitor swapped with a working PC's monitor: still 60 Hz on this PC."
+      },
+      "key": ["devmgr", "visual"],
+      "why": "This monitor is connected to the motherboard's HDMI 1.4 output, driven by the integrated Intel graphics, which can't carry 144 Hz at 1440p. The NVIDIA card is idle.",
+      "lesson": "When one machine behaves differently from identical neighbours, compare the physical connections. Advanced display settings show which adapter each monitor is connected to.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "airplane_mode",
+      "from": "Oscar, Board room",
+      "subj": "Can't cast to the board-room screen, internet works fine",
+      "body": "I'm trying to present on the wireless screen in the board room, but 'Cast' finds nothing at all. My email and Teams work fine, so the network is OK. Colleagues cast from their laptops without a problem.",
+      "c": {
+        "ipconfig": "Ethernet (through the dock): 10.10.4.55, connected. Wireless LAN adapter Wi-Fi: Media disconnected.",
+        "visual": "Quick settings: the Airplane mode tile is on and the Wi-Fi tile is greyed out.",
+        "change": "\"I always use the dock in the office. Last time I used Wi-Fi was on the train back from the airport.\"",
+        "devmgr": "Wi-Fi adapter working properly. dxdiag: Miracast: Available, with HDCP."
+      },
+      "key": ["ipconfig", "visual"],
+      "why": "Airplane mode has been on since the trip. The wired dock connection hides it, but casting to a wireless display needs the Wi-Fi radio.",
+      "lesson": "A working wired connection doesn't prove the radios are on. Screen casting, Bluetooth and Wi-Fi Direct all need the radios that airplane mode switches off.",
+      "topics": ["Networking", "Mobile Devices"]
+    },
+    {
+      "dx": "airplane_mode",
+      "from": "Elena, Regional sales",
+      "subj": "Laptop can't find my phone's hotspot on the road",
+      "body": "I'm working from a client's car park and my laptop can't see my phone's hotspot at all. It worked yesterday at the hotel. I've restarted the laptop twice and turned its Wi-Fi off and on.",
+      "c": {
+        "ipconfig": "Laptop: netsh wlan show networks lists four nearby networks (the client's office and a café). The phone's hotspot is not among them.",
+        "visual": "Phone status bar: plane icon. In the phone's settings the hotspot toggle is greyed out.",
+        "symptom": "\"I turned something on overnight at the hotel so the phone wouldn't buzz.\"",
+        "devmgr": "Laptop Wi-Fi adapter working properly."
+      },
+      "key": ["visual", "symptom"],
+      "why": "The phone is still in airplane mode from the night before, so it has no mobile data and can't run a hotspot. The laptop sees other networks, so its Wi-Fi is fine.",
+      "lesson": "Check both ends. A hotspot needs the phone's cellular data and Wi-Fi radio on. If the laptop sees other networks, the fault is on the phone side; for quiet nights, use Do Not Disturb instead.",
+      "topics": ["Mobile Devices", "Networking"]
+    },
+    {
+      "dx": "monitor_input",
+      "from": "Theo, Finance analyst",
+      "subj": "My desktop picture keeps vanishing every so often",
+      "body": "I use the big monitor with my desktop. Every so often the picture vanishes, a 'USB-C' label pops up for a second, then it's black. Pressing a monitor button brings my desktop back. My personal laptop also sits on the desk connected to the monitor to charge.",
+      "c": {
+        "visual": "Monitor menu: 'Auto input select: On'. The desktop uses DisplayPort; the laptop is connected to the monitor's USB-C socket for charging, lid closed.",
+        "change": "\"I started charging my laptop from the monitor's USB-C last week to save a socket.\"",
+        "eventvwr": "Desktop: no errors when the picture goes; a remote session shows Windows carrying on normally.",
+        "swap": "Laptop left unplugged for a day: no black-outs."
+      },
+      "key": ["visual", "change"],
+      "why": "The closed laptop wakes briefly in the background and sends video over USB-C. With auto input select on, the monitor jumps to the USB-C source and the desktop's picture disappears.",
+      "lesson": "Auto input select is handy on hot desks, but with two sources connected it can jump to the wrong one. Set the input manually, or stop the second source sending video.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "power_cable",
+      "from": "Pam, Daycare centre office",
+      "subj": "Office PC turns off when the cleaner vacuums the hall",
+      "body": "Our office PC turns itself off when the cleaner uses the vacuum in the hall, and sometimes randomly in the afternoon. The plug feels a bit warm and loose in the wall. It's an old building.",
+      "c": {
+        "visual": "With the PC unplugged: the wall socket's faceplate is discoloured brown around one pin hole, and that pin on the PC's plug is pitted. The plug sits loosely in the socket.",
+        "multimeter": "A lamp in the same socket flickers when the vacuum on the hall circuit starts. Sockets on the other wall are steady.",
+        "eventvwr": "Event 41 Kernel-Power, BugcheckCode 0, at the times the vacuum was in use.",
+        "swap": "PC moved to an undamaged socket on another wall, with a new power cord: no shutdowns for a week."
+      },
+      "key": ["visual", "swap"],
+      "why": "The worn, overheated wall socket has loose contacts. Under extra load on the circuit the connection drops out and the PC loses power. The scorch marks show it has been arcing.",
+      "lesson": "Scorch marks, warmth or a loose fit at a wall socket are a fire hazard: stop using it and call an electrician rather than repairing it yourself. Replace the damaged plug/cord too.",
+      "topics": ["Hardware", "Operational Procedures"]
+    },
+    {
+      "dx": "screen_protector",
+      "from": "Hugo, Delivery driver",
+      "subj": "Phone cracked and half the keyboard is dead",
+      "body": "I dropped my work phone in the depot and now there's a big crack across the screen. The top half works, but taps along the crack and below it barely register. Do I need a new phone?",
+      "c": {
+        "visual": "With a torch at an angle: the crack is in the tempered-glass protector only, and the shards along it have lifted slightly. The phone's own glass looks intact through the gaps.",
+        "safemode": "Protector peeled off carefully: phone glass unmarked. Touch test: every point registers.",
+        "change": "\"It's in the rugged case with the protector the company fitted.\"",
+        "symptom": "\"The picture looks perfect, it's just the touch.\""
+      },
+      "key": ["visual", "safemode"],
+      "why": "Only the screen protector cracked. Its lifted shards leave air gaps over the touch sensor, so taps there don't register. The phone's own glass and digitizer are fine.",
+      "lesson": "Check whether a crack is in the protector or the device glass before quoting a screen replacement: peel off the protector and test. A protector that cracks has done its job.",
+      "topics": ["Mobile Devices"],
+      "near": {"digitizer": "Close, but look carefully at which layer of glass actually broke."}
+    },
+    {
+      "dx": "wifi_interference",
+      "from": "Lucy, home office (new house)",
+      "subj": "Desktop Wi-Fi terrible since we moved house",
+      "body": "Since we moved, my desktop's internet is painfully slow and drops several times an hour. The router is only in the next room. My laptop on the same desk is perfect.",
+      "c": {
+        "visual": "The PCIe Wi-Fi card at the back of the PC has two bare antenna connectors. The two screw-on antennas are still in the removal box.",
+        "ipconfig": "Desktop: Signal 18%, Rssi -86, Band 2.4 GHz, Receive rate 6 Mbps. Laptop on the same desk: Rssi -48.",
+        "devmgr": "Wireless adapter working properly, current driver.",
+        "swap": "Antennas screwed back on: Rssi -50, Band 5 GHz, Receive rate 866.7 Mbps."
+      },
+      "key": ["visual", "ipconfig"],
+      "why": "The Wi-Fi card's external antennas were removed for the move and never refitted, so the desktop has a very weak signal even next to the router.",
+      "lesson": "Weak signal on one device only, close to the access point: check that device's antenna path (external antennas, or laptop antenna leads after a screen repair) before blaming interference or the AP.",
+      "topics": ["Networking", "Hardware"]
+    },
+    {
+      "dx": "browser_extension",
+      "from": "Greta, Purchasing",
+      "subj": "Supplier portal rejects my orders as 'invalid'",
+      "body": "When I submit an order on our supplier portal it says 'Invalid value in Vendor reference' even though I typed it correctly. When I look again before submitting, the field sometimes has my email address in it! Colleagues can submit the same order fine.",
+      "c": {
+        "change": "\"IT moved us to the new company password manager add-on last week.\"",
+        "swap": "Same order in an InPrivate window: submits first time.",
+        "others": "\"The two colleagues who haven't got the new add-on yet have no problem.\"",
+        "symptom": "\"The field gets a coloured highlight just after the page loads, before I've clicked anything.\"",
+        "av": "Full scan: no threats found."
+      },
+      "key": ["swap", "others"],
+      "why": "The password manager extension mistakes the 'Vendor reference' field for a username field and autofills her email address into it, so the portal rejects the order.",
+      "lesson": "Fields that fill themselves = an autofill tool. Confirm in a private window, then turn off autofill for that site or that field.",
+      "topics": ["Software Troubleshooting"]
+    },
+    {
+      "dx": "sys_files",
+      "from": "Kwame, Lab technician",
+      "subj": "Programs and Features 'cannot be found' since the AV update",
+      "body": "When I open Programs and Features to uninstall something, I get 'Windows cannot find C:\\Windows\\System32\\appwiz.cpl. Make sure you typed the name correctly'. Sound in Control Panel does the same. It started the day our antivirus had a big update.",
+      "c": {
+        "av": "Quarantine log: appwiz.cpl and mmsys.cpl from C:\\Windows\\System32 quarantined as 'Heur.Generic' on the day of the definition update. The vendor has since published a false-positive notice.",
+        "safemode": "sfc /scannow -> 'found corrupt files but was unable to fix some of them.' DISM /Online /Cleanup-Image /RestoreHealth -> completed successfully. sfc /scannow again -> 'found corrupt files and successfully repaired them.' Both applets open.",
+        "others": "\"Three other lab PCs with the same antivirus show the same message.\"",
+        "eventvwr": "No crash events; the files are simply missing."
+      },
+      "key": ["av", "safemode"],
+      "why": "A false positive in the antivirus update quarantined two Windows system files. DISM repaired the component store and sfc then restored the missing files.",
+      "lesson": "Missing Windows files can be restored with DISM + sfc. If an antivirus quarantined system files, confirm the false positive with the vendor and get fixed definitions before restoring, or it will happen again.",
+      "topics": ["Operating Systems", "Security"]
+    },
+    {
+      "dx": "fuser",
+      "from": "Library print station",
+      "subj": "Left half of every page smudges, right half is crisp",
+      "body": "On the library's laser printer, the left half of every page smudges if you touch it while the right half is crisp. It started after somebody cleared a jam with a pair of scissors. Yes, really.",
+      "c": {
+        "visual": "With the printer cooled down: the fuser's pressure roller has a gouge, and its rubber is torn and flattened along the left half.",
+        "swap": "New toner cartridge: no change.",
+        "devmgr": "Paper type set to 'Plain', matching the paper loaded.",
+        "others": "\"All jobs, all users, all trays.\""
+      },
+      "key": ["visual", "swap"],
+      "why": "The scissors damaged the fuser's pressure roller. Without even pressure on the left half, the toner there isn't fused and smudges.",
+      "lesson": "Fusing needs heat AND pressure. Toner that rubs off in a band or on one half of the page points to damaged fuser rollers. Never clear jams with sharp tools; use the release levers and let the fuser cool.",
+      "topics": ["Printers"]
+    },
+    {
+      "dx": "pickup_roller",
+      "from": "Warehouse dispatch desk",
+      "subj": "Packing slips get stuck half pulled in at an angle",
+      "body": "Our dispatch printer keeps stopping with a sheet sticking out of the tray area at an angle, half pulled in and crinkled at the front. It's worse in the afternoon rush when it prints non-stop. The warehouse is pretty damp in winter.",
+      "c": {
+        "swap": "Paper from a sealed ream kept in the dry office for a week: same problem.",
+        "visual": "Tray 1 pickup roller: rubber cracked across its width with a flat, hardened spot. The separation pad is fine.",
+        "symptom": "\"It only ever takes one sheet at a time, never two stuck together.\"",
+        "change": "\"It's printed about 300,000 pages. Nothing inside has ever been replaced.\""
+      },
+      "key": ["visual", "swap"],
+      "why": "The pickup roller is cracked and flat-spotted, so it grips unevenly and pulls sheets in crooked and only partway. Dry paper didn't help, so damp stock isn't the cause.",
+      "lesson": "Rule out the paper first (dry, fresh, correct weight). If the problem stays, inspect the pickup roller: cracked or flat-spotted rubber grips unevenly and leaves sheets crooked or half-fed.",
+      "topics": ["Printers"]
+    },
+    {
+      "dx": "dns_hijack",
+      "from": "Nico, Accounting firm",
+      "subj": "Pop-ups came back after we cleaned the infected PC",
+      "body": "Last week the reception PC got a trojan and we cleaned it. Since then all five PCs, plus visitors on our guest Wi-Fi, get pop-up adverts on news sites and some search results open odd shopping pages. We've scanned everything twice.",
+      "c": {
+        "av": "All five PCs: no threats. Reception PC's quarantine log from last week: a trojan with a module that tries default router passwords.",
+        "ipconfig": "All PCs: DNS server 198.51.100.200 from DHCP. Until last week the DNS server was the router itself, 192.168.10.1.",
+        "visual": "Router admin password: still the default. DHCP DNS setting changed on the day of the infection.",
+        "others": "\"Even visitors' phones on the guest Wi-Fi see it.\""
+      },
+      "key": ["ipconfig", "av"],
+      "why": "Before it was removed, the trojan logged in to the router with the default password and changed the DNS server handed out by DHCP. Cleaning the PC didn't undo the router change.",
+      "lesson": "Malware can change things outside the infected PC. After an incident, check the router's DNS and DHCP settings and change default passwords, or the 'cleaned' network stays compromised.",
+      "topics": ["Security", "Networking"]
+    },
+    {
+      "dx": "dns_hijack",
+      "from": "Yara, Design agency",
+      "subj": "My laptop is the only one in the office that's normal",
+      "body": "Everyone else in our little office complains that Google and our bank show 'not secure' warnings and odd pop-ups, but my laptop is fine on the same Wi-Fi. They think my laptop is magic. Should I be worried?",
+      "c": {
+        "ipconfig": "Yara's laptop: DNS set manually to 192.0.2.53, her ISP's resolver, from when she was troubleshooting at home. A colleague's laptop: DNS 203.0.113.66, handed out by DHCP.",
+        "visual": "Office router admin page: DHCP DNS set to 203.0.113.66. Admin password is 'password'.",
+        "av": "Two colleagues' laptops scanned: clean.",
+        "others": "\"Everyone except Yara, on Windows laptops and Macs.\""
+      },
+      "key": ["ipconfig", "others"],
+      "why": "The office router's DHCP is handing out a rogue DNS server. Yara's laptop ignores it because she set her DNS server manually, so she's the only one unaffected.",
+      "lesson": "The odd one out is a clue: compare a working device with a failing one (ipconfig /all). If the working one uses different DNS, look at what the network hands out.",
+      "topics": ["Security", "Networking"]
+    }
+  ]
+}
