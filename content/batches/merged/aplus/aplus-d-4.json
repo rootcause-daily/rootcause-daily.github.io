@@ -1,0 +1,481 @@
+{
+ "pack": "aplus",
+ "new_diagnoses": {
+  "apd_cpu_power": {
+   "name": "CPU power cable (EPS 12 V) not connected",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "eps",
+    "8-pin",
+    "no post",
+    "power"
+   ]
+  },
+  "apd_cpu_bios": {
+   "name": "BIOS too old for the installed CPU",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "bios update",
+    "no post",
+    "compatibility"
+   ]
+  },
+  "apd_gpu_power": {
+   "name": "Graphics card power cable not connected",
+   "cat": "hw",
+   "aka": [
+    "gpu",
+    "graphics card",
+    "video card",
+    "pcie power",
+    "no signal"
+   ]
+  },
+  "apd_notification_spam": {
+   "name": "Browser notification spam (site permission)",
+   "cat": "sec",
+   "aka": [
+    "pop-ups",
+    "notifications",
+    "browser",
+    "alerts",
+    "fake warnings"
+   ]
+  },
+  "apd_stylus": {
+   "name": "Stylus battery dead or pen not paired",
+   "cat": "mob",
+   "aka": [
+    "pen",
+    "stylus",
+    "touch",
+    "bluetooth"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "cpu_failed",
+   "from": "Phil, Facilities office",
+   "subj": "Badge PC beeps five times, blank screen",
+   "body": "The old PC that runs our door badge software beeps five times when it's switched on and the monitor stays blank. It was fine on Friday.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "safemode": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "post": "Five short beeps, then silence. No video. Sticker on the board: AMI BIOS.",
+    "visual": "Some dust on the heatsink, nothing serious. No swollen capacitors. CPU power connector seated.",
+    "swap": "Reseat and swap the RAM: same five beeps. CPU from an identical retired PC in storage: one short beep, boots to Windows.",
+    "symptom": "\"Always five. I counted every time.\"",
+    "bios": "No video, can't enter setup."
+   },
+   "key": [
+    "post",
+    "swap"
+   ],
+   "why": "On AMI BIOS, five short beeps means a processor error. RAM changes don't help, and a CPU from an identical machine brings it straight back.",
+   "lesson": "Count the beeps and look up the code for that BIOS vendor or OEM: the same count means different things on AMI, Award/Phoenix, Dell or HP. Then confirm with a swap.",
+   "topics": [
+    "Hardware",
+    "CPU",
+    "POST"
+   ]
+  },
+  {
+   "dx": "video_cable",
+   "from": "Office manager, Meeting room B",
+   "subj": "Projector in room B cuts out during meetings",
+   "body": "The projector keeps losing the laptop picture during presentations. Sometimes it's fine for an hour. People blame the laptops, but every laptop does it.",
+   "c": {
+    "others": "\"Every laptop, every meeting, but only in room B.\"",
+    "symptom": "\"Moving the chair at the end of the table sometimes brings it back.\"",
+    "visual": "The cable runs from the wall plate across the floor under the carpet runner, where chairs roll over it. Its jacket is flattened in one spot.",
+    "swap": "Temporary cable run along the wall to the projector: no dropouts over a full day of meetings."
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "Chairs rolling over the cable under the runner have damaged it, so the signal drops whenever it's flexed. Every laptop shares that cable.",
+   "lesson": "If every source device fails in one place, test what they share: the cable run, wall plate and display. Protect floor cables with proper cable covers.",
+   "topics": [
+    "Hardware",
+    "Displays",
+    "Troubleshooting methodology"
+   ]
+  },
+  {
+   "dx": "touch_calibration",
+   "from": "Mr. Okafor, Room 12",
+   "subj": "Whiteboard pen writes away from where I touch",
+   "body": "Since the cleaners moved the trolley under the projector, when I write on the interactive whiteboard the ink appears a hand's width to the right of my pen. It used to be spot on.",
+   "c": {
+    "visual": "The short-throw projector's arm has been knocked: the projected image has shifted right and is slightly tilted on the board.",
+    "symptom": "\"It's off everywhere, worse on the right side.\"",
+    "devmgr": "Whiteboard USB device working properly; its software is up to date.",
+    "others": "\"Room 11's board is fine.\""
+   },
+   "key": [
+    "visual",
+    "symptom"
+   ],
+   "why": "Interactive whiteboards map touch to the projected image. The projector moved, so the image no longer lines up with the saved touch mapping. Re-run the board's orientation/calibration.",
+   "lesson": "Whenever a projector or touch surface moves, re-run the alignment/calibration so touch and image line up again.",
+   "topics": [
+    "Hardware",
+    "Touchscreens"
+   ]
+  },
+  {
+   "dx": "wifi_driver",
+   "from": "Alicia, Home user (family PC)",
+   "subj": "Teenager's desktop can't get online",
+   "body": "My son's desktop says no internet. It has a little wireless card in the back. Everything else in the house is online. He swears he didn't touch anything.",
+   "c": {
+    "devmgr": "Network adapters: 'PCIe Wi-Fi 6 card' with a down-arrow icon: 'This device is disabled. (Code 22)'.",
+    "ipconfig": "Only 'Bluetooth Network Connection: Media disconnected' listed.",
+    "visual": "Antennas attached, card seated.",
+    "change": "\"Oh. His dad might have changed something in the settings during exam week...\""
+   },
+   "key": [
+    "devmgr",
+    "ipconfig"
+   ],
+   "why": "Someone with admin rights disabled the Wi-Fi card in Device Manager. The card and router are fine; enable the device.",
+   "lesson": "A down arrow in Device Manager means the device was disabled on purpose, not broken. For screen-time limits, use parental controls or router schedules instead.",
+   "topics": [
+    "Networking",
+    "Operating Systems"
+   ]
+  },
+  {
+   "dx": "bootloader",
+   "from": "Bruno, Small-business owner",
+   "subj": "PC says no bootable device after I tidied my drive",
+   "body": "I used a free partition app to tidy my drive and wiped a tiny 100 MB partition that had nothing useful in it. Now the PC goes into the BIOS screen by itself and says there's no bootable device.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "bios": "NVMe SSD detected, SMART OK. UEFI boot list: no 'Windows Boot Manager' entry, only 'UEFI: Network'.",
+    "change": "\"The tiny partition said FAT32, so I formatted it and put some photos on it.\"",
+    "safemode": "WinRE (USB) Command Prompt: diskpart shows the 100 MB FAT32 EFI system partition holds only a 'Photos' folder; C:\\Windows intact. bcdboot C:\\Windows /s S: /f UEFI recreates the boot files and the PC starts.",
+    "post": "POST OK, then straight into BIOS setup: no boot device."
+   },
+   "key": [
+    "bios",
+    "change",
+    "safemode"
+   ],
+   "why": "The 100 MB FAT32 partition was the EFI System Partition holding the boot manager and BCD. Formatting it removed them; bcdboot puts them back.",
+   "lesson": "Never format the EFI System Partition: it holds the Windows boot manager and BCD. bcdboot rebuilds it from C:\\Windows.",
+   "topics": [
+    "Operating Systems",
+    "Boot process",
+    "Storage"
+   ]
+  },
+  {
+   "dx": "paper_type",
+   "from": "Dispatch desk",
+   "subj": "Shipping labels: print rubs off, some wrap inside",
+   "body": "Address labels printed on our laser come out with print that wipes off with a thumb, and two label sheets wrapped round inside the printer last week. Invoices are fine.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "change": "\"IT rolled out a new printer driver on Monday.\"",
+    "visual": "The new driver's preset for the label tray: Paper Type 'Plain'. The old driver had 'Labels' saved.",
+    "swap": "Type set to 'Labels': print bonded, no wraps over 200 sheets."
+   },
+   "key": [
+    "change",
+    "visual"
+   ],
+   "why": "The new driver dropped the saved Labels preset, so label sheets are printed with plain-paper settings: poor fusing and sheets wrapping.",
+   "lesson": "Driver redeployments can reset saved presets. Labels need the Labels setting, and only laser-rated label sheets should go through a laser printer.",
+   "topics": [
+    "Printers",
+    "Laser"
+   ]
+  },
+  {
+   "dx": "digitizer",
+   "from": "Ms. Ortiz, Year 6 teacher",
+   "subj": "Student laptop: taps do nothing in one stripe",
+   "body": "One of our touch laptops won't respond to taps in a narrow vertical stripe near the middle. The trackpad works fine. The student says they didn't drop it.",
+   "c": {
+    "visual": "A pressure mark in the glass where a pencil was shut in the lid; matching pencil mark on the keyboard deck. The picture is perfect.",
+    "safemode": "Safe Mode, Paint: same dead vertical stripe when drawing with a finger.",
+    "devmgr": "HID-compliant touch screen present and working properly.",
+    "change": "\"Lids were closed in a hurry at the end of Tuesday's lesson.\""
+   },
+   "key": [
+    "visual",
+    "safemode"
+   ],
+   "why": "Closing the lid on a pencil crushed part of the touch layer. The image is fine but touch is dead in that stripe, even in Safe Mode.",
+   "lesson": "Display fine + touch dead in a line or area = digitizer damage. Check for pressure marks; closing a laptop on an object is a common cause.",
+   "topics": [
+    "Hardware",
+    "Laptops",
+    "Touchscreens"
+   ]
+  },
+  {
+   "dx": "startup_bloat",
+   "from": "Ines, Design agency (Mac)",
+   "subj": "MacBook spins the beach ball after login",
+   "body": "After I log in to my MacBook I get the spinning beach ball for a few minutes. Apps bounce in the Dock forever. Once it calms down it's fine.",
+   "c": {
+    "visual": "System Settings > General > Login Items: 14 apps under 'Open at Login', plus several more under 'Allow in the Background'.",
+    "taskmgr": "Activity Monitor (Task Manager is Windows-only): just after login, CPU and disk are dominated by two cloud drives, a font manager, three app updaters, chat, a screenshot tool and a VPN.",
+    "msinfo": "About This Mac: 16 GB memory, 512 GB SSD with 180 GB free.",
+    "safemode": "macOS Safe Mode (login items don't open automatically): desktop usable in about 20 seconds.",
+    "devmgr": "Not applicable on macOS.",
+    "eventvwr": "Not applicable on macOS."
+   },
+   "key": [
+    "visual",
+    "safemode"
+   ],
+   "why": "Too many login items open at once after sign-in. Safe Mode, which skips them, is fast, and there's plenty of memory and disk space.",
+   "lesson": "On macOS the startup list is System Settings > General > Login Items. Safe Mode skips login items, so it isolates them like a clean boot on Windows.",
+   "topics": [
+    "Operating Systems",
+    "macOS",
+    "Performance"
+   ]
+  },
+  {
+   "dx": "tech_scam",
+   "from": "Olga, Payroll",
+   "subj": "IT called me about email problems, was that you?",
+   "body": "Someone from 'IT' called about the flood of junk in my inbox this morning and asked me to open Quick Assist and read them a code. I did. Then I remembered you always use tickets.",
+   "c": {
+    "symptom": "\"First I got hundreds of sign-up emails, then the call came 10 minutes later. He knew my manager's name.\"",
+    "eventvwr": "Quick Assist session 09:41-09:58. During it: a file downloaded to C:\\Users\\Public and a new scheduled task created.",
+    "others": "\"Two colleagues got the same call but hung up.\"",
+    "taskmgr": "Scheduled task 'OneSyncUpdate' runs an unknown file from C:\\Users\\Public at logon."
+   },
+   "key": [
+    "symptom",
+    "eventvwr"
+   ],
+   "why": "A vishing attack posing as internal IT: an email flood created a reason to call, then the attacker got in through Quick Assist and planted a persistent task.",
+   "lesson": "Email bombing followed by an 'IT' call is a known pattern. Verify callers through a known number or ticket, never give remote-help codes to unsolicited callers, and isolate the PC and report it.",
+   "topics": [
+    "Security",
+    "Social engineering"
+   ]
+  },
+  {
+   "dx": "gpu_failed",
+   "from": "Yvonne, Engineering office",
+   "subj": "Second screen dead and everything feels sluggish",
+   "body": "Since Monday my CAD workstation only drives one of my two monitors, the drawings are sluggish to rotate, and the resolution looks wrong.",
+   "c": {
+    "devmgr": "Display adapters: 'NVIDIA RTX A2000' with a yellow warning: 'Windows has stopped this device because it has reported problems. (Code 43)'.",
+    "swap": "Driver removed and reinstalled (two versions): still Code 43. Card moved to a test PC: Code 43 there too. Spare card in this PC: both monitors, full resolution.",
+    "change": "\"IT pushed Windows updates at the weekend.\"",
+    "eventvwr": "Saturday: monthly cumulative update installed. No driver updates in the history."
+   },
+   "key": [
+    "devmgr",
+    "swap"
+   ],
+   "why": "Code 43 means the device reported a problem to Windows. It survives driver reinstalls and follows the card into another PC, so the card has failed. The weekend update is a coincidence.",
+   "lesson": "Device Manager Code 43: reinstall the driver once; if Code 43 follows the device to another PC, the hardware is faulty.",
+   "topics": [
+    "Hardware",
+    "Video cards",
+    "Device Manager"
+   ],
+   "near": {
+    "bad_driver": "Code 43 often looks like a driver problem. What happened in the other PC?"
+   }
+  },
+  {
+   "dx": "touch_calibration",
+   "from": "Jules, Illustrator",
+   "subj": "Pen line drifts away from the tip near the edges",
+   "body": "When I draw in the middle of the screen the line is right under the pen tip. Near the edges and corners it's a few millimetres off, so outlines don't close.",
+   "c": {
+    "symptom": "\"It's been like that since I got the laptop. I just always drew in the middle.\"",
+    "devmgr": "Pen and touch drivers working properly, latest firmware.",
+    "visual": "Drawing a grid with the pen: the gap grows smoothly toward the edges, the same pattern on both sides. No dead spots. Protector removed: same result.",
+    "swap": "New pen with a fresh battery: same offset."
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "The pen digitizer has never been calibrated for this screen and the error grows toward the edges. A new pen behaves the same, so it isn't the stylus; running pen calibration fixes it.",
+   "lesson": "Pen offset that grows smoothly toward the edges is a calibration issue: run pen calibration. A new pen with the same offset rules out the stylus.",
+   "topics": [
+    "Mobile Devices",
+    "Touchscreens"
+   ]
+  },
+  {
+   "dx": "wifi_driver",
+   "from": "Helen, Regional manager",
+   "subj": "Laptop fine at the office, offline everywhere else",
+   "body": "In the office my laptop is plugged into the dock and works. At home and at client sites it says there's nothing to connect to. My old laptop never did this.",
+   "c": {
+    "symptom": "\"No networks listed at all, even with my phone hotspot right next to it.\"",
+    "change": "\"I got this laptop from the desk-side team last month. They set it up at my desk.\"",
+    "devmgr": "Network adapters: 'Intel Wi-Fi 6E AX211' disabled (down arrow, Code 22). Dock Ethernet working properly.",
+    "visual": "Airplane mode off. Quick settings has no Wi-Fi tile."
+   },
+   "key": [
+    "devmgr",
+    "change"
+   ],
+   "why": "The laptop was set up at a desk with Wi-Fi disabled in Windows. On the dock nobody noticed; away from it there's no wireless at all.",
+   "lesson": "When a docked machine goes mobile, check Wi-Fi is enabled. Settings like 'wired only at the desk' belong in documented policy, not manual tweaks.",
+   "topics": [
+    "Networking",
+    "Laptops",
+    "Operational Procedures"
+   ]
+  },
+  {
+   "dx": "bootloader",
+   "from": "Shirin, Developer (personal PC)",
+   "subj": "Followed a 'faster startup' video, now stuck",
+   "body": "I watched a video about making Windows start faster and typed in a few commands it showed. Now the PC goes to a recovery screen every time instead of Windows.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "change": "\"One of the commands was bcdedit /delete with a long code in curly brackets. I copied it from the video.\"",
+    "post": "POST completes, then a blue Windows recovery screen instead of the sign-in screen, every time.",
+    "safemode": "WinRE Command Prompt: bcdedit /enum lists 'Windows Boot Manager' but no 'Windows Boot Loader' entry. C:\\Windows is intact.",
+    "bios": "SSD detected, SMART OK. Boot order: Windows Boot Manager first."
+   },
+   "key": [
+    "change",
+    "safemode"
+   ],
+   "why": "The pasted bcdedit command deleted the boot entry for Windows. Windows itself is intact, but the boot manager has no entry to start.",
+   "lesson": "bcdedit edits the boot menu itself: export a backup first (bcdedit /export) and never paste commands you don't understand. bcdboot C:\\Windows recreates the entry.",
+   "topics": [
+    "Operating Systems",
+    "Boot process",
+    "Command line"
+   ]
+  },
+  {
+   "dx": "encoder_strip",
+   "from": "Cleo, Architecture practice",
+   "subj": "Plotter drawings go wobbly in one zone",
+   "body": "Our large-format printer prints A1 drawings where lines in one area, about two-thirds of the way across, look wavy and doubled. The rest of the drawing is crisp. Same with every file.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "visual": "A streak of dried ink across the long encoder strip about 60 cm from the left end, in line with where the wavy lines appear.",
+    "swap": "A different PC sending a PDF that printed perfectly last month: same wavy area.",
+    "symptom": "\"We ran printhead alignment twice. No difference.\""
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "Dried ink on one spot of the encoder strip makes the carriage misread its position there, so the same zone is wavy on every print. Files and PCs make no difference.",
+   "lesson": "Match a defect's position on the page to the hardware: the same position on every job means something in the carriage path at that point.",
+   "topics": [
+    "Printers",
+    "Inkjet"
+   ]
+  },
+  {
+   "dx": "overheating",
+   "from": "Felix, Weekend gamer",
+   "subj": "Games crash and the PC gets loud",
+   "body": "After about 10 minutes of gaming the game crashes to the desktop and sometimes the screen goes black for a moment. Lately the PC is way louder than it used to be.",
+   "c": {
+    "taskmgr": "Performance > GPU 0: temperature climbs to 96 °C within 8 minutes of gaming, then the game crashes.",
+    "visual": "Side panel off during a game: one of the graphics card's two fans doesn't turn. Spun by hand it grinds and stops. Thick dust on the card's heatsink fins.",
+    "eventvwr": "Display, Event 4101: display driver stopped responding and has recovered (6 times), each 8-10 minutes into a game.",
+    "swap": "Replacement fan fitted to the same card and fins cleaned: 72 °C max, no crashes in 2 hours.",
+    "multimeter": "PSU rails within tolerance."
+   },
+   "key": [
+    "taskmgr",
+    "visual"
+   ],
+   "why": "One fan on the graphics card has seized and the fins are clogged, so the card overheats under load and the driver resets. With cooling fixed, the same card runs fine.",
+   "lesson": "Crashes after a fixed time under load suggest heat. Watch temperatures while reproducing it; fix the cooling before replacing the part.",
+   "topics": [
+    "Hardware",
+    "Cooling",
+    "Video cards"
+   ],
+   "near": {
+    "gpu_failed": "The card crashes, but it runs perfectly once it's cooled properly. Why is it running hot?",
+    "fan_noise": "The noise is a clue, but the crashes come from what that dead fan leads to."
+   }
+  },
+  {
+   "dx": "startup_bloat",
+   "from": "Rory, Freelance architect",
+   "subj": "Six years of software and now every boot drags",
+   "body": "I've installed a lot of software over the years for different clients. Now the laptop takes forever after login and the fan goes mad for the first five minutes.",
+   "c": {
+    "taskmgr": "Startup apps: 24 enabled. For 5 minutes after sign-in the CPU sits at 85-100%, shared between a dozen updater and 'helper' processes.",
+    "safemode": "msconfig > Services > Hide all Microsoft services: 31 third-party services, many for programs long uninstalled. Clean boot (those and startup apps off): CPU settles within 30 seconds.",
+    "bios": "CPU 62 °C under that load, fan working normally.",
+    "av": "Full scan: no threats found."
+   },
+   "key": [
+    "taskmgr",
+    "safemode"
+   ],
+   "why": "Years of leftover updaters, helpers and services all start at sign-in. The fan is only reacting to that load; temperatures are normal.",
+   "lesson": "Uninstall software you no longer use; leftover updaters and services pile up. Prove it with a clean boot, then re-enable items one at a time.",
+   "topics": [
+    "Operating Systems",
+    "Performance"
+   ]
+  },
+  {
+   "dx": "browser_hijack",
+   "from": "Callum, Delivery driver",
+   "subj": "Full-screen ads pop up on my phone's home screen",
+   "body": "Adverts pop up full screen on my work phone even when I'm just on the home screen. Sometimes they open the browser to random shopping pages.",
+   "c": {
+    "change": "\"I installed a free torch app and a battery saver that someone sent me a link for.\"",
+    "visual": "Settings > Apps > Special app access > Display over other apps: 'Super Torch' allowed. 'Battery Saver Pro' is listed under Device admin apps.",
+    "safemode": "Android safe mode (third-party apps disabled): no ads for an hour.",
+    "av": "Mobile security scan: adware found in 'Super Torch'.",
+    "devmgr": "Not applicable on a phone."
+   },
+   "key": [
+    "visual",
+    "safemode"
+   ],
+   "why": "Sideloaded apps with overlay and device-admin rights are showing the ads. In safe mode, with third-party apps off, the ads stop.",
+   "lesson": "Ads outside apps on Android = an app with overlay or device admin rights. Safe mode isolates third-party apps; revoke admin rights, uninstall, and install only from the official store.",
+   "topics": [
+    "Security",
+    "Mobile Devices"
+   ]
+  }
+ ]
+}

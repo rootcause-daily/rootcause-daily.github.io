@@ -1,0 +1,473 @@
+{
+  "pack": "aplus",
+  "new_diagnoses": {
+    "apa_gpu_power": {
+      "name": "Graphics card power connector not attached",
+      "cat": "hw",
+      "aka": [
+        "gpu",
+        "graphics card",
+        "video card",
+        "pcie power",
+        "no signal",
+        "8-pin"
+      ]
+    },
+    "apa_display_cable": {
+      "name": "Loose or damaged laptop display cable",
+      "cat": "hw",
+      "aka": [
+        "display",
+        "lcd",
+        "screen",
+        "flicker",
+        "hinge",
+        "lines"
+      ]
+    },
+    "apa_low_brightness": {
+      "name": "Brightness turned down / adaptive brightness",
+      "cat": "os",
+      "aka": [
+        "dim",
+        "brightness",
+        "dark",
+        "display",
+        "screen"
+      ]
+    },
+    "apa_hosts_file": {
+      "name": "Tampered hosts file / proxy setting",
+      "cat": "sec",
+      "aka": [
+        "hosts",
+        "proxy",
+        "redirect",
+        "dns",
+        "hijack",
+        "browser"
+      ]
+    },
+    "apa_separation_pad": {
+      "name": "Worn separation pad (multi-feed)",
+      "cat": "prn",
+      "aka": [
+        "paper",
+        "jam",
+        "double feed",
+        "multiple sheets",
+        "feed",
+        "misfeed"
+      ]
+    },
+    "apa_damp_paper": {
+      "name": "Damp or curled paper stock",
+      "cat": "prn",
+      "aka": [
+        "paper",
+        "jam",
+        "curl",
+        "humidity",
+        "wrinkled",
+        "feed"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "dx": "backlight",
+      "from": "Grace, Library returns desk",
+      "subj": "All-in-one PC: lights on, picture off",
+      "body": "The all-in-one at the library returns desk powers on, the white light on the stand is lit and I hear the Windows sound, but the screen stays black. The barcode scanner still beeps when we scan books.",
+      "c": {
+        "visual": "Flashlight held close to the panel: the faint outline of the circulation software is visible.",
+        "swap": "Remote Desktop from the back-office PC: the session works and the circulation software is running normally.",
+        "post": "Power LED on, startup chime, but no picture at any point, not even the manufacturer logo.",
+        "change": "\"Last week it flickered and made a faint buzz for a few days before going completely black.\"",
+        "devmgr": "(Over Remote Desktop) Display adapter working properly, no warnings."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "The all-in-one's panel backlight has failed. The computer and the LCD still work (faint image under a flashlight, working remote session), but nothing lights the panel.",
+      "lesson": "Treat an all-in-one like a laptop: flashlight test, then remote in or use a video output to prove the PC side works. A backlight repair in an AIO usually means replacing the display assembly.",
+      "topics": [
+        "Hardware"
+      ]
+    },
+    {
+      "dx": "failing_drive",
+      "from": "Dana, Shipping office",
+      "subj": "Reboot and Select proper Boot device",
+      "body": "The shipping PC now shows 'Reboot and Select proper Boot device or Insert Boot Media in selected Boot device and press a key'. Before that it was ticking and freezing for a few days.",
+      "c": {
+        "bios": "Storage information: SATA Port 1: Not Present. SATA Port 2: DVD-RW drive. Boot list contains only 'UEFI: Network' and the DVD drive; Windows Boot Manager has disappeared.",
+        "visual": "SATA data and power cables reseated at both ends, and a different SATA port tried: no change.",
+        "swap": "The 3.5-inch drive in a USB dock on the bench PC: it spins up, clicks rhythmically, then spins down. It does not appear in Disk Management.",
+        "symptom": "\"Tick... tick... from the tower for days before it died.\"",
+        "multimeter": "PSU tester: all rails within tolerance."
+      },
+      "key": [
+        "bios",
+        "swap"
+      ],
+      "why": "The hard drive has failed mechanically and no longer identifies itself to the controller. The firmware can't see it, so there is nothing to boot from, and its boot entry has vanished from the list.",
+      "lesson": "'No boot device' + drive missing from the BIOS/UEFI + cables reseated = suspect the drive itself. If the drive is listed but in the wrong place, it's boot order; if it's gone completely, it's the drive.",
+      "topics": [
+        "Hardware",
+        "Storage"
+      ]
+    },
+    {
+      "dx": "video_port",
+      "from": "Kofi, bench tech (internal)",
+      "subj": "After my RAM upgrade the workstation shows nothing",
+      "body": "I added 16 GB to an accounting workstation and now the monitor just stays on 'No Signal'. POST gives one short beep like normal. I've reseated the new sticks twice. Starting to doubt them.",
+      "c": {
+        "visual": "Monitor cable is in the DisplayPort socket on the motherboard's rear I/O. The workstation has a low-profile NVIDIA T400 with three mini-DisplayPort outputs, all empty.",
+        "post": "One short beep, keyboard LEDs flash, fans normal. Monitor: 'No Signal'.",
+        "swap": "Original RAM refitted: still 'No Signal'.",
+        "change": "\"I unplugged everything to get it onto the bench, then plugged it all back in.\""
+      },
+      "key": [
+        "visual",
+        "change"
+      ],
+      "why": "The monitor went back into the motherboard's video output. With a discrete card installed, this board disables the integrated graphics, so those outputs are dead. The RAM is fine: one short beep means POST passed.",
+      "lesson": "After any bench work, re-check where every cable goes. A single short beep means POST passed; 'No Signal' after that is a video-path problem, not memory.",
+      "topics": [
+        "Hardware",
+        "Display"
+      ]
+    },
+    {
+      "dx": "airplane_mode",
+      "from": "Iris, Site office",
+      "subj": "Laptop says no Wi-Fi networks found, phone sees five",
+      "body": "The site laptop says 'No Wi-Fi networks found'. My phone sitting right next to it sees five networks, including ours. I've restarted twice and reinstalled the driver from the manufacturer's website.",
+      "c": {
+        "ipconfig": "netsh wlan show interfaces:\n    Name                   : Wi-Fi\n    State                  : disconnected\n    Radio status           : Hardware Off\n                             Software On",
+        "devmgr": "Intel Dual Band Wireless-AC 8265: This device is working properly. Driver installed today.",
+        "visual": "A small slide control on the left edge of the laptop, next to the headphone jack, is in the position marked with a crossed-out antenna.",
+        "change": "\"It lives in a toolbag in the van between sites.\""
+      },
+      "key": [
+        "ipconfig",
+        "visual"
+      ],
+      "why": "The physical wireless switch was knocked to 'off' in the toolbag. 'Hardware Off' means the radio is disabled below Windows, so reinstalling the driver can't help.",
+      "lesson": "Radio status 'Hardware Off' = physical switch, keyboard hotkey or firmware setting. 'Software Off' = Windows toggle or airplane mode. Check both before touching drivers.",
+      "topics": [
+        "Networking",
+        "Mobile Devices"
+      ]
+    },
+    {
+      "dx": "monitor_input",
+      "from": "Mark, home user",
+      "subj": "Family PC broke after my son's friends came over",
+      "body": "After my son had friends round to play on the console, the family computer's screen says 'HDMI 2: No Signal' and goes black. They swear they didn't touch the computer. The PC itself sounds like it's running.",
+      "c": {
+        "visual": "The PC is connected to the monitor's HDMI 1 socket. The games console is connected to HDMI 2 and is currently off.",
+        "swap": "PC connected to the living-room TV: the Windows desktop appears normally.",
+        "post": "Fans, keyboard lights and Windows startup sound all normal.",
+        "change": "\"They used our monitor for the console because the TV was busy.\""
+      },
+      "key": [
+        "visual",
+        "change"
+      ],
+      "why": "The monitor was left on HDMI 2, where the console is. The PC is on HDMI 1, which the monitor isn't showing.",
+      "lesson": "A message that names an input ('HDMI 2: No Signal') tells you what the monitor is looking at. Compare it with where the cable actually goes before you suspect the PC.",
+      "topics": [
+        "Hardware",
+        "Display"
+      ]
+    },
+    {
+      "dx": "power_cable",
+      "from": "Sophie, Architecture student",
+      "subj": "Laptop won't charge at my desk, works at uni",
+      "body": "My laptop stopped charging at home and the battery is down to 9%. At uni I borrowed a friend's charger and it charged fine. The little light on my power brick is off now.",
+      "c": {
+        "visual": "The cloverleaf mains lead between the wall and the power brick is crushed and nicked near the plug, where it runs under her desk chair. Brick LED off. The DC lead and its connector look fine.",
+        "swap": "Her own brick with a known-good cloverleaf (C5) mains lead from the IT cupboard: LED on, laptop charging.",
+        "multimeter": "Wall socket tests good with an outlet tester.",
+        "devmgr": "Battery report: full charge capacity 82% of design. Battery and AC adapter entries working properly."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "The mains lead feeding the power brick is crushed, so the brick gets no power and the laptop can't charge. The brick, the DC lead and the battery are all fine.",
+      "lesson": "Laptop power path: outlet -> mains lead -> brick -> DC lead -> port -> battery. Use the brick's LED and swap one segment at a time; the cheap mains lead fails more often than you'd think.",
+      "topics": [
+        "Hardware",
+        "Mobile Devices"
+      ],
+      "near": {
+        "charging_port": "Close, but the laptop's port and DC lead are fine. Follow the power path further back, towards the wall."
+      }
+    },
+    {
+      "dx": "screen_protector",
+      "from": "Mo, Warehouse picking team",
+      "subj": "Picking tablets barely react with gloves on",
+      "body": "Since the tablets came back from the repair depot, the pickers have to jab the screen three or four times with their work gloves on. Bare-handed it's a bit better but still not right.",
+      "c": {
+        "change": "\"The depot fitted new thick privacy glass on all twelve while they had them.\"",
+        "visual": "Each tablet now has a thick privacy tempered-glass protector. Settings > Display: 'Touch sensitivity' (for screen protectors and gloves) is off on all of them.",
+        "safemode": "Touch-test app, bare finger, pressed firmly: every point on the panel registers, no dead zones or phantom touches.",
+        "swap": "Protector removed from one tablet: gloved taps register first time.",
+        "others": "\"All twelve tablets, every picker.\""
+      },
+      "key": [
+        "change",
+        "swap"
+      ],
+      "why": "The thick privacy glass puts more distance between the finger and the capacitive sensor, and the gloves add more. The touch signal falls below the detection threshold, especially with gloves.",
+      "lesson": "Touch got worse on every device at once after the same accessory went on: it's the accessory, not twelve broken digitizers. Use thin, glove-rated protectors and turn on the device's touch-sensitivity / screen-protector setting.",
+      "topics": [
+        "Mobile Devices"
+      ]
+    },
+    {
+      "dx": "wifi_interference",
+      "from": "Room 6, Brightwater Dental",
+      "subj": "Charting laptop in Room 6 keeps losing the server",
+      "body": "The charting app on the laptop in Room 6 freezes and says it lost connection to the server, maybe ten times a day. The same laptop is fine in the other rooms. Room 6 is the last room, past the X-ray room.",
+      "c": {
+        "ipconfig": "netsh wlan show interfaces in Room 6: Signal 22%, Rssi -84, Receive rate 6.5 Mbps, Channel 44. Same laptop in Room 2: Signal 88%, Rssi -52, Receive rate 573.5 Mbps.",
+        "visual": "The only access point is above reception. Between it and Room 6 is the X-ray room, whose walls are lead-lined.",
+        "devmgr": "Wi-Fi adapter working properly, current driver.",
+        "others": "\"The desktop in Room 6 is wired and never drops.\""
+      },
+      "key": [
+        "ipconfig",
+        "visual"
+      ],
+      "why": "Room 6 gets a very weak signal: it's far from the only access point and the lead-lined X-ray room blocks most of the signal. The laptop works fine everywhere else.",
+      "lesson": "Problem in one place only, device fine elsewhere = coverage. Check signal strength (RSSI or %) and fix it with access point placement, not drivers. Metal, concrete, lead and water absorb Wi-Fi.",
+      "topics": [
+        "Networking"
+      ]
+    },
+    {
+      "dx": "browser_extension",
+      "from": "Tara, Graphic design",
+      "subj": "Laptop fan howls whenever Chrome is open",
+      "body": "As soon as I open Chrome, even with one tab, my laptop fan goes crazy and the battery is flat in two hours. Close Chrome and it goes quiet. IT already ran a virus scan, all clean.",
+      "c": {
+        "taskmgr": "Windows Task Manager: Google Chrome at 38% CPU with one tab open. Chrome's own task manager (Shift+Esc): 'Extension: TabTidy Pro' 35% CPU, 1.1 GB memory; the open tab 1% CPU.",
+        "change": "\"An add-on I use to save tab groups updated itself last week. It showed a 'What's new' page.\"",
+        "av": "Full scan: no threats found. TabTidy Pro is a store-listed add-on with no detections.",
+        "bios": "CPU 49 °C at idle with Chrome closed. Fan vents clean."
+      },
+      "key": [
+        "taskmgr",
+        "change"
+      ],
+      "why": "A buggy update to a legitimate extension keeps the CPU busy whenever Chrome runs. The heat and fan noise are a result of that load, not a cooling fault.",
+      "lesson": "Browser burning CPU with few tabs open: use the browser's own task manager to see per-extension usage. Disable the culprit, then report it or wait for a fix.",
+      "topics": [
+        "Software Troubleshooting"
+      ],
+      "near": {
+        "overheating": "The heat and fan noise are real, but they're a result. What is keeping the CPU busy?"
+      }
+    },
+    {
+      "dx": "sys_files",
+      "from": "Patch compliance report",
+      "subj": "ACC-PC14 fails the cumulative update every month",
+      "body": "Patch report shows ACC-PC14 has failed the monthly cumulative update four months running with 0x800f081f. The user says the PC is 'fine'. It reboots, gets to 100%, then says it's undoing changes.",
+      "c": {
+        "eventvwr": "System: WindowsUpdateClient Event 20, 'Installation Failure: Windows failed to install the following update with error 0x800F081F: 2026-11 Cumulative Update for Windows 11 Version 24H2 for x64-based Systems.'",
+        "safemode": "Elevated prompt: DISM /Online /Cleanup-Image /ScanHealth -> 'The component store is repairable.' DISM /Online /Cleanup-Image /RestoreHealth -> 'The restore operation completed successfully.' The update then installs.",
+        "bios": "Drive SMART status: OK. 112 GB free on C:.",
+        "ipconfig": "Reaches the update server normally; Defender definition updates install every day."
+      },
+      "key": [
+        "eventvwr",
+        "safemode"
+      ],
+      "why": "The Windows component store is damaged, so the update can't find the source files it needs (0x800F081F) and rolls back. DISM repaired the store, after which the update installs.",
+      "lesson": "Updates that keep failing with source or missing-file errors point to component store damage: run DISM /RestoreHealth, then sfc /scannow, then retry the update.",
+      "topics": [
+        "Operating Systems"
+      ]
+    },
+    {
+      "dx": "fuser",
+      "from": "Print room, Planning department",
+      "subj": "Same grey smudge repeats down every page",
+      "body": "Every page from the big department laser has a grey smudge that repeats down the page at the same spacing. Changing the toner made no difference. It started after somebody printed a batch of envelopes.",
+      "c": {
+        "visual": "Smudge spacing measured with a ruler: 79 mm. The service manual's repetitive-defect table for this model: 79 mm = fuser pressure roller, 94 mm = imaging drum. The pressure roller has a shiny, scuffed patch.",
+        "swap": "New toner cartridge (the drum is built into the cartridge on this model): smudges unchanged.",
+        "symptom": "\"Someone ran 200 envelopes through the main tray on the plain-paper setting and one jammed deep inside.\"",
+        "others": "\"Every page, whoever prints.\""
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "An envelope jam damaged the fuser pressure roller, which now leaves a smudge once per revolution. The spacing matches the fuser roller, and a new toner cartridge with its built-in drum didn't change it.",
+      "lesson": "Repeating defects: measure the distance between repeats and compare it with the service manual's roller/drum table. It tells you which part to replace without guessing.",
+      "topics": [
+        "Printers"
+      ]
+    },
+    {
+      "dx": "pickup_roller",
+      "from": "Mailroom",
+      "subj": "Letters print crooked on the page",
+      "body": "Our mail-merge letters come out slanted, so the address no longer sits in the envelope window, and every few sheets one gets crumpled at the leading edge. The margins in Word are correct.",
+      "c": {
+        "visual": "Tray 1 pickup roller: the rubber at one end is worn smooth and cracked, the other end still grippy.",
+        "swap": "Freshly opened, dry paper with the tray guides set snugly against the stack: still slanted.",
+        "symptom": "\"It's all from tray 1. We put about 2,000 sheets a day through it.\"",
+        "devmgr": "Print driver current; print preview shows the address correctly placed."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "The tray 1 pickup roller has worn unevenly, so it grips one side of the sheet harder than the other and pulls it in at an angle. Paper and guides are ruled out.",
+      "lesson": "Skewed printing: check the paper guides and the paper first, then the pickup roller. Uneven wear on a roller pulls sheets in crooked and crumples leading edges.",
+      "topics": [
+        "Printers"
+      ]
+    },
+    {
+      "dx": "dns_hijack",
+      "from": "Front desk, Sunny Smiles Dental",
+      "subj": "Every PC shows a security warning on the bank site",
+      "body": "All four computers at the practice now show 'Your connection isn't private' when we go to our bank and to the insurance portal. Yesterday they were fine. Our receptionist clicked 'continue anyway' once, is that bad?",
+      "c": {
+        "ipconfig": "ipconfig /all: DNS server 192.168.0.1 (the office router). nslookup portal.bank.example -> 198.51.100.70. The same name looked up on a phone using mobile data -> 203.0.113.80.",
+        "visual": "Router admin page (password still admin/admin): WAN DNS set manually to 198.51.100.66 and 198.51.100.67. The ISP's normal setting is 'obtain automatically'.",
+        "symptom": "Certificate details: issued to portal.bank.example by 'Secure Gateway CA', not a public certificate authority. Error: NET::ERR_CERT_AUTHORITY_INVALID.",
+        "av": "Full scans on all four PCs: clean.",
+        "others": "\"All four PCs and the tablet we use for card payments.\""
+      },
+      "key": [
+        "ipconfig",
+        "visual"
+      ],
+      "why": "Someone changed the router's upstream DNS servers using its default password. Every device asks the router, the router asks the attacker's DNS, and the bank's name points to a look-alike server with a fake certificate.",
+      "lesson": "A certificate warning on every machine at once for the same well-known site is an attack, not a glitch: never click through. Check which DNS the network is really using, and change router default passwords.",
+      "topics": [
+        "Security",
+        "Networking"
+      ]
+    },
+    {
+      "dx": "sys_files",
+      "from": "Felix, Dispatch supervisor",
+      "subj": "Blue screen CRITICAL_PROCESS_DIED on every start",
+      "body": "Our dispatch PC froze, so I held the power button to turn it off. Now it blue-screens with CRITICAL_PROCESS_DIED a few seconds into Windows, every single time.",
+      "c": {
+        "post": "POST normal. Windows logo, spinning dots, then stop code CRITICAL_PROCESS_DIED.",
+        "swap": "Memory test from the boot menu: no errors. The drive in another PC: SMART healthy, all files readable.",
+        "safemode": "Safe Mode crashes too. From the WinRE Command Prompt (Windows shows up as D: there): sfc /scannow /offbootdir=D:\\ /offwindir=D:\\Windows -> 'Windows Resource Protection found corrupt files and successfully repaired them.' Next boot reaches the desktop.",
+        "eventvwr": "After the repair: Event 41 Kernel-Power at the forced shutdown, then several BugCheck 0x000000ef events."
+      },
+      "key": [
+        "safemode",
+        "swap"
+      ],
+      "why": "The forced power-off interrupted writes and damaged a system file that a critical Windows process needs, so Windows stops every time that process dies. Offline System File Checker replaced the damaged file.",
+      "lesson": "CRITICAL_PROCESS_DIED with healthy RAM and drive: suspect damaged system files. If Windows won't boot, run sfc offline from WinRE with /offbootdir and /offwindir (the Windows drive letter often differs there).",
+      "topics": [
+        "Operating Systems"
+      ]
+    },
+    {
+      "dx": "fuser",
+      "from": "Print fleet monitor",
+      "subj": "PRN-2F-03 offline: error 50.2",
+      "body": "Fleet monitor alert for PRN-2F-03: error code 50.2, 'Turn off then on'. Floor 2 says it has done this a few times a day all week and now it won't clear at all.",
+      "c": {
+        "visual": "Control panel: '50.2 Fuser Error'. Usage page: 241,800 pages; the fuser kit for this model is rated for 225,000. The 'Replace fuser kit' message has been dismissed many times.",
+        "multimeter": "Printer is on its own wall outlet (not a UPS or power strip). Line voltage normal.",
+        "others": "\"Everyone on floor 2 uses it.\"",
+        "swap": "New fuser kit fitted after the old one cooled: warms up, error gone, test pages clean."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "The fuser is past its rated life and can no longer reach temperature in time, so the printer stops with a fuser warm-up error. The power supply arrangement is ruled out.",
+      "lesson": "Look up the error family in the service manual (on HP LaserJets, 50.x = fuser). Check the printer isn't on a UPS or power strip, and compare the page count with the maintenance-kit life.",
+      "topics": [
+        "Printers"
+      ]
+    },
+    {
+      "dx": "pickup_roller",
+      "from": "Ella, home user",
+      "subj": "Printer whirs but won't pull in any sheets",
+      "body": "My home inkjet makes its whirring noise, says it's out of paper, and the sheet just sits there in the slot at the back. There's plenty loaded. It's been in the garage office for a year.",
+      "c": {
+        "visual": "The rear feeder's rubber rollers are coated in grey dust with a slight shine. Paper guide set correctly, paper flat and dry.",
+        "swap": "Rollers wiped with a lint-free cloth dampened with distilled water, then left to dry: paper feeds every time.",
+        "change": "\"I moved it out to the garage office last summer. It's pretty dusty out there.\"",
+        "devmgr": "Printer queue: test page waiting, status 'Out of paper'. Driver current."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "Dust and glazing on the pickup rollers took away their grip, so they spin against the sheet without pulling it in. Cleaning restored the grip.",
+      "lesson": "Clean pickup rollers before replacing anything: lint-free cloth with water or the maker's cleaner, never solvents that harden rubber. Replace them if they're cracked or still slip.",
+      "topics": [
+        "Printers"
+      ]
+    },
+    {
+      "dx": "dns_hijack",
+      "from": "Hannah, works from home",
+      "subj": "Strange ads on my phone, but only at home",
+      "body": "My phone and my daughter's tablet keep getting pop-up ads and 'You've won a prize!' pages, even inside normal apps. When I'm out on 4G, nothing. Should I factory reset the phone?",
+      "c": {
+        "ipconfig": "Phone Wi-Fi details on the home network: IP 192.168.0.34, gateway 192.168.0.1, DNS 203.0.113.99.",
+        "av": "Mobile security scan on the phone and the tablet: no threats. Family laptop scan: clean.",
+        "others": "\"Now that you mention it, the laptop gets weird ads too, but only at home.\"",
+        "visual": "Home router admin page: DHCP hands out DNS 203.0.113.99 instead of the router itself. Firmware from 2019; admin password is still the default printed on the sticker."
+      },
+      "key": [
+        "ipconfig",
+        "others"
+      ],
+      "why": "The home router's DHCP settings were changed to hand out a rogue DNS server, which swaps ad-network addresses for the attacker's ad server. Every device on that Wi-Fi is affected; none of them is infected.",
+      "lesson": "Before wiping devices, check whether the problem follows the device or the network. Same symptom on every device on one Wi-Fi = check the router's DNS/DHCP settings.",
+      "topics": [
+        "Security",
+        "Mobile Devices"
+      ]
+    },
+    {
+      "dx": "backlight",
+      "from": "Arjun, Payroll",
+      "subj": "Left monitor went dark but its power light is still blue",
+      "body": "My left monitor went dark in the middle of the morning. The power light on it is still blue and Windows still lets me drag windows onto it, I just can't see them. The right one is fine.",
+      "c": {
+        "visual": "Torch held against the panel: the dragged Excel window is faintly visible. Pressing the menu button shows nothing, but the outline of the on-screen menu appears under the torch.",
+        "swap": "Swapped the two monitors' cables at the PC: the left monitor stays dark on either output, the right one works on both.",
+        "devmgr": "Two monitors listed, both working properly.",
+        "symptom": "\"It flickered a bit last week when I first turned it on in the morning.\""
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "The monitor's LED backlight (or the board that powers it) has failed. The LCD still forms the image, including the monitor's own menu, but nothing lights it.",
+      "lesson": "Power LED on + faint image under a torch = backlight. If even the monitor's own menu is dark, the PC and cable are not the problem. Out of warranty, replacing the monitor is usually cheaper than a backlight repair.",
+      "topics": [
+        "Hardware"
+      ]
+    }
+  ]
+}

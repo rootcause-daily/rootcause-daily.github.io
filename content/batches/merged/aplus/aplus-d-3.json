@@ -1,0 +1,518 @@
+{
+ "pack": "aplus",
+ "new_diagnoses": {
+  "apd_cpu_power": {
+   "name": "CPU power cable (EPS 12 V) not connected",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "eps",
+    "8-pin",
+    "no post",
+    "power"
+   ]
+  },
+  "apd_cpu_bios": {
+   "name": "BIOS too old for the installed CPU",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "bios update",
+    "no post",
+    "compatibility"
+   ]
+  },
+  "apd_gpu_power": {
+   "name": "Graphics card power cable not connected",
+   "cat": "hw",
+   "aka": [
+    "gpu",
+    "graphics card",
+    "video card",
+    "pcie power",
+    "no signal"
+   ]
+  },
+  "apd_notification_spam": {
+   "name": "Browser notification spam (site permission)",
+   "cat": "sec",
+   "aka": [
+    "pop-ups",
+    "notifications",
+    "browser",
+    "alerts",
+    "fake warnings"
+   ]
+  },
+  "apd_stylus": {
+   "name": "Stylus battery dead or pen not paired",
+   "cat": "mob",
+   "aka": [
+    "pen",
+    "stylus",
+    "touch",
+    "bluetooth"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "cpu_failed",
+   "from": "Ingrid, QA lab",
+   "subj": "Test rig reboots during shader compiles",
+   "body": "One of our test PCs restarts out of nowhere, usually while compiling shaders or running a benchmark. Sometimes it blue screens, sometimes it just reboots. The other rigs with the same build are fine.",
+   "c": {
+    "eventvwr": "WHEA-Logger, Event ID 18: A fatal hardware error has occurred.\nReported by component: Processor Core\nError Source: Machine Check Exception\nError Type: Cache Hierarchy Error\nProcessor APIC ID: 6\n(9 times this week, always APIC ID 6)",
+    "bios": "All settings at defaults: no overclock, XMP off. CPU 71 °C after 10 minutes of a stress test, fans normal.",
+    "swap": "Memory test, 4 passes: no errors. CPU from a healthy rig fitted here: 3 days of compiles, no crashes. This rig's CPU moved to the healthy rig: WHEA error within an hour.",
+    "taskmgr": "Crashes come when all cores are at 100%.",
+    "multimeter": "PSU rails within tolerance."
+   },
+   "key": [
+    "eventvwr",
+    "swap"
+   ],
+   "why": "The processor has a hardware fault in one core's cache. The machine-check errors always come from the same core, temperatures and memory are fine, and the fault moves with the CPU.",
+   "lesson": "WHEA-Logger Event 18 naming 'Processor Core' is a CPU hardware error. Reset any overclock and check temperatures and RAM first, then prove it by moving the CPU.",
+   "topics": [
+    "Hardware",
+    "CPU",
+    "Event Viewer"
+   ]
+  },
+  {
+   "dx": "gpu_failed",
+   "from": "Marco, Esports club",
+   "subj": "Games freeze, screen goes black, then comes back",
+   "body": "Mid-game the screen freezes, goes black for a few seconds, then comes back and the game has crashed. It happens in every game now.",
+   "c": {
+    "eventvwr": "Display, Event ID 4101: Display driver nvlddmkm stopped responding and has successfully recovered. (37 times in 5 days)",
+    "devmgr": "Clean driver removal in Safe Mode, then current and previous driver versions installed: same freezes.",
+    "taskmgr": "Performance > GPU 0: 98% while gaming, 74 °C. Freezes still happen at that temperature.",
+    "swap": "This card in the club's spare PC: same driver resets within 20 minutes. Spare card in this PC: 3 hours of play, no resets.",
+    "multimeter": "PSU rails within tolerance."
+   },
+   "key": [
+    "eventvwr",
+    "swap"
+   ],
+   "why": "The driver resets are real, but clean driver installs don't help, temperatures are normal, and the fault follows the card into another PC. The card is failing.",
+   "lesson": "Display driver resets (Event 4101 / TDR) can come from the driver, heat, power or the card. Clean-install the driver and check temps first; if the problem follows the card, replace it.",
+   "topics": [
+    "Hardware",
+    "Video cards",
+    "Event Viewer"
+   ],
+   "near": {
+    "bad_driver": "The driver is what crashes, but clean installs didn't help. What does the swap test say?"
+   }
+  },
+  {
+   "dx": "video_cable",
+   "from": "Ola, Graphic designer",
+   "subj": "New 4K screen sparkles and blacks out",
+   "body": "My new 4K monitor shows little white dots flickering everywhere and goes black every few minutes. At a lower refresh rate it's fine.",
+   "c": {
+    "visual": "Connected with an old thin cable from the drawer, labelled 'High Speed' (certified for 10.2 Gbps). 4K at 60 Hz needs about 18 Gbps.",
+    "symptom": "\"At 30 Hz it's perfect. At 60 Hz the dots come back.\"",
+    "swap": "Certified Premium High Speed cable: clean picture at 3840x2160, 60 Hz, all day.",
+    "devmgr": "Graphics driver current. The card supports 4K at 60 Hz on this port."
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "The old cable can't reliably carry the bandwidth that 4K at 60 Hz needs, so bits get lost: sparkles, then dropouts. A properly rated cable fixes it.",
+   "lesson": "Sparkles or dropouts that go away at a lower resolution or refresh rate = bandwidth problem. Use a cable certified for the mode (e.g. HDMI Premium High Speed / Ultra High Speed, certified DisplayPort).",
+   "topics": [
+    "Hardware",
+    "Displays",
+    "Connectors"
+   ]
+  },
+  {
+   "dx": "touch_calibration",
+   "from": "Tilly, Café counter",
+   "subj": "Till buttons getting harder to hit",
+   "body": "Over the last month the touchscreen till has been getting worse. Now I have to press a bit above each button to get it. Staff keep ringing up the wrong items.",
+   "c": {
+    "visual": "Older resistive POS touchscreen. No cracks, no worn spots.",
+    "symptom": "\"Not just one button, all of them. You aim a bit high everywhere.\"",
+    "devmgr": "Touch controller working properly. The vendor touch utility's draw test: the line appears about 4 mm below the stylus tip everywhere. Last 4-point calibration: three years ago.",
+    "others": "\"The second till is fine.\""
+   },
+   "key": [
+    "symptom",
+    "devmgr"
+   ],
+   "why": "Resistive touchscreens drift over time. Touches still register everywhere but are all shifted by the same amount, so it needs recalibrating.",
+   "lesson": "Resistive touchscreens need periodic calibration with the vendor utility. Uniform offset = calibrate; a dead or worn patch = replace.",
+   "topics": [
+    "Hardware",
+    "Touchscreens"
+   ]
+  },
+  {
+   "dx": "bootloader",
+   "from": "Dennis, Machine shop",
+   "subj": "Old machine-shop PC: 'missing' message at startup",
+   "body": "The old PC that runs our CNC software now shows a black screen with white text about something missing and 'Press Ctrl+Alt+Del to restart'. Yesterday I was tidying up partitions so I'd have somewhere to keep copies of programs.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "post": "BOOTMGR is missing\nPress Ctrl+Alt+Del to restart",
+    "change": "\"In Disk Management I right-clicked the new partition and clicked 'Mark Partition as Active'. It sounded important.\"",
+    "bios": "Legacy BIOS. Hard drive detected, SMART OK, boot order: hard drive first.",
+    "safemode": "Recovery disc > Command Prompt > diskpart: partition 3 (the new data partition) is Active; the System Reserved partition is not."
+   },
+   "key": [
+    "post",
+    "change"
+   ],
+   "why": "On an MBR disk the BIOS boot code starts the ACTIVE partition. The data partition was made active, and it has no boot manager on it.",
+   "lesson": "On MBR disks, only the System Reserved/boot partition should be active. Fix with diskpart (select it > active) or bootrec /fixmbr, /fixboot, /rebuildbcd.",
+   "topics": [
+    "Operating Systems",
+    "Boot process"
+   ]
+  },
+  {
+   "dx": "paper_type",
+   "from": "Pia, Parish newsletter volunteer",
+   "subj": "Newsletter pages come out soggy and curled",
+   "body": "Our newsletter pages come out damp and wavy and the ink bleeds through to the back. It takes ages per page. Last month it was fine.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "change": "\"I printed some photos for the summer fair last week.\"",
+    "visual": "Driver default still Paper Type 'Photo Paper Glossy', Quality 'Best'. Plain 80 g/m² paper loaded.",
+    "swap": "Paper type back to Plain: crisp, dry pages at normal speed."
+   },
+   "key": [
+    "change",
+    "visual"
+   ],
+   "why": "The photo settings stuck as the default, so the printer puts photo-level ink onto plain paper, which soaks, curls and bleeds through.",
+   "lesson": "Print settings often stick after a special job. When quality changes after an unusual print, check the driver defaults first.",
+   "topics": [
+    "Printers",
+    "Inkjet"
+   ],
+   "near": {
+    "apa_damp_paper": "The paper was dry going in. Look at how much ink is going onto it."
+   }
+  },
+  {
+   "dx": "digitizer",
+   "from": "Night manager, Bistro",
+   "subj": "Till screen won't take the 'pay' button",
+   "body": "On the main till, pressing the PAY button often does nothing, so staff press harder and harder. Everything else on the screen works.",
+   "c": {
+    "visual": "Older resistive POS touchscreen. The top film over the PAY button area is worn, cloudy and creased.",
+    "symptom": "\"If I move the PAY button somewhere else in the till layout, it works there. Anything we put in the old spot stops working.\"",
+    "devmgr": "Touch controller (USB) and driver: working properly.",
+    "swap": "Spare touch monitor from the second till: PAY works every time."
+   },
+   "key": [
+    "visual",
+    "symptom"
+   ],
+   "why": "Years of hard presses have worn through the resistive touch film in one spot. The fault stays with the screen location, not the button, so it's the touch panel.",
+   "lesson": "Resistive screens wear out where they're pressed most. A dead patch that stays in the same place on the glass, whatever is displayed there, is the touch panel itself.",
+   "topics": [
+    "Hardware",
+    "Touchscreens"
+   ]
+  },
+  {
+   "dx": "startup_bloat",
+   "from": "Front desk, Dental clinic",
+   "subj": "Appointment software freezes right after start-up",
+   "body": "When we switch on the front desk PC in the morning, the booking software freezes and the mouse stutters for a good while. By mid-morning it's OK.",
+   "c": {
+    "taskmgr": "Memory 96% in use for the first 10 minutes after sign-in. Startup: 15 enabled: two cloud sync clients, a music player, a webcam suite, three printer/scanner utilities, a weather widget, a chat app.",
+    "msinfo": "Windows 10 Pro, 4 GB RAM, SSD.",
+    "safemode": "Clean boot: the appointment program opens normally within a minute of sign-in; memory 55%.",
+    "av": "Full scan: no threats found."
+   },
+   "key": [
+    "taskmgr",
+    "safemode"
+   ],
+   "why": "With only 4 GB of RAM, fifteen startup apps fill memory at sign-in and the PC pages heavily until they settle. A clean boot shows the base system is fine.",
+   "lesson": "On low-RAM machines every startup app costs memory. Trim startup first; add RAM if the essential workload alone still pushes memory into the 90s.",
+   "topics": [
+    "Operating Systems",
+    "Performance"
+   ]
+  },
+  {
+   "dx": "tech_scam",
+   "from": "Ivy, Office manager (small firm)",
+   "subj": "Rang about a strange invoice, now the PC is acting up",
+   "body": "We got an email invoice for a $399 antivirus renewal we never ordered, so I called the number to cancel. They had me install something so they could 'process the refund', then the line went dead.",
+   "c": {
+    "taskmgr": "A new remote-access client installed today, plus a second remote tool running hidden from the system tray.",
+    "eventvwr": "Security log during the call: Event 4720 'A user account was created' (account 'helpdesk'), Event 4732 'A member was added to a security-enabled local group' (Administrators).",
+    "av": "No malware detected: both tools are legitimate remote-access software.",
+    "change": "\"The email had no attachment, just the phone number.\""
+   },
+   "key": [
+    "taskmgr",
+    "eventvwr"
+   ],
+   "why": "Callback phishing: the email only carried a phone number, and the caller talked her into installing remote access, then added a hidden second tool and an admin account.",
+   "lesson": "Callback phishing emails carry no malware, only a number. Verify invoices through known contacts. AV won't flag legitimate remote tools, so check installed programs, sessions and new accounts.",
+   "topics": [
+    "Security",
+    "Social engineering"
+   ]
+  },
+  {
+   "dx": "cpu_failed",
+   "from": "Desmond, Home build (two months old)",
+   "subj": "Apps crash at random on my new build",
+   "body": "Built this PC two months ago. Games, the browser, even Notepad once, they just close with no warning. A different program every time. I already reinstalled Windows.",
+   "c": {
+    "eventvwr": {
+     "table": {
+      "columns": [
+       "Time",
+       "Event ID",
+       "Source",
+       "Faulting app",
+       "Module",
+       "Exception"
+      ],
+      "rows": [
+       [
+        "Mon 19:02",
+        "1000",
+        "Application Error",
+        "chrome.exe",
+        "ntdll.dll",
+        "0xc0000005"
+       ],
+       [
+        "Mon 21:47",
+        "1000",
+        "Application Error",
+        "game.exe",
+        "d3d11.dll",
+        "0xc0000005"
+       ],
+       [
+        "Tue 08:15",
+        "1000",
+        "Application Error",
+        "notepad.exe",
+        "KERNELBASE.dll",
+        "0xc0000005"
+       ],
+       [
+        "Tue 12:30",
+        "1000",
+        "Application Error",
+        "explorer.exe",
+        "ntdll.dll",
+        "0xc000001d"
+       ]
+      ]
+     },
+     "note": "Different programs and modules every time."
+    },
+    "swap": "MemTest86, 4 passes: 0 errors. Prime95 Small FFTs: worker #5 stops after 3 minutes with 'FATAL ERROR: Rounding was 0.5, expected less than 0.4' / 'Hardware failure detected'. Replacement CPU under warranty: Prime95 runs 8 hours clean, no crashes since.",
+    "bios": "Defaults loaded: no overclock, XMP off. CPU 68 °C under Prime95. Fans normal.",
+    "change": "\"Nothing. It's done this since the build, I thought it was Windows.\"",
+    "av": "Full scan: no threats found."
+   },
+   "key": [
+    "swap",
+    "bios"
+   ],
+   "why": "Crashes in many unrelated programs that survive a clean Windows install point below the OS. RAM tests clean, temperatures and settings are normal, and a CPU stress test reports a hardware failure on one worker.",
+   "lesson": "Random crashes across unrelated apps, even after reinstalling the OS = hardware. Test RAM first (MemTest86), then the CPU with a stress test at stock settings and good temperatures.",
+   "topics": [
+    "Hardware",
+    "CPU",
+    "Troubleshooting methodology"
+   ]
+  },
+  {
+   "dx": "gpu_failed",
+   "from": "Greta, Accounts payable",
+   "subj": "Only one of my two monitors works now",
+   "body": "I have two monitors. On Monday both went black. I moved one cable to another socket on the back and that one works, but I can't get the second one going.",
+   "c": {
+    "visual": "Both monitors were on a low-profile video card (no extra power connector). One cable now goes to the motherboard's video port. Card is seated; its fan spins at power-on.",
+    "devmgr": "Display adapters: only 'Intel UHD Graphics 630'. No other display adapter, not even with 'Show hidden devices'.",
+    "bios": "PCIe slot 1: no device detected. Primary display: Auto.",
+    "swap": "Greta's card in a bench PC: not detected, no output. Spare card in Greta's PC: both monitors work."
+   },
+   "key": [
+    "devmgr",
+    "swap"
+   ],
+   "why": "The card has stopped working: neither the BIOS nor Windows sees it, in this PC or the bench PC. The onboard port works, which is why one screen came back.",
+   "lesson": "A card that isn't detected anywhere (BIOS, Device Manager hidden devices) after reseating has failed. Try another slot or PC, then replace it.",
+   "topics": [
+    "Hardware",
+    "Video cards",
+    "Multiple displays"
+   ]
+  },
+  {
+   "dx": "video_cable",
+   "from": "Lena, Working from home",
+   "subj": "Right-hand screen keeps dropping out",
+   "body": "Of my two screens, the right one keeps going black for a second. The left one never does. I updated the drivers and it still happens.",
+   "c": {
+    "visual": "Tooth marks and exposed shielding near the floor end of the right monitor's cable. There's a new puppy in the house.",
+    "swap": "The two monitors' cables swapped at the PC: the dropouts move to the LEFT screen. Monitors swapped on the desk: the dropouts stay with the chewed cable.",
+    "devmgr": "Graphics driver updated last week; both outputs listed and working.",
+    "symptom": "\"It's worse when the dog's been under the desk.\""
+   },
+   "key": [
+    "swap",
+    "visual"
+   ],
+   "why": "The chewed cable breaks the signal. Swapping cables and monitors shows the fault follows the cable, not the screen or the port.",
+   "lesson": "Swap one thing at a time between a working and a failing path. Whatever the fault follows is the bad part.",
+   "topics": [
+    "Hardware",
+    "Displays",
+    "Troubleshooting methodology"
+   ]
+  },
+  {
+   "dx": "wifi_driver",
+   "from": "Ivan, Developer (WFH)",
+   "subj": "Home internet died after I fixed my VPN",
+   "body": "My VPN was flaky, so I followed a forum post and switched off a couple of the 'extra' entries in Network Connections. Now I have no internet at all at home. My phone is fine on the same router.",
+   "c": {
+    "ipconfig": "netsh interface show interface\n\nAdmin State    State          Type             Interface Name\n-------------------------------------------------------------------------\nEnabled        Disconnected   Dedicated        Ethernet\nDisabled       Disconnected   Dedicated        Wi-Fi\nEnabled        Connected      Dedicated        vEthernet (Default Switch)",
+    "change": "\"I turned off the ones that didn't say VPN. I wasn't sure which was which.\"",
+    "devmgr": "Wi-Fi adapter: disabled (Code 22). Hyper-V virtual adapters present and working.",
+    "others": "\"Phone and the TV are online.\""
+   },
+   "key": [
+    "ipconfig",
+    "change"
+   ],
+   "why": "Ivan disabled his own Wi-Fi adapter while trying to remove 'extra' adapters. The router and internet are fine.",
+   "lesson": "netsh interface show interface (or ncpa.cpl) shows each adapter's admin state. Identify every adapter before disabling anything.",
+   "topics": [
+    "Networking",
+    "Operating Systems"
+   ]
+  },
+  {
+   "dx": "encoder_strip",
+   "from": "Tamsin, School office",
+   "subj": "Since the jam, newsletters print squashed",
+   "body": "Someone cleared a paper jam in our inkjet last week. Since then the newsletter prints a bit squashed in the middle and the columns don't line up. The colours are fine.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "change": "\"Whoever cleared it had ink all over their fingers afterwards.\"",
+    "visual": "A greasy, inky fingerprint on the clear encoder strip, just above the middle of the paper path.",
+    "symptom": "\"Copies from the scanner glass come out the same.\"",
+    "swap": "New cartridges: no change."
+   },
+   "key": [
+    "change",
+    "visual"
+   ],
+   "why": "The fingerprint on the encoder strip gives the carriage false position readings in the middle of its travel, so that part of each line is squashed. Copies are affected too, so the PC isn't involved.",
+   "lesson": "Never touch the encoder strip when clearing jams. If a defect appears at a fixed position after someone worked inside the printer, look at what they could have touched.",
+   "topics": [
+    "Printers",
+    "Inkjet"
+   ]
+  },
+  {
+   "dx": "overheating",
+   "from": "Facilities, Lobby signage",
+   "subj": "Lobby screen freezes every afternoon",
+   "body": "The digital signage in the lobby freezes or drops to a blank desktop most afternoons. Restarting fixes it until the next day. Mornings are always fine.",
+   "c": {
+    "visual": "Mini PC is screwed to the back of the display inside a closed wooden enclosure with no vents. Afternoon sun shines on the enclosure. The PC's side intake is pressed against a cable bundle.",
+    "eventvwr": "Kernel-Power 41 yesterday at 14:52 and 15:20. Kernel-Processor-Power Event 37 (speed limited by firmware) all afternoon.",
+    "bios": "After an hour in the enclosure: CPU 98 °C. Same unit on the bench under load: 55 °C.",
+    "others": "\"The identical screen in the canteen never does it.\""
+   },
+   "key": [
+    "visual",
+    "bios"
+   ],
+   "why": "No airflow in a sun-warmed box: the mini PC overheats as the afternoon warms up, throttles, then shuts down. On the bench it runs cool.",
+   "lesson": "The environment is part of the system. Test temperatures where the device actually lives, not just on the bench, and give enclosed PCs ventilation.",
+   "topics": [
+    "Hardware",
+    "Cooling",
+    "Operational Procedures"
+   ]
+  },
+  {
+   "dx": "digitizer",
+   "from": "Inbound dock, Scanner 14",
+   "subj": "Handheld scanner ignores the screen completely",
+   "body": "Scanner 14 shows its screen normally, but nothing happens when you tap. The trigger and keypad still scan barcodes fine.",
+   "c": {
+    "devmgr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "eventvwr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "taskmgr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "msinfo": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "bios": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "multimeter": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "visual": "Corner scuffed; the bezel is pushed in at the bottom edge. The glass isn't cracked but has separated slightly from the bezel.",
+    "others": "\"Only number 14. It went off the back of a forklift on Monday.\"",
+    "safemode": "Rebooted into safe mode using the keypad: still no touch response anywhere. Touch-test app (opened with the keypad): no points registered.",
+    "swap": "Screen assembly from a broken spare scanner fitted: touch works."
+   },
+   "key": [
+    "safemode",
+    "swap"
+   ],
+   "why": "The impact damaged the touch layer or its connection. The display, keypad and scanner work, touch is dead even in safe mode, and a replacement screen assembly fixes it.",
+   "lesson": "Display OK but no touch at all after an impact, even in safe mode = digitizer. On rugged devices the screen assembly is normally a swap part.",
+   "topics": [
+    "Mobile Devices",
+    "Hardware"
+   ]
+  },
+  {
+   "dx": "browser_hijack",
+   "from": "Nikhil, Purchasing",
+   "subj": "Removed the coupon thing three times, it keeps coming back",
+   "body": "A coupon add-on keeps appearing in my browser and putting shopping ads on every page. I remove it, and the next morning it's back.",
+   "c": {
+    "taskmgr": "Startup: 'CouponHelper Update' (unknown publisher). Task Scheduler: task 'CouponHelperUpd' runs at logon and reinstalls the extension.",
+    "av": "Detected: Adware.CouponHelper (scheduled task, service, browser extension). Quarantined.",
+    "change": "\"I downloaded a free font pack for a flyer.\"",
+    "ipconfig": "DNS settings normal."
+   },
+   "key": [
+    "taskmgr",
+    "av"
+   ],
+   "why": "Adware from the font-pack download keeps reinstalling its extension through a scheduled task. Removing the extension alone never removes the source.",
+   "lesson": "If an unwanted extension comes back, the installer is still on the PC (scheduled task, service). Remove the source, not just the symptom.",
+   "topics": [
+    "Security",
+    "Malware removal"
+   ],
+   "near": {
+    "browser_extension": "The extension is what you see; something on the PC keeps reinstalling it."
+   }
+  }
+ ]
+}

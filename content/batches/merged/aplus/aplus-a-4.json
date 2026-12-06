@@ -1,0 +1,295 @@
+{
+  "pack": "aplus",
+  "new_diagnoses": {
+    "apa_gpu_power": {"name": "Graphics card power connector not attached", "cat": "hw", "aka": ["gpu", "graphics card", "video card", "pcie power", "no signal", "8-pin"]},
+    "apa_display_cable": {"name": "Loose or damaged laptop display cable", "cat": "hw", "aka": ["display", "lcd", "screen", "flicker", "hinge", "lines"]},
+    "apa_low_brightness": {"name": "Brightness turned down / adaptive brightness", "cat": "os", "aka": ["dim", "brightness", "dark", "display", "screen"]},
+    "apa_hosts_file": {"name": "Tampered hosts file / proxy setting", "cat": "sec", "aka": ["hosts", "proxy", "redirect", "dns", "hijack", "browser"]},
+    "apa_separation_pad": {"name": "Worn separation pad (multi-feed)", "cat": "prn", "aka": ["paper", "jam", "double feed", "multiple sheets", "feed", "misfeed"]},
+    "apa_damp_paper": {"name": "Damp or curled paper stock", "cat": "prn", "aka": ["paper", "jam", "curl", "humidity", "wrinkled", "feed"]}
+  },
+  "cases": [
+    {
+      "dx": "backlight",
+      "from": "Shift lead, Harbour Street store",
+      "subj": "Till screen gone black but it still beeps when you touch it",
+      "body": "Till 2's screen went black during the lunch rush. If you tap where the 'Cash' button usually is, it still beeps and the cash drawer opens! We've moved everyone to till 1 for now.",
+      "c": {
+        "visual": "Torch held against the glass: the till software's button layout is faintly visible.",
+        "swap": "Till 2's computer connected to a spare monitor through its video output: the normal till screen appears.",
+        "change": "\"It's been getting gradually darker over the last couple of months.\"",
+        "eventvwr": "No errors around the time the screen went black."
+      },
+      "key": ["visual", "swap"],
+      "why": "The terminal's backlight has failed. The computer, the till software and the touch layer all still work, and the image is there under a torch; there's just no light behind it.",
+      "lesson": "Touch still works and a torch shows the image = the computer and touch layer are fine, only the backlight is gone. On POS terminals the display module is usually replaced as one unit.",
+      "topics": ["Hardware"]
+    },
+    {
+      "dx": "failing_drive",
+      "from": "Noor, Video editor",
+      "subj": "Can't copy footage off my D: drive any more",
+      "body": "Copying last month's project from my D: drive stops partway with 'The request failed due to a fatal device hardware error.' Some clips play with green blocks and then freeze. My C: drive is fine.",
+      "c": {
+        "eventvwr": "System log, dozens of times today: disk Event 51 'An error was detected on device \\Device\\Harddisk1\\DR1 during a paging operation.' and disk Event 7 'The device, \\Device\\Harddisk1\\DR1, has a bad block.'",
+        "bios": "UEFI drive information: Disk 1 (4 TB HDD) SMART status: Bad. Reallocated sectors 2,104, pending sectors 88.",
+        "swap": "Different SATA cable and a different motherboard port: the same files fail with the same errors.",
+        "symptom": "\"It makes a faint scratching sound when I open older projects.\"",
+        "av": "Full scan: no threats found."
+      },
+      "key": ["eventvwr", "bios"],
+      "why": "The D: hard drive is developing unreadable sectors. The errors follow the drive across cables and ports, and SMART reports it as failing.",
+      "lesson": "Errors that follow the drive across cables and ports = the drive. Copy the most important data first (fewest reads), use a recovery service for irreplaceable data, and keep real backups.",
+      "topics": ["Hardware", "Storage"]
+    },
+    {
+      "dx": "video_port",
+      "from": "Priscilla, hybrid worker",
+      "subj": "Took my work tower home and the monitor stays black",
+      "body": "IT let me take my desktop home for a month. I hooked everything up just like at the office, but my home monitor just says no signal. It was fine at the office on Friday.",
+      "c": {
+        "visual": "The home monitor's HDMI cable is in the HDMI socket on the motherboard's rear I/O panel. The tower has an AMD Radeon card lower down with its own DisplayPort and HDMI outputs; at the office she used DisplayPort to the card.",
+        "msinfo": "Processor: Intel Core i5-12400F (the 'F' models have no integrated graphics).",
+        "post": "One short beep, fans normal, keyboard lights. Monitor: no signal.",
+        "change": "\"My home monitor only has HDMI, so I used the only HDMI hole I could find at the back.\""
+      },
+      "key": ["visual", "msinfo"],
+      "why": "She connected to the motherboard's HDMI socket. The CPU has no integrated graphics, so that socket can never output a picture. The graphics card has its own HDMI output she should have used.",
+      "lesson": "Motherboard video outputs only work if the CPU has integrated graphics and it's enabled. With a discrete card, always use the card's outputs.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "airplane_mode",
+      "from": "Kim, Ward 4",
+      "subj": "Rounds tablet won't sync patient obs any more",
+      "body": "Our Windows tablet for observations says 'Offline: changes will sync later' and has done since it went down to radiology with a patient yesterday. The other two ward tablets sync fine. I've restarted it.",
+      "c": {
+        "visual": "Quick settings: the Airplane mode tile is highlighted and the Wi-Fi tile is off.",
+        "change": "\"The sign in radiology asks for all wireless devices to be put into flight mode. The porter must have done it.\"",
+        "ipconfig": "Wireless LAN adapter Wi-Fi: Media disconnected.",
+        "devmgr": "Wi-Fi adapter: working properly.",
+        "others": "\"The other two tablets sync fine.\""
+      },
+      "key": ["visual", "change"],
+      "why": "The tablet was put into airplane mode in radiology and nobody turned it off again, so the Wi-Fi radio is off and the app is queuing changes offline.",
+      "lesson": "After any 'turn off wireless' situation (flights, hospital areas, exams), check airplane mode was turned off again. When one of several identical devices fails, look at that device's settings first.",
+      "topics": ["Mobile Devices", "Networking"]
+    },
+    {
+      "dx": "monitor_input",
+      "from": "Mr Okafor, Year 9 science",
+      "subj": "Classroom projector only shows 'Computer 1'",
+      "body": "I connected my laptop to the classroom projector like last term. Windows says it's duplicating to a second screen, but the projector just shows a blue background with 'Computer 1' in the corner. The class is getting restless.",
+      "c": {
+        "visual": "The laptop uses the new HDMI cable that runs to the projector's HDMI socket. The old VGA cable, connected to the projector's 'Computer 1' socket, is still coiled on the desk.",
+        "devmgr": "Display settings: second display detected at 1280x800, duplicate mode, working properly.",
+        "change": "\"Over the summer they added an HDMI cable to the desk. Before that I used the VGA one.\"",
+        "swap": "Another laptop on the same HDMI cable: same 'Computer 1' screen."
+      },
+      "key": ["visual", "devmgr"],
+      "why": "The projector is still on its 'Computer 1' (VGA) input from last term. The laptop is now connected over HDMI, which the projector isn't showing.",
+      "lesson": "Projectors usually remember their last input. When the connection changes (VGA to HDMI), select the new input or turn on automatic source search.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "power_cable",
+      "from": "Ravi, Call centre team lead",
+      "subj": "Both PCs on pod 7 restart when someone sits down",
+      "body": "Both PCs on pod 7 go off and restart whenever someone pulls their chair in or kicks the bin under the desk. Both at once, never just one. The pod has been moved around the floor a lot this year.",
+      "c": {
+        "visual": "Both PCs plug into one old surge-protector strip lying on the floor. Its 'Protected' LED is off, the plugs sit loosely in its sockets, and the casing is cracked at one end.",
+        "eventvwr": "Both PCs: Event 41 Kernel-Power, BugcheckCode 0, with matching timestamps.",
+        "multimeter": "Wall outlet tests good. PSU tester: both power supplies within tolerance.",
+        "swap": "New surge protector mounted under the desk: chairs and bin kicked repeatedly, no restarts."
+      },
+      "key": ["visual", "swap"],
+      "why": "The worn, cracked surge-protector strip has loose contacts, so any knock interrupts power to both PCs at once. Its protection has also failed (LED off).",
+      "lesson": "Two machines failing at the same instant point to something they share: strip, outlet or circuit. Surge protectors wear out; a dark 'protected' LED means replace it, and keep strips off the floor.",
+      "topics": ["Hardware", "Operational Procedures"]
+    },
+    {
+      "dx": "screen_protector",
+      "from": "Natasha, Executive assistant",
+      "subj": "Phone ignores taps in the middle of the screen",
+      "body": "My phone has started missing taps in the middle of the screen, especially the middle row of the keyboard. Near the sides it's fine. I have to press really hard on G and H.",
+      "c": {
+        "visual": "Curved-edge phone with a new glass protector that is only glued around its rim. There's an air gap in the middle with rainbow-coloured rings that shift when you press on it.",
+        "change": "\"My old protector chipped so I bought a new one. It looked perfect when I put it on.\"",
+        "symptom": "\"When I press hard, the rainbow ring under my finger disappears and then it works.\"",
+        "safemode": "Touch test with the protector removed: every point registers with a light touch."
+      },
+      "key": ["visual", "safemode"],
+      "why": "The edge-glued protector doesn't follow the curved glass, leaving an air gap over the middle of the screen. A finger is too far from the touch sensor unless the protector is pressed down.",
+      "lesson": "Rainbow rings (Newton's rings) under a protector mean an air gap. On curved screens use a protector made for that exact model, or none at all.",
+      "topics": ["Mobile Devices"]
+    },
+    {
+      "dx": "wifi_interference",
+      "from": "Fatima, home user",
+      "subj": "Bedroom TV keeps buffering films",
+      "body": "Films on our bedroom smart TV buffer every few minutes and drop to blurry quality. The TV in the lounge right next to the internet box is perfect. The bedroom is upstairs at the other end of the house.",
+      "c": {
+        "ipconfig": "Bedroom TV network status: Wi-Fi signal 1 of 5 bars, 2.4 GHz, link speed 13 Mbps. Laptop in the bedroom: Rssi -81.",
+        "visual": "The router sits inside a closed metal media cabinet in the lounge, behind the TV.",
+        "swap": "Cabinet door left open as a test: bedroom TV signal 3 of 5 bars, buffering stops.",
+        "others": "\"Our phones are slow up there too.\""
+      },
+      "key": ["ipconfig", "swap"],
+      "why": "The router is shut inside a metal cabinet, which blocks much of its signal, and the bedroom is far away on another floor. The bedroom gets a very weak signal.",
+      "lesson": "Never hide an access point inside a metal cabinet or behind a TV. Central, high, open placement first; then add a mesh node or a wired access point.",
+      "topics": ["Networking"]
+    },
+    {
+      "dx": "browser_extension",
+      "from": "Jo, Office admin",
+      "subj": "Web pages print with huge black blocks",
+      "body": "Whenever I print a web page, like a delivery note or a booking confirmation, it comes out with big black areas behind the text. PDFs and Word documents print normally. The toner is running out really fast.",
+      "c": {
+        "symptom": "\"On screen all my websites are white text on dark grey. I set that up last month because it's easier on my eyes.\"",
+        "swap": "Same delivery note printed from a guest window (no add-ons): normal white background.",
+        "visual": "The printed pages have solid black backgrounds exactly where the page is dark grey on screen.",
+        "devmgr": "Printer driver current. In the browser's print dialog, 'Background graphics' is ticked."
+      },
+      "key": ["symptom", "swap"],
+      "why": "A dark-mode extension restyles every web page with dark backgrounds, and with background graphics turned on, those backgrounds print as solid black. Other applications print normally.",
+      "lesson": "If output is wrong from one application only, the problem is upstream of the printer. For web pages, test from a clean profile and check extensions that restyle pages.",
+      "topics": ["Software Troubleshooting", "Printers"],
+      "near": {"toner_low": "The toner really is running out fast, but that's because of what's being printed."}
+    },
+    {
+      "dx": "sys_files",
+      "from": "Walter, Small business owner",
+      "subj": "Computer Management says it can't create the snap-in",
+      "body": "I ran a free 'PC speed booster' that promised to clean out junk. Now Device Manager, Disk Management and Event Viewer all say 'MMC could not create the snap-in'. Other programs seem OK.",
+      "c": {
+        "eventvwr": "Event Viewer won't open: 'MMC could not create the snap-in. The snap-in might not have been installed correctly.'",
+        "devmgr": "devmgmt.msc shows the same snap-in error.",
+        "change": "\"The booster's report said it removed 2,300 'unneeded' files and registry entries.\"",
+        "safemode": "sfc /scannow -> 'Windows Resource Protection found corrupt files and successfully repaired them.' After a restart all the consoles open.",
+        "av": "Full scan: the speed booster detected as a potentially unwanted program (PUP) and removed. No other threats."
+      },
+      "key": ["change", "safemode"],
+      "why": "The 'speed booster' deleted Windows files the management consoles depend on. System File Checker restored them from the component store.",
+      "lesson": "PC cleaners and registry cleaners can delete parts of Windows. Remove them, run sfc /scannow (and DISM /RestoreHealth if sfc can't repair), and steer users away from 'speed booster' tools.",
+      "topics": ["Operating Systems"]
+    },
+    {
+      "dx": "fuser",
+      "from": "Accounts department",
+      "subj": "Pages scrunch up right at the end of printing",
+      "body": "Our laser prints most of the page, then the sheet crumples up like an accordion just where it should come out of the top. Then it says there's a jam at the back. Changing trays makes no difference.",
+      "c": {
+        "visual": "Jammed sheets are crumpled at the fuser exit, not at the tray. The fuser's exit rollers are worn smooth and one fuser drive gear has a chipped tooth.",
+        "symptom": "Panel: 'Jam in rear door area. Open rear door and remove all paper.' Users hear a grinding noise from the back just before each jam.",
+        "swap": "Freshly opened, dry paper from a different supplier: same jam in the same place.",
+        "others": "\"Every tray, every user.\""
+      },
+      "key": ["visual", "symptom"],
+      "why": "The worn fuser assembly (smooth exit rollers, chipped drive gear) no longer pulls the sheet through at the right speed, so the paper backs up and folds at the fuser exit.",
+      "lesson": "Find where the jam happens. Jams at the tray point to pickup/separation parts; jams at the fuser or exit point to the fuser assembly. Grinding just before a jam often means a damaged drive gear.",
+      "topics": ["Printers"]
+    },
+    {
+      "dx": "pickup_roller",
+      "from": "Helpdesk queue (printer HR-01)",
+      "subj": "HR printer jam log keeps growing",
+      "body": "The HR printer has been jamming a few times a day for two weeks. Clear it, it prints fine for a while, then it does it again. It also shows 'Replace maintenance kit' but people just press OK.",
+      "c": {
+        "eventvwr": {"table": {"columns": ["Date", "Event", "Page count"], "rows": [
+          ["Nov 18", "Jam: Tray 2 pickup (paper did not reach registration sensor)", "203,114"],
+          ["Nov 20", "Jam: Tray 2 pickup (paper did not reach registration sensor)", "203,866"],
+          ["Nov 24", "Jam: Tray 2 pickup (paper did not reach registration sensor)", "204,402"],
+          ["Nov 27", "Jam: Tray 2 pickup (paper did not reach registration sensor)", "204,950"],
+          ["Dec 2", "Jam: Tray 2 pickup (paper did not reach registration sensor)", "205,311"]]},
+          "note": "Printer's own event log, from its embedded web page."},
+        "visual": "Tray 2 pickup and feed rollers: glazed, hard rubber. The separation pad still has its texture.",
+        "symptom": "\"It never takes two sheets at once. It just doesn't pick one up and stops.\"",
+        "change": "Usage page: 205,300 pages. The maintenance kit is rated for 200,000."
+      },
+      "key": ["eventvwr", "visual"],
+      "why": "The tray 2 pickup roller is worn out and glazed, so it often fails to pull a sheet in. Every logged jam is at the pickup point, and the maintenance kit is overdue.",
+      "lesson": "Read the printer's own jam log: the location of repeated jams tells you which part is worn. Replace the maintenance kit at its rated count instead of dismissing the warning.",
+      "topics": ["Printers"]
+    },
+    {
+      "dx": "dns_hijack",
+      "from": "Bianca, online craft shop",
+      "subj": "My shop login page suddenly asks for my card and PIN",
+      "body": "I run a small online craft shop from home. When I log in to my seller account from home, the page looks slightly off and now asks for my bank card and PIN 'to verify'. On my phone's 4G the normal login appears.",
+      "c": {
+        "ipconfig": "Laptop DNS server: 192.168.1.1 (the home router). nslookup seller.shop.example -> 203.0.113.140. The same lookup on the phone over 4G -> 198.51.100.25.",
+        "visual": "Router admin page: upstream DNS set manually to 203.0.113.53. Remote administration from the internet enabled on port 8080. Firmware is four years old; the vendor has since fixed a remote login flaw in this model.",
+        "av": "Laptop scans clean. The hosts file contains only the default comment lines.",
+        "others": "\"My partner's laptop shows the same odd page at home.\""
+      },
+      "key": ["ipconfig", "visual"],
+      "why": "An attacker used the outdated router's remote administration flaw to change its DNS servers. At home, the shop's name now resolves to a phishing copy of the login page.",
+      "lesson": "When a login page asks for something it never asked for before, stop. Compare DNS answers on and off the network, keep router firmware updated, and turn off remote administration.",
+      "topics": ["Security", "Networking"]
+    },
+    {
+      "dx": "browser_extension",
+      "from": "Kenji, Sales engineer",
+      "subj": "Websites think I'm in Germany",
+      "body": "Since Monday Google gives me German results, our expenses site is in German, and my bank blocked a login 'from a new country'. I'm at my desk in Leeds. Edge on the same laptop is normal, only Chrome does it.",
+      "c": {
+        "ipconfig": "Office address 10.40.2.31, gateway 10.40.2.1. A what-is-my-IP site in Edge shows the office's public address; the same site in Chrome shows 198.51.100.77, located in Germany.",
+        "change": "\"I installed a free VPN add-on to watch a football match abroad at the weekend. I thought I'd turned it off.\"",
+        "swap": "Chrome guest window (no add-ons): correct location and language.",
+        "av": "Full scan: no threats found."
+      },
+      "key": ["ipconfig", "swap"],
+      "why": "A browser VPN extension is still routing Chrome's traffic through a server in Germany. Only that browser is affected, so websites see a German address while the rest of the laptop is normal.",
+      "lesson": "If only one browser shows a different public IP or location, look for a VPN/proxy extension or a browser-level proxy setting. System-wide settings would affect every app.",
+      "topics": ["Software Troubleshooting", "Security"]
+    },
+    {
+      "dx": "sys_files",
+      "from": "Joan, School office",
+      "subj": "File Explorer closes the moment I open This PC",
+      "body": "Since the building lost power on Thursday, every time I click 'This PC' or open a folder, the taskbar flickers and the window just disappears. Desktop shortcuts still open Word and the school database.",
+      "c": {
+        "eventvwr": "Application: Event 1000, faulting application explorer.exe, faulting module windows.storage.dll, exception code 0xc0000005. System: Event 41 Kernel-Power, Thursday 10:12.",
+        "safemode": "Explorer crashes the same way in Safe Mode and with every non-Microsoft shell extension disabled. sfc /scannow -> 'Windows Resource Protection found corrupt files and successfully repaired them.' Stable after a restart.",
+        "bios": "Drive self-test: passed.",
+        "av": "Full scan: no threats found."
+      },
+      "key": ["eventvwr", "safemode"],
+      "why": "The sudden power loss interrupted disk writes and damaged a Windows system file that Explorer uses. Third-party add-ins are ruled out, and sfc replaced the damaged file.",
+      "lesson": "If a Windows component crashes even in Safe Mode with third-party add-ins excluded, suspect Windows' own files and run sfc /scannow (DISM first if sfc can't repair). A UPS prevents this kind of damage.",
+      "topics": ["Operating Systems"]
+    },
+    {
+      "dx": "fuser",
+      "from": "Dispatch office",
+      "subj": "Printer smells of hot plastic, shiny stripe on every sheet",
+      "body": "After someone printed a sheet of address labels on our office laser, there's a hot plastic smell and every page now has a shiny smeared stripe down one side. The panel says the toner is fine.",
+      "c": {
+        "visual": "With the printer cooled down: a label has peeled off its backing and is wrapped around the fuser's heat roller, with melted adhesive smeared along it.",
+        "change": "\"They were cheap labels, and somebody fed the half-used sheet through again to use up the rest.\"",
+        "swap": "New toner cartridge: stripe unchanged.",
+        "others": "\"Every page, everyone's jobs.\""
+      },
+      "key": ["visual", "change"],
+      "why": "A label peeled off inside the fuser and its adhesive melted onto the heat roller, which now smears a stripe onto every page.",
+      "lesson": "Only use labels rated for laser printers, and never refeed a partly used label sheet: labels peel off in the fuser. Adhesive on the fuser roller usually means replacing the fuser.",
+      "topics": ["Printers"]
+    },
+    {
+      "dx": "pickup_roller",
+      "from": "HR assistant",
+      "subj": "Copier's top feeder won't pull in documents",
+      "body": "When I put a stack of onboarding forms in the top feeder on the copier and press Scan, it makes a whirring noise, grabs nothing and says 'Original jam'. Scanning one page at a time on the glass works fine.",
+      "c": {
+        "visual": "ADF pickup roller (under the document feeder's top cover): shiny and smooth with a light coating of dust. The ADF separation pad looks fine.",
+        "swap": "Freshly printed originals, squared off and placed under the guide: still not picked up.",
+        "change": "Copier counter: 182,000 ADF scans. The ADF roller kit is rated for 150,000.",
+        "symptom": "\"Sometimes if I push the stack in a bit further it grabs the first page.\""
+      },
+      "key": ["visual", "change"],
+      "why": "The document feeder's pickup roller is worn and glazed, so it can't pull originals in. The glass works because it doesn't use the feeder.",
+      "lesson": "Document feeders have their own pickup roller and separation pad, which wear like a paper tray's. Clean or replace the ADF roller kit at its rated count.",
+      "topics": ["Printers"]
+    }
+  ]
+}

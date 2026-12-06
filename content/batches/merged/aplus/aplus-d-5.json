@@ -1,0 +1,474 @@
+{
+ "pack": "aplus",
+ "new_diagnoses": {
+  "apd_cpu_power": {
+   "name": "CPU power cable (EPS 12 V) not connected",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "eps",
+    "8-pin",
+    "no post",
+    "power"
+   ]
+  },
+  "apd_cpu_bios": {
+   "name": "BIOS too old for the installed CPU",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "bios update",
+    "no post",
+    "compatibility"
+   ]
+  },
+  "apd_gpu_power": {
+   "name": "Graphics card power cable not connected",
+   "cat": "hw",
+   "aka": [
+    "gpu",
+    "graphics card",
+    "video card",
+    "pcie power",
+    "no signal"
+   ]
+  },
+  "apd_notification_spam": {
+   "name": "Browser notification spam (site permission)",
+   "cat": "sec",
+   "aka": [
+    "pop-ups",
+    "notifications",
+    "browser",
+    "alerts",
+    "fake warnings"
+   ]
+  },
+  "apd_stylus": {
+   "name": "Stylus battery dead or pen not paired",
+   "cat": "mob",
+   "aka": [
+    "pen",
+    "stylus",
+    "touch",
+    "bluetooth"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "cpu_failed",
+   "from": "Lab instructor, PC build class",
+   "subj": "Student build stuck with a red light",
+   "body": "One team's practice build powers up but never shows anything. A red LED next to the memory slots stays on. They swear they followed the manual.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "safemode": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "post": "Fans spin, no video. Debug LEDs: 'CPU' red, steady. DRAM, VGA and BOOT LEDs off.",
+    "visual": "The socket load plate is down, but the retention lever is resting loose, not hooked under its tab, so the plate isn't clamping the CPU. EPS 8-pin CPU power cable is plugged in.",
+    "change": "\"The lever was really stiff so we left it. The cooler holds it down anyway, right?\"",
+    "swap": "Cooler off, lever latched properly, cooler refitted: CPU LED goes out and BIOS setup appears.",
+    "bios": "No video, can't enter setup."
+   },
+   "key": [
+    "post",
+    "visual"
+   ],
+   "why": "The CPU isn't properly seated: the retention lever was never latched, so the load plate doesn't press the CPU onto all socket contacts. The board stops at the CPU check.",
+   "lesson": "On LGA sockets the load plate and lever provide the contact pressure, not the cooler. The lever is supposed to need firm pressure. Debug LEDs tell you which stage failed.",
+   "topics": [
+    "Hardware",
+    "CPU",
+    "PC building"
+   ]
+  },
+  {
+   "dx": "video_cable",
+   "from": "Sasha, Remote worker",
+   "subj": "Home office screen flickers when I move my laptop",
+   "body": "At home my laptop connects to a big monitor with one cable from the side of the laptop. If I nudge the laptop the monitor flickers or goes dark. In the office it's fine.",
+   "c": {
+    "visual": "User's own USB-C to DisplayPort cable: the USB-C plug end is bent and the overmould is cracked where the cable leaves the plug.",
+    "change": "\"It fell behind the desk a while ago and got caught in the drawer.\"",
+    "swap": "Office's USB-C to DisplayPort cable on the same laptop port and monitor: no flicker, even moving the laptop around. Sasha's cable on another laptop: flickers.",
+    "devmgr": "Display adapter working properly."
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "The cable is damaged at the plug, so moving it breaks the connection. The fault follows the cable to another laptop, so the laptop's port is fine.",
+   "lesson": "Test both ends: if the fault follows the cable to another device it's the cable; if it stays with the port, it's the port.",
+   "topics": [
+    "Hardware",
+    "Laptops",
+    "Displays"
+   ]
+  },
+  {
+   "dx": "wifi_driver",
+   "from": "Library desk, Public laptop 4",
+   "subj": "Loan laptop 4 never finds the library network",
+   "body": "Our loan laptop number 4 doesn't see the library network. The other loan laptops do. It's supposed to be set up the same as the rest.",
+   "c": {
+    "change": "\"A contractor ran a 'lockdown' script on it after someone changed the wallpaper.\"",
+    "ipconfig": "netsh wlan show interfaces\n\nThere is no wireless interface on the system.",
+    "devmgr": "Network adapters: 'Realtek RTL8822CE 802.11ac PCIe Adapter' — This device is disabled. (Code 22)",
+    "others": "\"Laptops 1 to 3 and 5 to 8 are fine.\""
+   },
+   "key": [
+    "ipconfig",
+    "devmgr"
+   ],
+   "why": "The lockdown script disabled the wireless adapter. Windows has no usable Wi-Fi interface, so there's nothing to connect with.",
+   "lesson": "'There is no wireless interface on the system' means Windows has no usable Wi-Fi adapter: check Device Manager for a disabled or missing device before blaming the network.",
+   "topics": [
+    "Networking",
+    "Operating Systems"
+   ]
+  },
+  {
+   "dx": "encoder_strip",
+   "from": "Ana, Photo studio",
+   "subj": "Photo prints have faint vertical lines now",
+   "body": "Our photo printer does hundreds of prints a week. Now portraits show soft vertical lines and edges look slightly doubled. New ink didn't help.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "visual": "Fine ink mist coats the whole encoder strip; under a torch it looks grey instead of clear.",
+    "swap": "New ink cartridges: same stripes.",
+    "symptom": "\"The nozzle check is perfect. We cleaned the head twice anyway.\""
+   },
+   "key": [
+    "visual",
+    "symptom"
+   ],
+   "why": "Heavy use has coated the encoder strip with ink mist, so the carriage position readings are unreliable across the page. Nozzles and ink are fine.",
+   "lesson": "High-volume inkjets build up ink mist inside. Add the encoder strip to the maintenance schedule; head cleaning won't fix a position problem.",
+   "topics": [
+    "Printers",
+    "Inkjet",
+    "Operational Procedures"
+   ],
+   "near": {
+    "printhead_clog": "Head cleaning won't help: the nozzle check is perfect."
+   }
+  },
+  {
+   "dx": "paper_type",
+   "from": "Carmen, Fundraising",
+   "subj": "Envelopes come out creased and smeared",
+   "body": "Our appeal envelopes come out of the laser printer wrinkled and the addresses smudge. Letters from the same printer are perfect.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "visual": "Envelopes fed from the multipurpose tray; control panel says MP tray Type 'Plain', Size 'Letter'.",
+    "swap": "MP tray set to Type 'Envelope' and the right envelope size: flat envelopes, sharp addresses.",
+    "symptom": "\"Every envelope in the batch, not just a few.\""
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "The tray is set for plain letter paper, so envelopes go through with the wrong speed, fusing and size. The envelope setting fixes it.",
+   "lesson": "Envelopes need the Envelope type and correct size so the printer adjusts speed and fusing for the double layer.",
+   "topics": [
+    "Printers",
+    "Laser"
+   ]
+  },
+  {
+   "dx": "overheating",
+   "from": "Rosa, Bakery office",
+   "subj": "Laptop turns itself off mid-invoice",
+   "body": "My laptop switches off without warning, usually when I have the accounts program and a few browser tabs open. It's done it three times this week.",
+   "c": {
+    "symptom": "\"When it comes back on there's a warning screen about high temperature. It's lived on the shelf in the kitchen office for four years.\"",
+    "bios": "Built-in diagnostics: fan test passes at full speed. CPU 89 °C after 5 minutes of the CPU test.",
+    "visual": "Barely any air from the exhaust vent. Bottom cover off: a felt-like mat of dust and flour packed against the heatsink fins behind the fan.",
+    "multimeter": "Charger and battery fine. It shuts down on AC and on battery alike."
+   },
+   "key": [
+    "bios",
+    "visual"
+   ],
+   "why": "The fan works, but the heatsink fins are blocked by dust and flour, so no air moves through them. Under load the CPU overheats and the laptop shuts down to protect itself.",
+   "lesson": "A fan that spins but moves no air = clogged fins. Open the case and clean the heatsink (hold the fan still while using compressed air). Dusty sites need a cleaning schedule.",
+   "topics": [
+    "Hardware",
+    "Laptops",
+    "Cooling"
+   ]
+  },
+  {
+   "dx": "startup_bloat",
+   "from": "Theo, College student",
+   "subj": "Gaming PC takes ages before I can do homework",
+   "body": "When I turn my PC on I have to wait forever before I can even open a browser for homework. A friend said my hard drive is dying.",
+   "c": {
+    "taskmgr": "Startup: three game launchers, a voice chat app, two RGB lighting suites, two overlays, a VPN client, cloud sync: 14 rated 'High' impact. Disk at 100% for 3 minutes after sign-in, mostly launchers checking for updates.",
+    "bios": "SMART: Good on both drives.",
+    "eventvwr": "System log: no disk errors (no Event 7, 51 or 153).",
+    "safemode": "Launchers set not to start with Windows: browser opens 40 seconds after sign-in."
+   },
+   "key": [
+    "taskmgr",
+    "safemode"
+   ],
+   "why": "The drive is healthy; it's just busy serving a pile of launchers and utilities that start with Windows.",
+   "lesson": "Check SMART and the System log for disk errors before condemning a drive. Game launchers and RGB suites rarely need to start with Windows.",
+   "topics": [
+    "Operating Systems",
+    "Performance"
+   ]
+  },
+  {
+   "dx": "browser_hijack",
+   "from": "Oskar, Accounts",
+   "subj": "Every website loads slowly and has extra banners",
+   "body": "Since Friday every site is sluggish and extra banners appear on pages, in every browser on my PC. My colleagues are fine.",
+   "c": {
+    "ipconfig": "IP and DNS normal. Settings > Network & internet > Proxy: 'Use a proxy server' On, 127.0.0.1:8899.",
+    "taskmgr": "'NetOptimizer.exe' running from the user's AppData folder, set to start at sign-in, constant network activity.",
+    "av": "Detected: Adware.ProxyInjector. A non-Microsoft root certificate 'NetOptimizer Root' in the user's certificate store.",
+    "others": "\"Just me.\""
+   },
+   "key": [
+    "ipconfig",
+    "av"
+   ],
+   "why": "Adware set a local proxy and installed its own root certificate so it can inject banners into every page, including HTTPS. That's why all browsers are affected.",
+   "lesson": "An unexpected proxy on 127.0.0.1 or an unknown root certificate means traffic interception. Remove the adware, turn the proxy off and delete the rogue certificate.",
+   "topics": [
+    "Security",
+    "Malware removal",
+    "Networking"
+   ]
+  },
+  {
+   "dx": "tech_scam",
+   "from": "Night receptionist, Harbour Hotel",
+   "subj": "Blue error screen with a phone number and a loud voice",
+   "body": "The front desk PC suddenly showed a blue error screen saying it was infected, with a phone number to call and a voice repeating warnings. The mouse doesn't do anything. I haven't called.",
+   "c": {
+    "taskmgr": "Ctrl+Shift+Esc opens Task Manager: the 'blue screen' is a browser window in full-screen mode. Ending the browser task makes it disappear.",
+    "eventvwr": "No BugCheck (1001) or Kernel-Power events: Windows never crashed.",
+    "av": "Full scan: no threats found. Browser history: a mistyped address bounced through several ad pages to the fake warning.",
+    "change": "\"I was looking up a restaurant for a guest.\""
+   },
+   "key": [
+    "taskmgr",
+    "eventvwr"
+   ],
+   "why": "A scam web page faking a crash in full-screen mode. Nothing is installed and Windows never crashed; closing the browser ends it.",
+   "lesson": "Real blue screens never show phone numbers or play audio. Close the browser from Task Manager, don't call, and don't restore the tabs on restart.",
+   "topics": [
+    "Security",
+    "Social engineering"
+   ]
+  },
+  {
+   "dx": "gpu_failed",
+   "from": "Nadia, Freelance video editor",
+   "subj": "Green blocks in my exported videos",
+   "body": "My exports have random green squares in some frames. The source footage is fine. Games also show little sparkles in dark scenes.",
+   "c": {
+    "symptom": "\"If I switch the export to software (CPU-only) encoding, the file comes out clean. Takes three times longer though.\"",
+    "devmgr": "Graphics driver current, no warnings. Clean reinstall: same green blocks.",
+    "taskmgr": "During export: GPU 0 Video Encode 85%, temperature 66 °C.",
+    "swap": "Spare graphics card: GPU-accelerated exports clean, no sparkles in games. Nadia's card in a test PC: a VRAM stress test reports thousands of errors."
+   },
+   "key": [
+    "symptom",
+    "swap"
+   ],
+   "why": "Only work done on the graphics card is corrupted, temperatures are fine and a clean driver doesn't help. The card's video memory is failing, as the VRAM test shows.",
+   "lesson": "Corruption only in GPU-accelerated output (plus sparkles in games) points to the card's memory. Compare with CPU-only processing, test the VRAM, then swap.",
+   "topics": [
+    "Hardware",
+    "Video cards"
+   ]
+  },
+  {
+   "dx": "touch_calibration",
+   "from": "Maintenance, Packing line 3",
+   "subj": "Line 3 panel: operators must press beside corner buttons",
+   "body": "Since the panel PC on packing line 3 got its updates on Sunday, operators have to press beside the buttons in the corners. The middle of the screen is about right.",
+   "c": {
+    "change": "\"Contractor updated Windows and the touch controller firmware over the weekend.\"",
+    "devmgr": "USB touch controller: working properly, new firmware version.",
+    "visual": "Resistive panel, no damage. The vendor touch utility reports 'Calibration: not set (factory default)'.",
+    "symptom": "\"It gets worse the further you go from the middle.\""
+   },
+   "key": [
+    "change",
+    "visual"
+   ],
+   "why": "The firmware update wiped the panel's saved calibration, so it fell back to factory defaults, which don't match this screen near the edges.",
+   "lesson": "Firmware and driver updates on industrial touch controllers can reset calibration. Re-run the 4- or 9-point calibration after updates and before handing back.",
+   "topics": [
+    "Hardware",
+    "Touchscreens",
+    "Operational Procedures"
+   ]
+  },
+  {
+   "dx": "bootloader",
+   "from": "Ahmed, Warehouse supervisor",
+   "subj": "Stuck on restarting, held power button, now error",
+   "body": "My PC sat on 'Restarting' for ages, so I held the power button to turn it off. I had to do it three times. Now it won't get into Windows at all.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "post": "Your PC/Device needs to be repaired\nThe Boot Configuration Data for your PC is missing or contains errors.\nFile: \\Boot\\BCD\nError code: 0xc000014c",
+    "bios": "SATA SSD detected, SMART: Good. Boot order correct.",
+    "safemode": "Startup Repair: 'couldn't repair your PC'. Command Prompt: bootrec /scanos finds 1 Windows installation; bootrec /rebuildbcd adds it, and Windows then starts normally.",
+    "multimeter": "PSU rails within tolerance."
+   },
+   "key": [
+    "post",
+    "safemode"
+   ],
+   "why": "Cutting power repeatedly during the restart corrupted the BCD store. Rebuilding it brings Windows back; the drive and Windows files are fine.",
+   "lesson": "Forced power-offs during disk writes can corrupt boot data. Try Startup Repair first; if that fails, bootrec /scanos and /rebuildbcd (or bcdboot).",
+   "topics": [
+    "Operating Systems",
+    "Boot process"
+   ]
+  },
+  {
+   "dx": "encoder_strip",
+   "from": "Kitchen office, Catering company",
+   "subj": "Menu cards print with doubled letters",
+   "body": "The inkjet in the kitchen office prints our menu cards with blurry, doubled letters. Some lines are fine, some aren't. It's been getting worse for weeks.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "visual": "A sticky brown film on the encoder strip (cooking fumes come through the open kitchen door), heaviest in the middle.",
+    "symptom": "\"Printing the same menu on the printer in the other office comes out perfect.\"",
+    "swap": "New cartridges: no change. Alignment and head cleaning also run: no improvement."
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "Cooking grease has built up on the encoder strip. The carriage misreads its position, worst in the middle, so letters double. Ink and nozzles are fine.",
+   "lesson": "Gradual worsening plus a dirty environment (grease, smoke, dust): clean the encoder strip and move printers away from kitchens.",
+   "topics": [
+    "Printers",
+    "Inkjet"
+   ]
+  },
+  {
+   "dx": "paper_type",
+   "from": "Hana, Nursery manager",
+   "subj": "Photos from my phone print grainy and smeared",
+   "body": "When I print the children's art photos from my phone to our inkjet, they come out grainy, with smears on the shiny sheets. From the office PC they're lovely.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "visual": "Phone's print options: Paper type 'Plain', Quality 'Draft' (the app's defaults).",
+    "others": "\"Teachers printing from the office PC on the same paper get great results.\"",
+    "swap": "Phone set to Paper type 'Photo' and high quality: clean prints.",
+    "devmgr": "Not applicable: printing from a phone."
+   },
+   "key": [
+    "visual",
+    "others"
+   ],
+   "why": "The phone's print defaults (plain, draft) don't suit photo paper. The printer is fine, as the PC prints show.",
+   "lesson": "Mobile printing uses its own defaults. Check the paper type and quality on the device that sent the job, not just the printer.",
+   "topics": [
+    "Printers",
+    "Mobile Devices"
+   ]
+  },
+  {
+   "dx": "digitizer",
+   "from": "Josephine, Care home nurse",
+   "subj": "Can't unlock: some numbers won't press",
+   "body": "My work phone won't unlock because the numbers down the left side of the passcode keypad don't respond. It fell off the medication trolley yesterday.",
+   "c": {
+    "devmgr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "eventvwr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "taskmgr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "msinfo": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "bios": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "multimeter": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "visual": "Spider-web crack in the lower-left of the glass. The image underneath is clear, no lines or blotches.",
+    "symptom": "\"I can still swipe notifications down. It's just that side.\"",
+    "post": "After a restart: same dead area on the lock-screen keypad, before any apps load.",
+    "others": "\"My colleague's phone is the same model and works fine.\""
+   },
+   "key": [
+    "visual",
+    "post"
+   ],
+   "why": "The fall cracked the glass and damaged the touch layer in the lower-left. The display still works, so only touch is affected.",
+   "lesson": "Test touch on the earliest screen you can (lock screen, setup) to rule out apps. Clear image + dead touch under a crack = digitizer; usually replaced with the display as one assembly.",
+   "topics": [
+    "Mobile Devices",
+    "Hardware"
+   ]
+  },
+  {
+   "dx": "browser_hijack",
+   "from": "Freya, Student (shared family PC)",
+   "subj": "Ads are showing up on websites that don't have ads",
+   "body": "There are adverts in the middle of online encyclopedia articles and on my school's homework portal, which never had ads before. My brother installed a game mod last week.",
+   "c": {
+    "symptom": "\"Same in Chrome and Edge. My laptop on the same Wi-Fi doesn't show them.\"",
+    "ipconfig": "DNS 192.168.1.1. The other laptop on the same router is clean.",
+    "av": "Detected: Adware.Injector (installed with 'ModPack Installer') plus an extension in both Chrome and Edge.",
+    "change": "\"The mod came from a forum link, not the game's store.\""
+   },
+   "key": [
+    "symptom",
+    "av"
+   ],
+   "why": "Adware bundled with the mod installer injects ads into every page in both browsers. Another device on the same router is clean, so it's this PC.",
+   "lesson": "Ads on sites that never show ads = injection on the device. Compare with another device on the same network to rule out the router.",
+   "topics": [
+    "Security",
+    "Malware removal"
+   ]
+  },
+  {
+   "dx": "tech_scam",
+   "from": "Marianne, Home-based bookkeeper",
+   "subj": "Printer support says I need to pay for a driver licence",
+   "body": "My printer wouldn't print, so I searched for the printer company's support number and called. The man on the line connected to my computer, showed me lots of 'errors' and said my driver licence has expired. They want $299.",
+   "c": {
+    "symptom": "\"The website looked official, but it was the first result with 'Ad' next to it and the address had extra words in it.\"",
+    "taskmgr": "Remote tool installed at 16:05 today, still running.",
+    "eventvwr": "The usual mix of warnings and errors, like any PC. Nothing serious. The 'errors' shown in the session came from here.",
+    "visual": "Printer shows Offline: its USB cable is unplugged at the printer end."
+   },
+   "key": [
+    "symptom",
+    "taskmgr"
+   ],
+   "why": "A fake support site from a search ad. The 'technician' used normal Event Viewer entries to scare her into paying. The real printer fault was an unplugged cable.",
+   "lesson": "Get support numbers from the vendor's own site or documentation, not search ads. Every PC has errors in Event Viewer, and printer drivers don't need licences.",
+   "topics": [
+    "Security",
+    "Social engineering"
+   ]
+  }
+ ]
+}

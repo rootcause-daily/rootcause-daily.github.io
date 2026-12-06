@@ -1,0 +1,521 @@
+{
+ "pack": "aplus",
+ "new_diagnoses": {
+  "apd_cpu_power": {
+   "name": "CPU power cable (EPS 12 V) not connected",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "eps",
+    "8-pin",
+    "no post",
+    "power"
+   ]
+  },
+  "apd_cpu_bios": {
+   "name": "BIOS too old for the installed CPU",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "bios update",
+    "no post",
+    "compatibility"
+   ]
+  },
+  "apd_gpu_power": {
+   "name": "Graphics card power cable not connected",
+   "cat": "hw",
+   "aka": [
+    "gpu",
+    "graphics card",
+    "video card",
+    "pcie power",
+    "no signal"
+   ]
+  },
+  "apd_notification_spam": {
+   "name": "Browser notification spam (site permission)",
+   "cat": "sec",
+   "aka": [
+    "pop-ups",
+    "notifications",
+    "browser",
+    "alerts",
+    "fake warnings"
+   ]
+  },
+  "apd_stylus": {
+   "name": "Stylus battery dead or pen not paired",
+   "cat": "mob",
+   "aka": [
+    "pen",
+    "stylus",
+    "touch",
+    "bluetooth"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "cpu_failed",
+   "from": "Front counter, walk-in repair",
+   "subj": "Customer tower: fans on, nothing else",
+   "body": "Walk-in customer says the PC died during a storm. It powers on now, fans and all, but no picture and no beeps. The customer already bought a new PSU and fitted it, no change.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "safemode": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "multimeter": "New PSU tests good on all rails. Wall outlet fine.",
+    "post": "Fans spin, no beep, no video. No debug LEDs on this board. Fans stay at full speed.",
+    "swap": "Known-good RAM and graphics card: no change. Known-good CPU for the same socket from the parts bin: one short beep and BIOS setup appears. The customer's CPU in the bench board: no POST.",
+    "visual": "No bent socket pins, no scorch marks, capacitors look normal.",
+    "bios": "No video, can't enter setup."
+   },
+   "key": [
+    "swap"
+   ],
+   "why": "The surge damaged the processor. Swapping only the CPU brings the board to life, and the suspect CPU fails in a known-good board, which confirms it both ways.",
+   "lesson": "No POST with good power: strip to a minimal configuration (CPU, one DIMM, onboard or one video card), then swap one part at a time. Confirm a dead part by testing it in a known-good system.",
+   "topics": [
+    "Hardware",
+    "CPU",
+    "Troubleshooting methodology"
+   ]
+  },
+  {
+   "dx": "video_cable",
+   "from": "Diane, Reception (older PC)",
+   "subj": "Everything on screen looks pink",
+   "body": "My screen went all pink and purple this morning. White looks pink. The cleaners were in last night.",
+   "c": {
+    "visual": "Older monitor on a VGA (D-sub) cable. At the PC end, the connector is only half screwed in and pin 2 (green) is bent flat.",
+    "bios": "BIOS setup screen is pink too.",
+    "swap": "Different VGA cable: colours normal.",
+    "devmgr": "Display adapter working properly. No colour profile changes."
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "The bent pin breaks the green channel of the analogue signal, so red and blue alone make whites look pink. It's pink in BIOS too, so Windows isn't involved.",
+   "lesson": "A colour cast on an analogue VGA connection = a missing colour channel: check for bent pins and loose connectors. If it shows in BIOS too, it's not the OS.",
+   "topics": [
+    "Hardware",
+    "Displays",
+    "Connectors"
+   ]
+  },
+  {
+   "dx": "wifi_driver",
+   "from": "Zara, Marketing intern",
+   "subj": "Wi-Fi option vanished from my laptop",
+   "body": "The Wi-Fi icon has gone from the taskbar, there's just a globe. Last week I installed a free tool to make games run faster on this laptop.",
+   "c": {
+    "taskmgr": "Startup: 'FPS Turbo Booster' (High impact). Its 'game mode' profile includes 'switch off background network devices: Wi-Fi'.",
+    "devmgr": "Wi-Fi adapter shows a down arrow: disabled (Code 22). Enabling it brings networks back; after a reboot it's disabled again.",
+    "ipconfig": "Only Ethernet listed (Media disconnected).",
+    "av": "No malware. The booster is flagged as a potentially unwanted program."
+   },
+   "key": [
+    "devmgr",
+    "taskmgr"
+   ],
+   "why": "The 'booster' disables the Wi-Fi adapter every time it starts with Windows. The hardware and driver are fine.",
+   "lesson": "If a setting keeps reverting after reboot, find what changes it (startup app, scheduled task, policy). Remove tuning/booster utilities.",
+   "topics": [
+    "Networking",
+    "Software Troubleshooting"
+   ]
+  },
+  {
+   "dx": "bootloader",
+   "from": "Petra, Computer science student",
+   "subj": "Deleted Linux, now I get a weird rescue prompt",
+   "body": "I had Linux and Windows on my old laptop. I deleted the Linux partitions from Windows to get the space back. Now when it starts I only get a prompt saying 'grub rescue' and can't get into Windows.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "post": "error: no such partition.\nEntering rescue mode...\ngrub rescue>",
+    "bios": "Legacy BIOS mode, single hard drive detected, SMART OK. Boot order: hard drive first.",
+    "change": "\"I used Disk Management to delete the two Linux partitions. Windows is still on its own partition.\"",
+    "safemode": "Windows install USB > Repair > Command Prompt: bootrec /fixmbr and bootrec /fixboot, then the laptop starts straight into Windows."
+   },
+   "key": [
+    "post",
+    "change"
+   ],
+   "why": "The disk's boot code still loads GRUB, which looks for its files on the deleted Linux partition. Restoring the Windows boot code fixes it.",
+   "lesson": "When removing a dual-boot, restore the Windows boot loader first (bootrec /fixmbr on MBR disks; on UEFI, put Windows Boot Manager first and remove the Linux entry), then delete partitions.",
+   "topics": [
+    "Operating Systems",
+    "Boot process"
+   ]
+  },
+  {
+   "dx": "encoder_strip",
+   "from": "Kevin, Estate agency",
+   "subj": "Fixed the squeaky printer, now it prints rubbish",
+   "body": "Our inkjet squeaked every time it printed, so I gave it a quick spray of lubricant. No more squeak, but now text comes out smeared sideways and it gave up halfway with an error.",
+   "c": {
+    "post": "Self-test: carriage moves jerkily and stops with a carriage error.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "change": "\"Just the spray can from the kitchen drawer, on the metal bar the cartridges slide along.\"",
+    "visual": "Oily film on the carriage rod and on the clear encoder strip next to it, with dust stuck to it."
+   },
+   "key": [
+    "change",
+    "visual"
+   ],
+   "why": "Lubricant sprayed on the rod also coated the encoder strip, so the carriage can't read its position: smeared text and carriage errors.",
+   "lesson": "Don't spray general-purpose lubricants inside printers. Clean the strip with a lint-free cloth and only use the manufacturer's recommended lubricant on the rod.",
+   "topics": [
+    "Printers",
+    "Inkjet"
+   ]
+  },
+  {
+   "dx": "paper_type",
+   "from": "Luca, Marketing (Mac user)",
+   "subj": "Brochures from my Mac look patchy, PC prints OK",
+   "body": "Brochures I print from my Mac on the glossy stock come out patchy and the colour flakes at the folds. My colleague prints the same file from her PC and it looks great.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "others": "\"Her PC prints them perfectly on the same stock from the same tray.\"",
+    "visual": "Mac print dialog: Media Type 'Printer default', which the printer treats as plain. Colleague's PC driver preset: 'Glossy 130-175 g/m²'.",
+    "swap": "Mac set to the glossy media type: matches the PC print.",
+    "devmgr": "Not applicable on macOS. Printer queue on the Mac shows Ready."
+   },
+   "key": [
+    "others",
+    "visual"
+   ],
+   "why": "Same printer, same paper, different job settings: the Mac sends the job as plain paper, so the glossy stock is fused wrongly.",
+   "lesson": "When one computer prints badly and another prints well to the same printer, compare the job settings before touching the hardware.",
+   "topics": [
+    "Printers",
+    "Laser",
+    "macOS"
+   ]
+  },
+  {
+   "dx": "overheating",
+   "from": "Bernard, Parts counter",
+   "subj": "PC asks me to press F1 every morning",
+   "body": "Every morning my PC stops at a black screen with a message and I have to press F1. I've been doing that for weeks. Now it's started freezing in the afternoons.",
+   "c": {
+    "post": "'CPU Fan Error! Press F1 to Run SETUP'",
+    "bios": "Hardware monitor: CPU fan N/A (0 RPM). CPU 81 °C sitting idle in setup.",
+    "visual": "CPU fan connected to the CPU_FAN header but not turning. Nudged with a finger it turns briefly and stops.",
+    "taskmgr": "CPU 'Speed' drops to 0.8 GHz shortly before each freeze.",
+    "multimeter": "PSU rails within tolerance."
+   },
+   "key": [
+    "post",
+    "bios"
+   ],
+   "why": "The CPU fan has seized. The BIOS warned about it every morning, but pressing F1 skipped the warning until the CPU started overheating and throttling.",
+   "lesson": "Never get used to clicking through POST warnings. 'CPU Fan Error' means no RPM signal: replace the fan before the CPU throttles or shuts down.",
+   "topics": [
+    "Hardware",
+    "Cooling",
+    "POST"
+   ],
+   "near": {
+    "fan_noise": "The fan has failed, but silently. What has that done to the system?"
+   }
+  },
+  {
+   "dx": "startup_bloat",
+   "from": "Viktor, Sales operations",
+   "subj": "Morning coffee break while my PC signs in",
+   "body": "Every morning I type my password and then wait. The taskbar shows up, but clicking things does nothing for ages. My colleague's identical PC is ready in under a minute.",
+   "c": {
+    "eventvwr": {
+     "table": {
+      "columns": [
+       "Event ID",
+       "Log",
+       "Message"
+      ],
+      "rows": [
+       [
+        "100",
+        "Diagnostics-Performance",
+        "Windows has started up: Boot Duration: 214310ms"
+       ],
+       [
+        "101",
+        "Diagnostics-Performance",
+        "This application took longer than usual to start up... File Name: SyncDriveHelper.exe, Total Time: 18200ms"
+       ],
+       [
+        "101",
+        "Diagnostics-Performance",
+        "This application took longer than usual to start up... File Name: PrinterHub.exe, Total Time: 9400ms"
+       ],
+       [
+        "101",
+        "Diagnostics-Performance",
+        "This application took longer than usual to start up... File Name: ChatLauncher.exe, Total Time: 7100ms"
+       ]
+      ]
+     },
+     "note": "Applications and Services Logs > Microsoft > Windows > Diagnostics-Performance > Operational"
+    },
+    "taskmgr": "Startup tab sorted by impact: chat client, three sync clients (two for accounts he no longer uses), a PDF updater, a 'driver updater' utility. 22 enabled.",
+    "msinfo": "8 GB RAM, SSD. Same spec as the colleague's PC.",
+    "others": "\"Just me. My colleague has the same model and it's quick.\""
+   },
+   "key": [
+    "eventvwr",
+    "taskmgr"
+   ],
+   "why": "Identical hardware, but this PC starts many more apps at sign-in. The Diagnostics-Performance log names the apps that slow startup down.",
+   "lesson": "The Diagnostics-Performance log (Event 100 for boot time, 101 for slow apps) shows what slows startup. Disable or uninstall what isn't needed.",
+   "topics": [
+    "Operating Systems",
+    "Performance",
+    "Event Viewer"
+   ]
+  },
+  {
+   "dx": "tech_scam",
+   "from": "Jacob, Accounts assistant",
+   "subj": "Support guy says he refunded me too much",
+   "body": "A support company said they owed me a $199 refund and connected to my PC to process it. They showed me my bank page with $19,900 and now say I must send back the difference in gift cards or they'll lose their job.",
+   "c": {
+    "symptom": "\"While I had my eyes closed typing my PIN, the screen went black for a bit. When it came back the money was there.\"",
+    "visual": "Online banking, checked with Jacob from a different, clean device: no $19,900 deposit. A transfer between his own savings and checking accounts instead.",
+    "taskmgr": "Remote access app installed today, still running.",
+    "eventvwr": "Remote session from 14:02 to 14:48 today."
+   },
+   "key": [
+    "symptom",
+    "visual"
+   ],
+   "why": "A refund scam: while the screen was blanked they moved money between his own accounts or edited the page to fake an overpayment, then asked for gift cards.",
+   "lesson": "Refund scams fake an 'overpayment'. Nobody legitimate asks for gift cards. End the session, remove the remote tool, call the bank on its official number.",
+   "topics": [
+    "Security",
+    "Social engineering"
+   ]
+  },
+  {
+   "dx": "gpu_failed",
+   "from": "Patrice, Print shop",
+   "subj": "Long beep, two short, no screen",
+   "body": "Our layout PC gives one long beep and two short ones and the monitor never wakes up. I cleaned inside it last week.",
+   "c": {
+    "devmgr": "Can't check: there's no picture to work with.",
+    "eventvwr": "Can't check: there's no picture to work with.",
+    "taskmgr": "Can't check: there's no picture to work with.",
+    "msinfo": "Can't check: there's no picture to work with.",
+    "safemode": "Can't check: there's no picture to work with.",
+    "ipconfig": "Can't check: there's no picture to work with.",
+    "av": "Can't check: there's no picture to work with.",
+    "post": "1 long + 2 short beeps, repeating. No video. Board manual: 1 long 2 short = video adapter error.",
+    "visual": "Graphics card fully seated, slot latch closed, 6-pin power plugged in. One capacitor near the card's power section is bulged with brown residue on top.",
+    "swap": "Known-good graphics card in the same slot: one short beep, boots normally.",
+    "bios": "No video, can't enter setup.",
+    "multimeter": "PSU rails within tolerance."
+   },
+   "key": [
+    "post",
+    "swap"
+   ],
+   "why": "The beep code points at the video adapter, the card is seated and powered, and a known-good card fixes it. The failed capacitor shows the card itself has failed.",
+   "lesson": "Beep codes narrow the fault to a subsystem; confirm with a known-good part. Bulging or leaking capacitors are a sign of a failed component.",
+   "topics": [
+    "Hardware",
+    "Video cards",
+    "POST"
+   ]
+  },
+  {
+   "dx": "touch_calibration",
+   "from": "Repair bench, ticket from Accounting",
+   "subj": "Returned tablet: every tap a few millimetres off",
+   "body": "We got the Windows tablet back from the screen repair. The picture is great and touch works everywhere, but every tap is a few millimetres low and to the right. The pen too.",
+   "c": {
+    "change": "\"The repairer replaced the whole glass and touch layer after the crack.\"",
+    "symptom": "\"It's the same shift all over the screen.\"",
+    "devmgr": "HID-compliant touch screen present and working, same driver as before.",
+    "visual": "Tablet PC Settings > Display: 'Reset' is available: calibration data from the old screen is still stored."
+   },
+   "key": [
+    "change",
+    "visual"
+   ],
+   "why": "The new touch layer works, but Windows is still applying the calibration that was made for the old one. Reset and recalibrate.",
+   "lesson": "After a touchscreen replacement, clear old calibration data and recalibrate. A uniform shift across the whole screen is a mapping problem, not a damaged panel.",
+   "topics": [
+    "Mobile Devices",
+    "Hardware"
+   ]
+  },
+  {
+   "dx": "bootloader",
+   "from": "Tobias, Photographer",
+   "subj": "Fast new drive, but now it won't start",
+   "body": "I copied my old hard drive to a new SSD with a free cloning tool, took the old drive out, and now Windows won't start. The SSD shows up in the BIOS just fine.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "post": "Your PC/Device needs to be repaired\nA required device isn't connected or can't be accessed.\nError code: 0xc000000e",
+    "bios": "New SSD detected, SMART OK. Boot order: Windows Boot Manager (SSD) first.",
+    "safemode": "WinRE Command Prompt: bcdedit /enum shows the Windows Boot Loader entry with 'device' and 'osdevice' = unknown. C:\\Windows is present on the SSD.",
+    "change": "\"The old drive is in a drawer now.\""
+   },
+   "key": [
+    "post",
+    "safemode"
+   ],
+   "why": "The cloned BCD still points at the old disk, which isn't there any more. The boot manager loads but can't find the Windows partition.",
+   "lesson": "After cloning, the BCD can still point at the old disk. Startup Repair, or bcdboot C:\\Windows, rebuilds the boot files for the new disk.",
+   "topics": [
+    "Operating Systems",
+    "Boot process",
+    "Storage"
+   ]
+  },
+  {
+   "dx": "encoder_strip",
+   "from": "Joinery workshop office",
+   "subj": "Quotes print with jagged vertical edges",
+   "body": "Our office inkjet next to the workshop now prints quotes where the vertical lines of the tables look jagged and stepped. Sometimes the carriage bangs against the side and it shows an error.",
+   "c": {
+    "post": "Power-on self-test: carriage moves jerkily, stops partway and the display reports a carriage error.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "visual": "Fine sawdust coats the inside of the printer. The encoder strip behind the carriage is fuzzy with dust stuck to old ink mist. Nothing blocks the carriage path.",
+    "symptom": "\"The colour test page with the little blocks looks perfect.\""
+   },
+   "key": [
+    "visual",
+    "post"
+   ],
+   "why": "Dust stuck to the encoder strip hides its markings, so the printer loses track of the carriage position: stepped vertical lines and carriage errors. Ink delivery is fine.",
+   "lesson": "A carriage that stalls or misplaces dots with a clear path and good nozzle check: check the encoder strip. Keep inkjets away from dust or cover them.",
+   "topics": [
+    "Printers",
+    "Inkjet"
+   ]
+  },
+  {
+   "dx": "paper_type",
+   "from": "Lily, Estate agency",
+   "subj": "Property photos come out muddy and wet",
+   "body": "Our property photos print dull and blotchy and the ink stays wet and smears for ages. Our documents print fine. We've just started using glossy sheets for brochures.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "visual": "Driver settings: Paper Type 'Plain Paper', Quality 'Standard'. Glossy photo paper loaded.",
+    "swap": "Same photo with Paper Type 'Photo Paper Glossy' and Best quality: sharp, dry in seconds.",
+    "symptom": "\"Nozzle check is fine.\""
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "The driver thinks it's printing on plain paper, so the amount of ink and the print mode are wrong for glossy paper: blotchy, slow-drying prints.",
+   "lesson": "Inkjet drivers change ink amount, passes and drying for each paper type. The wrong setting gives blotchy, smeary or over-soaked prints.",
+   "topics": [
+    "Printers",
+    "Inkjet"
+   ]
+  },
+  {
+   "dx": "overheating",
+   "from": "Andre, Home gaming PC",
+   "subj": "Shuts down 30 seconds into any game",
+   "body": "I did my first upgrade inside the PC on Saturday. Now it switches off about half a minute into any game. Browsing and the desktop are fine.",
+   "c": {
+    "change": "\"New tower cooler for the CPU. I put the paste on like the video showed and screwed it down.\"",
+    "bios": "Hardware monitor: CPU 94 °C within 2 minutes in BIOS setup and climbing. CPU fan 1,350 RPM.",
+    "visual": "Cooler removed: the clear protective film is still on its copper base, with paste spread on top of the film.",
+    "eventvwr": "Kernel-Power 41 after each shutdown.",
+    "multimeter": "PSU rails within tolerance."
+   },
+   "key": [
+    "bios",
+    "visual"
+   ],
+   "why": "The protective film left on the cooler base stops heat getting from the CPU into the heatsink. Under game load the CPU reaches its thermal limit and the system cuts power.",
+   "lesson": "After any cooler work, watch temperatures in BIOS before handing back. Remove protective film, use a thin layer of paste, tighten evenly.",
+   "topics": [
+    "Hardware",
+    "Cooling",
+    "PC building"
+   ]
+  },
+  {
+   "dx": "digitizer",
+   "from": "Erin, Retail store manager",
+   "subj": "After the screen repair, the bottom keyboard row is dead",
+   "body": "We had a cheap repair done on my phone's broken screen. Now the bottom row of the on-screen keyboard (space bar, Z X C...) doesn't respond, so I can't type properly. The shop says it's software.",
+   "c": {
+    "devmgr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "eventvwr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "taskmgr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "msinfo": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "bios": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "multimeter": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "symptom": "\"The top three rows type fine. Just the bottom row.\"",
+    "safemode": "Safe mode, drawing app: a line drawn up the screen breaks every time it crosses a strip along the bottom. Same strip in every app.",
+    "change": "\"Third-party shop, about a third of the price of the official repair.\"",
+    "visual": "No cracks. The screen edge isn't quite flush; the replacement part has no manufacturer markings.",
+    "post": "Restarts normally. Same dead strip on the lock-screen keypad."
+   },
+   "key": [
+    "safemode",
+    "change"
+   ],
+   "why": "The aftermarket screen's touch layer (or its connection) is faulty in one strip. It's dead in safe mode and on the lock screen, so it isn't software.",
+   "lesson": "A drawing or line test maps dead touch zones quickly. A dead strip right after a screen replacement means a faulty part or fitting: send it back to the repairer.",
+   "topics": [
+    "Mobile Devices",
+    "Hardware"
+   ]
+  },
+  {
+   "dx": "browser_hijack",
+   "from": "Neville, Community centre PC",
+   "subj": "Browser always opens on a strange page",
+   "body": "When I click the browser icon it always opens a strange search page first, even after I reset the homepage. If I open it from the Start menu it's normal!",
+   "c": {
+    "visual": "Desktop and taskbar shortcut properties: Target: \"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\" http://search-start.example.com",
+    "av": "Detected: PUP.ShortcutHijack, plus an adware installer in Downloads.",
+    "symptom": "\"Homepage in the settings is still the one I set.\"",
+    "taskmgr": "Startup: unknown 'SearchStart Helper'."
+   },
+   "key": [
+    "visual",
+    "av"
+   ],
+   "why": "The adware edited the browser shortcuts to add its own start page. Browser settings look fine, which is why resetting the homepage didn't help.",
+   "lesson": "If the browser only misbehaves from one shortcut, check the shortcut's Target field: hijackers add URLs there. Remove the PUP and recreate the shortcuts.",
+   "topics": [
+    "Security",
+    "Malware removal"
+   ]
+  }
+ ]
+}

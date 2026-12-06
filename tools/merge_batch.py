@@ -47,6 +47,7 @@ def main():
         path = PACKS / f"{pack_id}.json"
         pack = json.loads(path.read_text(encoding="utf-8"))
         before = len(pack["cases"])
+        pack_failed = False
         for f, b in sorted(batches, key=lambda x: x[0].name):
             nums = [int(c["id"].split("-")[1]) for c in pack["cases"]] or [0]
             diag = {**pack["diagnoses"], **(b.get("new_diagnoses") or {})}
@@ -54,9 +55,9 @@ def main():
             pack, _, errs = apply_batch(pack, b, max(nums) + 1)
             if errs:
                 print(f"FAIL {f}: " + "; ".join(errs))
-                failed = True
+                pack_failed = True
         errs, _ = check_pack(pack, pack_id)
-        if errs or failed:
+        if errs or pack_failed:
             print(f"FAIL {pack_id}: not written. {len(errs)} problem(s):")
             for e in errs[:30]:
                 print("  -", e)

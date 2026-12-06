@@ -1,0 +1,313 @@
+{
+  "pack": "aplus",
+  "new_diagnoses": {
+    "apa_gpu_power": {"name": "Graphics card power connector not attached", "cat": "hw", "aka": ["gpu", "graphics card", "video card", "pcie power", "no signal", "8-pin"]},
+    "apa_display_cable": {"name": "Loose or damaged laptop display cable", "cat": "hw", "aka": ["display", "lcd", "screen", "flicker", "hinge", "lines"]},
+    "apa_low_brightness": {"name": "Brightness turned down / adaptive brightness", "cat": "os", "aka": ["dim", "brightness", "dark", "display", "screen"]},
+    "apa_hosts_file": {"name": "Tampered hosts file / proxy setting", "cat": "sec", "aka": ["hosts", "proxy", "redirect", "dns", "hijack", "browser"]},
+    "apa_separation_pad": {"name": "Worn separation pad (multi-feed)", "cat": "prn", "aka": ["paper", "jam", "double feed", "multiple sheets", "feed", "misfeed"]},
+    "apa_damp_paper": {"name": "Damp or curled paper stock", "cat": "prn", "aka": ["paper", "jam", "curl", "humidity", "wrinkled", "feed"]}
+  },
+  "cases": [
+    {
+      "dx": "backlight",
+      "from": "Gary, Warehouse office",
+      "subj": "Old label laptop went almost black after a pop",
+      "body": "The ancient laptop we use for the label software made a little pop and the picture went almost completely black. It's still running, I can hear the Outlook chime when mail comes in.",
+      "c": {
+        "visual": "Torch held at an angle to the panel: the Windows desktop and the label app are faintly visible. The laptop dates from 2009 and has a CCFL-lit panel.",
+        "swap": "External monitor on the VGA connector: clean, bright picture.",
+        "symptom": "\"For a few weeks the screen had a reddish tint for the first few minutes every morning, then it came good.\"",
+        "devmgr": "Display adapter and monitor both report 'This device is working properly'.",
+        "msinfo": "Windows 7 Professional 32-bit, 4 GB RAM."
+      },
+      "key": ["visual", "swap"],
+      "why": "The CCFL backlight (or the inverter board that powers it) has failed. The LCD still forms the image, but nothing lights it from behind. The pop and the reddish warm-up tint are typical of an ageing CCFL lamp or inverter.",
+      "lesson": "Image visible under a flashlight = backlight path. On older CCFL laptops the inverter is the cheap first suspect, then the lamp; on LED panels the backlight is usually part of the panel.",
+      "topics": ["Hardware", "Laptops"]
+    },
+    {
+      "dx": "failing_drive",
+      "from": "Lena, Finance (laptop)",
+      "subj": "Laptop freezes for half a minute at a time",
+      "body": "Several times a day everything just stops. The mouse moves but nothing responds for about 30 seconds, then it all catches up at once. Twice Excel said it couldn't save my workbook.",
+      "c": {
+        "eventvwr": {"table": {"columns": ["Time", "Source", "Event ID", "Message"], "rows": [
+          ["09:14:02", "stornvme", "129", "Reset to device, \\Device\\RaidPort0, was issued."],
+          ["09:14:02", "disk", "153", "The IO operation at logical block address 0x1d2c40 for Disk 0 (PDO name: \\Device\\00000031) was retried."],
+          ["11:52:40", "stornvme", "129", "Reset to device, \\Device\\RaidPort0, was issued."],
+          ["11:52:41", "disk", "153", "The IO operation at logical block address 0x9a0e18 for Disk 0 (PDO name: \\Device\\00000031) was retried."]]},
+          "note": "System log, filtered to errors and warnings, this morning only."},
+        "taskmgr": "During a freeze: Disk 0 (C:) active time 100%, average response time 28,000 ms, read/write speed 0 KB/s. CPU 3%.",
+        "bios": "UEFI diagnostics, NVMe self-test: FAILED. Health info: Media and data integrity errors 1,284; Available spare 4% (threshold 10%).",
+        "av": "Full scan: no threats found.",
+        "change": "\"Nothing new installed. The laptop is about four years old.\""
+      },
+      "key": ["eventvwr", "bios"],
+      "why": "The NVMe SSD is failing. It stops answering, Windows retries the I/O and resets the controller (events 153 and 129), and the drive's own health data shows media errors and spare blocks below the threshold.",
+      "lesson": "SSDs don't click when they die: they freeze, retry and throw read/write errors. Check the drive's SMART/NVMe health (spare, media errors), back up immediately, then replace it.",
+      "topics": ["Hardware", "Storage"]
+    },
+    {
+      "dx": "video_port",
+      "from": "Dev, Marketing",
+      "subj": "Expensive new build runs games like a slideshow",
+      "body": "I built my own tower over the weekend with a top-end RTX card. The desktop looks fine but every game stutters along at about 15 FPS. Did I get a dud?",
+      "c": {
+        "taskmgr": "Performance tab while a game runs: GPU 0 (Intel UHD Graphics 770) 100%. GPU 1 (NVIDIA GeForce RTX 4070) 0%.",
+        "visual": "Back of the case: the monitor's DisplayPort cable goes into the motherboard's rear I/O panel, just above the USB sockets. The outputs on the expansion card lower down are empty.",
+        "devmgr": "Display adapters: Intel UHD Graphics 770 and NVIDIA GeForce RTX 4070, both working properly.",
+        "multimeter": "850 W PSU, all rails within tolerance. The card's auxiliary power connector is attached and fully seated.",
+        "change": "\"First time building a PC. I followed a video.\""
+      },
+      "key": ["taskmgr", "visual"],
+      "why": "The monitor is connected to the motherboard, so the integrated Intel graphics renders the games while the new card sits idle. The integrated GPU is still enabled in UEFI, so there is a picture, which hides the mistake.",
+      "lesson": "With a discrete graphics card, connect monitors to the card's outputs (lower down, on the expansion slot), not the motherboard I/O. Task Manager's GPU graphs show which adapter is actually doing the work.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "airplane_mode",
+      "from": "Rosa, Field Service (work phone)",
+      "subj": "Texts won't send but WhatsApp is fine",
+      "body": "Since I got back from the conference my work phone won't send SMS or make normal calls. Messaging apps on the office Wi-Fi work perfectly. Is my SIM dead?",
+      "c": {
+        "visual": "Status bar: a small plane icon and the Wi-Fi icon. No signal bars, no carrier name.",
+        "symptom": "\"On the plane I turned Wi-Fi back on to use the onboard internet. I haven't touched any settings since.\"",
+        "swap": "Her SIM in a spare phone: calls and texts work straight away.",
+        "others": "\"My colleague is on the same carrier and she's fine.\""
+      },
+      "key": ["visual", "symptom"],
+      "why": "Airplane mode is still on. She turned Wi-Fi back on during the flight, so Wi-Fi apps work, but the cellular radio is still off, so there are no calls or SMS.",
+      "lesson": "Airplane mode switches off every radio, but Wi-Fi and Bluetooth can be turned back on individually. 'Wi-Fi works, cellular doesn't' on a phone: look for the plane icon before you blame the SIM or the carrier.",
+      "topics": ["Mobile Devices", "Networking"]
+    },
+    {
+      "dx": "monitor_input",
+      "from": "Nadia, Reception",
+      "subj": "Screen says 'No DP Cable' after the cleaners were in",
+      "body": "Came in this morning and my monitor just shows a little box saying 'No DP Cable' and then goes to sleep. The computer is definitely on, I can hear it. The night cleaners dust the desks.",
+      "c": {
+        "visual": "The PC connects to the monitor with an HDMI cable in the HDMI 1 socket. The monitor's on-screen menu shows the active source as DisplayPort, with auto-detect turned off.",
+        "swap": "A known-good HDMI cable: same 'No DP Cable' message.",
+        "post": "Fans spin, Num Lock LED toggles, Windows startup sound plays.",
+        "others": "\"The other desks are fine.\""
+      },
+      "key": ["visual", "swap"],
+      "why": "The monitor's input was changed to DisplayPort, most likely when its buttons were pressed during cleaning. Auto-detect is off, so it never looks at HDMI 1 where the PC is connected.",
+      "lesson": "Read the monitor's message: 'No DP cable' or 'HDMI 2: no signal' tells you which input it is watching. Check the input selection before you swap cables or PCs.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "power_cable",
+      "from": "Harriet, Facilities",
+      "subj": "Break-room kiosk PC won't even light up",
+      "body": "The PC in the break room that shows the canteen menu is completely dead this morning. Pressing the button does nothing at all, no lights or fans. The coffee machine tripped something yesterday afternoon, if that matters.",
+      "c": {
+        "multimeter": "Outlet tester in the kiosk's wall socket: no lights. The socket by the sink is a GFCI receptacle with its RESET button popped out.",
+        "visual": "Power cable firmly seated at the PC and at the wall. Motherboard standby LED off.",
+        "swap": "Known-good power cable: still nothing.",
+        "post": "Nothing at all: no fans, no LEDs, no beep."
+      },
+      "key": ["multimeter"],
+      "why": "The coffee machine tripped the GFCI receptacle by the sink, and the kiosk's outlet is wired downstream of it, so it has no power. Pressing RESET on the GFCI brings the PC straight back.",
+      "lesson": "Totally dead: test the power source before opening the case (outlet tester or a lamp in the same socket). A tripped GFCI can cut power to other outlets further down the same circuit, even ones without a reset button.",
+      "topics": ["Hardware", "Operational Procedures"]
+    },
+    {
+      "dx": "screen_protector",
+      "from": "Ben, Sales",
+      "subj": "Can't swipe back or hit the edge keys on my phone",
+      "body": "Since I put a new rugged case on my phone, the edge swipe for 'back' barely works and I keep missing Q and P on the keyboard. The middle of the screen is fine.",
+      "c": {
+        "visual": "The tempered-glass protector is lifted about 1 mm along both long edges where the case lip presses on it. A silvery air gap is visible along the sides.",
+        "change": "\"The protector and the case went on the same day, from the same kiosk in the mall.\"",
+        "safemode": "Android safe mode: the same dead strips along both edges.",
+        "swap": "Phone out of the case, protector pressed flat: edge swipes, Q and P all register normally."
+      },
+      "key": ["visual", "swap"],
+      "why": "The case lip pushes the edges of the glass protector up, leaving an air gap over the edges of the touchscreen, so the capacitive sensor can't detect a finger there.",
+      "lesson": "Touch dead only at the edges after a new case or protector: look for a lifted protector or an air gap. Case-friendly protectors are slightly smaller than the glass. Test without the accessory before replacing a digitizer.",
+      "topics": ["Mobile Devices"]
+    },
+    {
+      "dx": "wifi_interference",
+      "from": "Chris, working from home",
+      "subj": "VPN keeps dropping in my home office every evening",
+      "body": "Every evening after about 7pm my laptop connection gets choppy and the VPN disconnects. Daytime is OK. My ISP says the line is perfect.",
+      "c": {
+        "ipconfig": "Connected to 'HomeNet' on 2.4 GHz, channel 6, signal -58 dBm. Continuous ping to 192.168.0.1 in the evening: 18% loss, spikes to 900 ms. Daytime: 0% loss, 3 ms.",
+        "symptom": "\"It starts right after we put the baby down.\"",
+        "visual": "On the shelf next to the home router: an older analog video baby monitor (base labelled 2.4 GHz), about 30 cm away.",
+        "others": "\"The desktop downstairs is wired and never has a problem.\"",
+        "devmgr": "Wi-Fi adapter: current driver, working properly."
+      },
+      "key": ["ipconfig", "visual"],
+      "why": "The analog 2.4 GHz baby monitor transmits continuously and sits right next to the access point. When it's switched on in the evening it swamps the 2.4 GHz channel the laptop uses.",
+      "lesson": "Problems that follow a schedule often follow a device: baby monitors, microwaves, wireless video senders. Move clients to 5 GHz, separate the devices, or change the channel.",
+      "topics": ["Networking"]
+    },
+    {
+      "dx": "browser_extension",
+      "from": "Marta, Accounts payable",
+      "subj": "Bank website sign-in button does nothing",
+      "body": "I type my company ID and password on the bank's business portal and click Sign in, and nothing happens. No error, nothing. Worked last Friday. My colleague can log in fine from her desk.",
+      "c": {
+        "swap": "Same site in an InPrivate window (extensions off by default): sign-in works first time. It also works in Firefox on the same PC.",
+        "symptom": "\"The little shield icon next to the address bar says '37 blocked' on the bank page.\"",
+        "change": "\"A friend recommended an ad blocker, I installed it last week. I think it updated itself on Monday.\"",
+        "ipconfig": "DNS 10.20.0.10. The bank portal resolves and pings normally.",
+        "av": "Full scan: no threats found."
+      },
+      "key": ["swap", "symptom"],
+      "why": "The ad-blocking extension's updated filter list blocks the script behind the bank's sign-in button. With extensions disabled (InPrivate) or in another browser, the page works.",
+      "lesson": "Page broken in one browser only: test in InPrivate/Incognito or a clean profile. If it works there, disable extensions one at a time, or allow-list the site in the blocker.",
+      "topics": ["Software Troubleshooting"]
+    },
+    {
+      "dx": "sys_files",
+      "from": "Priyanka, HR (laptop)",
+      "subj": "Start button pops up 'Critical error'",
+      "body": "My laptop died halfway through updates on Tuesday. Since then clicking Start shows 'Critical error - Your Start menu isn't working. We'll try to fix it the next time you sign in.' It never gets fixed. Search doesn't open either.",
+      "c": {
+        "eventvwr": "System: Event 41, Kernel-Power, Tuesday 14:51 (unexpected shutdown). Application: Event 1000 Application Error for StartMenuExperienceHost.exe and SearchHost.exe at every sign-in since.",
+        "safemode": "Elevated prompt: sfc /scannow -> 'Windows Resource Protection found corrupt files and successfully repaired them.' After a restart, Start and Search open normally.",
+        "bios": "Drive self-test: passed. Battery health 88%.",
+        "others": "\"Nobody else in HR has it.\"",
+        "av": "Full scan: no threats found."
+      },
+      "key": ["eventvwr", "safemode"],
+      "why": "Power was lost while the update was replacing system files, leaving some of them damaged. System File Checker found and replaced them from the component store.",
+      "lesson": "Built-in Windows components failing after an interrupted update or crash: run DISM /Online /Cleanup-Image /RestoreHealth, then sfc /scannow, before you reinstall anything.",
+      "topics": ["Operating Systems"]
+    },
+    {
+      "dx": "fuser",
+      "from": "Legal team",
+      "subj": "Printouts come out creased like an accordion",
+      "body": "Our laser printer has started putting diagonal creases in nearly every page. Contracts look terrible. We opened a brand-new ream from the stationery cupboard, same thing.",
+      "c": {
+        "visual": "With the printer cooled down: the fuser film sleeve has a split and a flattened, shiny section near the left end.",
+        "swap": "Fresh paper from a sealed ream that has been stored in the office for a week: still creased.",
+        "change": "\"There's been a maintenance warning on the panel since spring. We just press OK.\"",
+        "others": "\"Whatever tray we use.\""
+      },
+      "key": ["visual", "swap"],
+      "why": "The worn, split fuser sleeve no longer presses the sheet evenly as it passes through the fuser, so pages crease. Dry, fresh paper rules out damp stock.",
+      "lesson": "Creased or wrinkled output: try dry, freshly opened paper first. If it persists, inspect the fuser. Replace the fuser kit when the maintenance counter says so, not when it finally fails.",
+      "topics": ["Printers"]
+    },
+    {
+      "dx": "pickup_roller",
+      "from": "Front office",
+      "subj": "Printer insists tray 2 is empty",
+      "body": "Tray 2 is full of paper but the printer keeps saying 'Load Tray 2: Plain, Letter'. You can hear it trying. Tray 1 works if we put paper in it.",
+      "c": {
+        "visual": "Tray 2 pickup roller: rubber is smooth, shiny and slightly cracked, with paper dust on it. The top sheet in the tray has a faint grey rub mark where the roller spun on it.",
+        "symptom": "\"You hear a whirr-whirr and then the message comes up.\"",
+        "swap": "Freshly opened ream, fanned before loading: same failure.",
+        "change": "\"It's about five years old and does most of the office's printing.\""
+      },
+      "key": ["visual"],
+      "why": "The tray 2 pickup roller is worn and glazed, so it spins on the top sheet instead of pulling it in. No paper reaches the sensor, so the printer assumes the tray is empty.",
+      "lesson": "A misfeed often shows up as 'load paper' or a jam at the tray. Inspect the pickup roller: shiny, hard or cracked rubber means replace it (often part of a maintenance kit); cleaning only buys time.",
+      "topics": ["Printers"]
+    },
+    {
+      "dx": "dns_hijack",
+      "from": "Paul, home office (small business)",
+      "subj": "Fake 'update your browser' page on every device at home",
+      "body": "Whenever we open news sites at home a full-screen page says our browser is out of date and offers a download. It happens on my laptop, my wife's iPad and even the kids' phones. At the office my laptop is fine.",
+      "c": {
+        "ipconfig": "At home: IPv4 192.168.1.23, gateway 192.168.1.1, DNS servers 203.0.113.53 and 203.0.113.54 (handed out by DHCP). At the office the same laptop gets the office DNS server.",
+        "others": "\"The kids' phones only get it on our Wi-Fi, not on mobile data.\"",
+        "visual": "Home router admin page (still the default admin password from the sticker): DHCP DNS servers set to 203.0.113.53 and 203.0.113.54. Remote management from the internet is enabled.",
+        "av": "Full scans with two different scanners on the laptop: no threats found."
+      },
+      "key": ["ipconfig", "others"],
+      "why": "Someone logged in to the home router with its default password and changed the DNS servers it hands out. Every device on that network uses the attacker's DNS, which sends popular sites to the fake update page.",
+      "lesson": "The same malicious behaviour on every device on one network, and nowhere else: suspect the router's DNS, not each device. Reset the router, update its firmware, set a strong admin password, and disable remote management.",
+      "topics": ["Security", "Networking"]
+    },
+    {
+      "dx": "monitor_input",
+      "from": "Liam, hot desks floor 3",
+      "subj": "Docked laptop, big screen stays black",
+      "body": "I docked my laptop at a hot desk on floor 3 and the big screen stays black, then says it's going into power saving. The laptop does see a second screen in Display settings though. Other desks worked last week.",
+      "c": {
+        "devmgr": "Monitors: 'Generic PnP Monitor' (laptop panel) and 'ViewPro 27Q', both working properly.",
+        "visual": "The dock connects to the monitor with a DisplayPort cable. The monitor's on-screen menu shows the selected source as USB-C, with auto-select turned off.",
+        "swap": "Same dock and cable on the next desk's identical monitor: picture appears immediately.",
+        "others": "\"Whoever sat here yesterday plugged their USB-C laptop straight into the screen.\""
+      },
+      "key": ["visual", "others"],
+      "why": "The previous user switched the monitor to its USB-C input and auto-select is off, so it ignores the DisplayPort connection from the dock. Windows still reads the monitor's details over DisplayPort, which is why it appears in Display settings.",
+      "lesson": "If Windows detects the monitor but the monitor shows nothing, the link is probably fine: check which input the monitor has selected. On shared desks, turn on automatic input selection.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "power_cable",
+      "from": "Vik, Engineering",
+      "subj": "Tower cuts out when I bump the desk",
+      "body": "My desktop switches off instantly if I knock the desk or move my feet underneath. No warning, no blue screen, just off. Then it boots normally again.",
+      "c": {
+        "eventvwr": "Event 41, Kernel-Power: 'The system has rebooted without cleanly shutting down first.' BugcheckCode 0. One entry for each cut-out.",
+        "visual": "With the cord unplugged: the PC's power cord runs under the desk and is crushed and kinked where the chair base sits on it. The outer jacket is split.",
+        "multimeter": "PSU tester: all rails within tolerance. Wall outlet tests good.",
+        "swap": "New power cord, routed away from the chair: knocking the desk no longer shuts it down."
+      },
+      "key": ["visual", "swap"],
+      "why": "The crushed cord has a damaged conductor that loses contact when it moves, cutting power instantly. Kernel-Power 41 with no bugcheck confirms a power loss rather than a crash.",
+      "lesson": "Kernel-Power 41 with BugcheckCode 0 = power was lost, not a crash. Check the cheapest parts of the power path first: cord, outlet, strip. A damaged cord is a shock and fire hazard: replace it, never tape it.",
+      "topics": ["Hardware", "Operational Procedures"]
+    },
+    {
+      "dx": "screen_protector",
+      "from": "Clinic front desk",
+      "subj": "Check-in tablet taps 'Cancel' on its own",
+      "body": "Our patient check-in tablet keeps pressing things by itself, usually the 'Cancel' button in the bottom corner, so patients have to start again. Started sometime last week.",
+      "c": {
+        "visual": "A bubble with a speck of dust under it sits in the bottom-right corner of the glass protector, right over the Cancel button.",
+        "change": "\"The old protector cracked, so the supplier fitted a new one last Monday.\"",
+        "safemode": "Touch-test app: phantom touches appear only in the bubble area. With the protector peeled off, the touch test is clean across the whole panel.",
+        "others": "\"The other tablet in the waiting room is fine.\""
+      },
+      "key": ["visual", "safemode"],
+      "why": "Dust trapped under the new protector holds a bubble over that spot. The trapped bubble and debris change the capacitance there, so the panel registers touches nobody made.",
+      "lesson": "Phantom touches in one spot right after a protector was fitted: look for bubbles or dust and test with the protector removed before ordering a digitizer. Fit protectors in a clean, dust-free place.",
+      "topics": ["Mobile Devices"]
+    },
+    {
+      "dx": "wifi_interference",
+      "from": "Ines, remote recruiter",
+      "subj": "Video calls freeze every evening in my flat",
+      "body": "My Teams calls are fine in the morning but from about 6pm the video freezes and people say I sound robotic. My laptop is only a couple of metres from the box. Speed test this morning: 90 Mbps. Tonight: 3 Mbps.",
+      "c": {
+        "ipconfig": "netsh wlan show interfaces: Band 2.4 GHz, Channel 6, Signal 92%. netsh wlan show networks mode=bssid: 27 networks in range, 19 on 2.4 GHz, eight of them on channel 6. Her own router also broadcasts a 5 GHz network the laptop isn't using.",
+        "others": "\"My flatmate's desktop is wired and never freezes.\"",
+        "change": "\"Nothing on my side. Loads of new neighbours moved into the building this year.\"",
+        "devmgr": "Intel Wi-Fi 6 AX201: working properly, current driver. Supports 5 GHz."
+      },
+      "key": ["ipconfig", "others"],
+      "why": "The signal is strong, but the laptop sits on a crowded 2.4 GHz channel shared with many neighbouring networks that get busy in the evening. Airtime contention, not distance, kills the call.",
+      "lesson": "Good signal but poor performance = congestion or interference, not distance. Survey the channels (netsh wlan or a Wi-Fi analyzer app) and move to 5 GHz or a quieter channel.",
+      "topics": ["Networking"]
+    },
+    {
+      "dx": "browser_extension",
+      "from": "Owen, Inside sales",
+      "subj": "CRM logs me out every time I close a tab",
+      "body": "Our web CRM keeps asking me to sign in again, sometimes ten times a day. It also forgets 'remember this device' and texts me a code every single time. The rest of the team doesn't have this.",
+      "c": {
+        "change": "\"After a webinar about online tracking I added a privacy helper to Chrome.\"",
+        "swap": "New Chrome profile with no add-ons: signed in once, stayed signed in all afternoon while closing and reopening tabs.",
+        "symptom": "\"The CRM says 'Session expired' the moment I open it in a new tab.\"",
+        "others": "\"Same CRM, same browser for everyone else.\"",
+        "av": "Full scan: no threats found."
+      },
+      "key": ["swap", "change"],
+      "why": "The privacy extension deletes a site's cookies as soon as its last tab closes, which throws away the CRM session cookie and the 'remember this device' cookie.",
+      "lesson": "Constantly logged out or sites forgetting you: something is clearing cookies. Check privacy/cleanup extensions and the browser's 'clear on exit' settings, and compare with a clean profile.",
+      "topics": ["Software Troubleshooting"]
+    }
+  ]
+}

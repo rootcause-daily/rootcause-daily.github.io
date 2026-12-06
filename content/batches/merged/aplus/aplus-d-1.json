@@ -1,0 +1,501 @@
+{
+ "pack": "aplus",
+ "new_diagnoses": {
+  "apd_cpu_power": {
+   "name": "CPU power cable (EPS 12 V) not connected",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "eps",
+    "8-pin",
+    "no post",
+    "power"
+   ]
+  },
+  "apd_cpu_bios": {
+   "name": "BIOS too old for the installed CPU",
+   "cat": "hw",
+   "aka": [
+    "cpu",
+    "processor",
+    "bios update",
+    "no post",
+    "compatibility"
+   ]
+  },
+  "apd_gpu_power": {
+   "name": "Graphics card power cable not connected",
+   "cat": "hw",
+   "aka": [
+    "gpu",
+    "graphics card",
+    "video card",
+    "pcie power",
+    "no signal"
+   ]
+  },
+  "apd_notification_spam": {
+   "name": "Browser notification spam (site permission)",
+   "cat": "sec",
+   "aka": [
+    "pop-ups",
+    "notifications",
+    "browser",
+    "alerts",
+    "fake warnings"
+   ]
+  },
+  "apd_stylus": {
+   "name": "Stylus battery dead or pen not paired",
+   "cat": "mob",
+   "aka": [
+    "pen",
+    "stylus",
+    "touch",
+    "bluetooth"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "cpu_failed",
+   "from": "Rafael, Video editing (home studio)",
+   "subj": "Repasted my PC, now it won't start",
+   "body": "I cleaned out the dust and put new thermal paste on, like the video showed. Now the fans spin and the RGB lights come on but the screen stays black. No beeps at all.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "safemode": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "change": "\"The old paste had glued everything together, so I twisted and pulled hard. The chip came off still stuck to the bottom of the cooler. I pushed it back into the socket.\"",
+    "visual": "AMD Ryzen (PGA) CPU lifted out: about a dozen pins along one edge are bent sideways. The socket lever was down, but the CPU sat slightly raised.",
+    "post": "Fans and RGB on. No beeps, no video. Motherboard debug LEDs: 'CPU' lit steady.",
+    "bios": "No video, can't enter setup."
+   },
+   "key": [
+    "change",
+    "visual",
+    "post"
+   ],
+   "why": "Pulling the cooler off yanked the CPU out of its socket with it and bent pins. With pins bent, the CPU doesn't make proper contact, so the board stops at the CPU stage of POST.",
+   "lesson": "Before lifting a cooler, run the PC a few minutes to soften the paste and twist gently. Debug LEDs (CPU, DRAM, VGA, BOOT) show which stage POST stopped at.",
+   "topics": [
+    "Hardware",
+    "CPU",
+    "POST"
+   ]
+  },
+  {
+   "dx": "gpu_failed",
+   "from": "Lukas, Architecture student",
+   "subj": "Colourful squares all over my screen",
+   "body": "Coloured blocks and lines appear all over the screen, even on the start-up logo before Windows loads. It started yesterday in the middle of a render.",
+   "c": {
+    "post": "Green and purple checkerboard blocks over the manufacturer logo and in BIOS setup.",
+    "swap": "Different monitor and cable: same blocks. Card removed, monitor on the motherboard's video port: clean picture.",
+    "bios": "Blocks visible on the BIOS screens too. CPU 38 °C.",
+    "devmgr": "Latest graphics driver reinstalled: no change."
+   },
+   "key": [
+    "post",
+    "swap"
+   ],
+   "why": "The corruption shows up before any driver loads, so it comes from the graphics card's hardware. With the card out, onboard video is clean.",
+   "lesson": "Corruption that appears at POST or in BIOS setup is hardware, not a driver. Test with onboard video or a known-good card.",
+   "topics": [
+    "Hardware",
+    "Video cards"
+   ]
+  },
+  {
+   "dx": "video_cable",
+   "from": "Kim, Payroll",
+   "subj": "Monitor blinks out when I bump my desk",
+   "body": "My monitor goes black for a second or two whenever I bump the desk or roll my chair into the leg. Then it comes back by itself.",
+   "c": {
+    "visual": "Video cable runs down the back of the desk and is pinched under the leg bracket; the outer jacket is crushed flat there.",
+    "symptom": "\"It says 'No Signal' for a moment, then the picture's back.\"",
+    "swap": "New cable routed away from the bracket: no blackouts even when shaking the desk.",
+    "devmgr": "Display adapter working properly."
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "The crushed cable loses contact when the desk moves, so the monitor briefly loses the signal.",
+   "lesson": "If the picture drops when something moves, it's a physical connection. Inspect the whole cable run and swap the cable before blaming the monitor or graphics card.",
+   "topics": [
+    "Hardware",
+    "Displays"
+   ]
+  },
+  {
+   "dx": "touch_calibration",
+   "from": "Monique, Sales",
+   "subj": "My kid played with the settings, now taps miss",
+   "body": "My son was 'fixing' my work 2-in-1 at the weekend. Now taps near the top of the screen land lower than where I touch, and in the bottom corner I can't hit the Start button.",
+   "c": {
+    "change": "\"He said a screen came up with little crosses and he tapped them all really fast.\"",
+    "symptom": "\"Every tap is off, but by different amounts depending on where I touch. The mouse is fine.\"",
+    "devmgr": "HID-compliant touch screen: working properly.",
+    "visual": "Glass undamaged, no screen protector. Control Panel > Tablet PC Settings: the 'Reset' button is available, so custom touch data is stored."
+   },
+   "key": [
+    "change",
+    "symptom"
+   ],
+   "why": "A rushed run through the touch calibration tool saved wrong data, so Windows now maps every touch to the wrong spot. Every area responds, just in the wrong place.",
+   "lesson": "Touch lands in the wrong place everywhere = calibration (Control Panel > Tablet PC Settings > Calibrate or Reset). Dead zones or phantom touches = hardware.",
+   "topics": [
+    "Mobile Devices",
+    "Operating Systems"
+   ]
+  },
+  {
+   "dx": "wifi_driver",
+   "from": "Paulo, Consultant",
+   "subj": "No wireless at the hotel, colleague's laptop works",
+   "body": "In the hotel my laptop doesn't show any networks. My colleague is online on the same hotel network. Airplane mode is off, I checked.",
+   "c": {
+    "change": "\"On the train I followed a tips article to save battery and turned off a few things in the network settings.\"",
+    "ipconfig": "ipconfig /all lists only 'Ethernet adapter Ethernet: Media disconnected' and a Bluetooth adapter. No Wireless LAN section at all.",
+    "devmgr": "Network adapters: 'Intel Wi-Fi 6 AX201' with a down-arrow icon. Status: 'This device is disabled. (Code 22)'.",
+    "visual": "Quick settings: no Wi-Fi tile. Airplane mode off."
+   },
+   "key": [
+    "devmgr",
+    "ipconfig"
+   ],
+   "why": "The Wi-Fi adapter was disabled in Windows while following battery tips. A disabled adapter disappears from ipconfig and quick settings. Enable it again.",
+   "lesson": "Wi-Fi missing from quick settings and ipconfig = adapter disabled or missing. Check Device Manager (down arrow, Code 22) and Network Connections, then Enable.",
+   "topics": [
+    "Networking",
+    "Laptops"
+   ]
+  },
+  {
+   "dx": "bootloader",
+   "from": "Mila, Reception (shared PC)",
+   "subj": "Blue screen says my PC needs to be repaired",
+   "body": "We had a power cut while the reception PC was installing updates. Now it shows a blue screen that says 'Your PC needs to be repaired' with an error code, and it won't go any further.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "post": "POST OK, then:\nYour PC/Device needs to be repaired\nThe Boot Configuration Data for your PC is missing or contains errors.\nFile: \\EFI\\Microsoft\\Boot\\BCD\nError code: 0xc000000f",
+    "bios": "NVMe SSD detected, SMART OK. Boot order: Windows Boot Manager first.",
+    "safemode": "Windows doesn't get far enough for Safe Mode. Recovery USB > Command Prompt: bcdedit says 'The boot configuration data store could not be opened. The system cannot find the file specified.' dir C:\\Windows: all files present."
+   },
+   "key": [
+    "post",
+    "safemode"
+   ],
+   "why": "The power cut corrupted the Boot Configuration Data store. The drive is healthy and Windows is intact; the boot manager just can't read its boot entries.",
+   "lesson": "BCD errors: boot into WinRE, try Startup Repair, then bootrec /rebuildbcd or bcdboot C:\\Windows. Put important PCs on a UPS.",
+   "topics": [
+    "Operating Systems",
+    "Boot process"
+   ]
+  },
+  {
+   "dx": "paper_type",
+   "from": "Beatrice, Training coordinator",
+   "subj": "Certificates smudge, normal printing is fine",
+   "body": "I'm printing course certificates on the thick cream card and the toner smears when you rub it. Ordinary documents from the same printer are perfect.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "visual": "Tray 1 loaded with 250 g/m² card. Printer control panel: Tray 1 type 'Plain'.",
+    "symptom": "\"On ordinary pages even a fingernail doesn't shift it.\"",
+    "swap": "Same job with paper type 'Cardstock/Heavy' in the driver and on the tray: toner fully bonded."
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "Heavy card absorbs more heat. Set as plain, the fuser runs too fast and too cool for it, so toner isn't fully melted on. Normal pages prove the fuser works.",
+   "lesson": "Match the paper-type setting to the media. Heavy settings slow the printer and change the fusing so toner bonds to thick stock.",
+   "topics": [
+    "Printers",
+    "Laser"
+   ]
+  },
+  {
+   "dx": "digitizer",
+   "from": "Gareth, Site foreman",
+   "subj": "Phone opens apps by itself",
+   "body": "My work phone has started opening apps and typing letters on its own. It's worse when it's cold on site. I already took the screen protector off like someone said.",
+   "c": {
+    "devmgr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "eventvwr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "taskmgr": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "msinfo": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "bios": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "multimeter": "Not applicable: this is a phone/handheld, not a Windows PC.",
+    "visual": "Case removed: a hairline crack runs in from the top-right corner, hidden under the edge of the case. The glass is slightly lifted there.",
+    "symptom": "\"It started after I dropped it on the scaffold last week. The picture's fine.\"",
+    "safemode": "Android safe mode (third-party apps off): phantom taps carry on in the top-right area. A touch-test screen shows random points appearing there.",
+    "post": "Restarts normally; phantom taps start again on the lock screen."
+   },
+   "key": [
+    "visual",
+    "safemode"
+   ],
+   "why": "The drop cracked the glass and damaged the touch layer under it, so it reports touches that aren't there. Safe mode rules out apps; removing the protector ruled that out too.",
+   "lesson": "Ghost touches that continue in safe mode and without a screen protector = hardware digitizer fault. Check for cracks hidden under the case edge.",
+   "topics": [
+    "Mobile Devices",
+    "Hardware"
+   ]
+  },
+  {
+   "dx": "browser_hijack",
+   "from": "Rachel, Home laptop",
+   "subj": "My own laptop says it's managed by an organisation",
+   "body": "My browser now says 'Managed by your organization' and every search goes through a site I've never heard of. I'm not part of any organisation on this laptop. Changing the search setting back doesn't stick.",
+   "c": {
+    "change": "\"I installed a free video downloader to save a cooking video.\"",
+    "visual": "edge://policy: DefaultSearchProviderSearchURL and ExtensionInstallForcelist are set, pointing at an unknown search domain and an unknown extension.",
+    "av": "Detected: PUP bundler and browser policy hijack (registry policies under HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge).",
+    "ipconfig": "DNS 192.168.1.1. Router DNS settings normal."
+   },
+   "key": [
+    "visual",
+    "av"
+   ],
+   "why": "The bundled installer wrote browser policies that force its search engine and extension, which is why the browser says it's managed and settings don't stick.",
+   "lesson": "'Managed by your organization' on a personal device is a red flag: check edge://policy or chrome://policy. Remove the PUP, then the policy keys, then reset the browser.",
+   "topics": [
+    "Security",
+    "Malware removal"
+   ]
+  },
+  {
+   "dx": "cpu_failed",
+   "from": "Refurb bench, ex-lease batch",
+   "subj": "One unit in the refurb lot won't POST",
+   "body": "We have ten identical ex-lease small-form-factor desktops. Nine wiped and imaged fine. Unit 7 powers on, fans roar, nothing on screen.",
+   "c": {
+    "devmgr": "Not possible: the PC never gets as far as Windows.",
+    "eventvwr": "Not possible: the PC never gets as far as Windows.",
+    "taskmgr": "Not possible: the PC never gets as far as Windows.",
+    "msinfo": "Not possible: the PC never gets as far as Windows.",
+    "safemode": "Not possible: the PC never gets as far as Windows.",
+    "ipconfig": "Not possible: the PC never gets as far as Windows.",
+    "av": "Not possible: the PC never gets as far as Windows.",
+    "post": "Power LED on, fans at full speed, no beep, no video. Num Lock doesn't light.",
+    "swap": "Unit 7's RAM and SSD work fine in unit 3. Unit 3's CPU in unit 7: unit 7 POSTs and boots. Unit 7's CPU in unit 3: unit 3 now shows nothing.",
+    "visual": "No damage. Socket pins look straight under a magnifier. CPU power connector seated.",
+    "multimeter": "Internal PSU tests within tolerance.",
+    "bios": "No video, can't enter setup."
+   },
+   "key": [
+    "swap"
+   ],
+   "why": "The fault moves with unit 7's processor: the CPU has failed. The board, RAM, storage and PSU all work.",
+   "lesson": "Identical units make swap testing fast: move one part at a time between a good and a bad unit and see whether the fault follows the part or stays with the board.",
+   "topics": [
+    "Hardware",
+    "CPU",
+    "Troubleshooting methodology"
+   ]
+  },
+  {
+   "dx": "gpu_failed",
+   "from": "Reading room, Imaging department",
+   "subj": "Imaging PC reboots when 3D view opens",
+   "body": "The viewing workstation restarts by itself whenever we open the 3D reconstruction view. 2D images are fine. Facilities already replaced the power supply last month for the same thing.",
+   "c": {
+    "eventvwr": "Kernel-Power 41 (critical): rebooted without cleanly shutting down, each within seconds of the 3D viewer starting. Twice: BugCheck 0x116 (VIDEO_TDR_FAILURE).",
+    "multimeter": "PSU (replaced last month, 750 W) tests good. The card needs at most 300 W.",
+    "bios": "CPU 45 °C. GPU fan spins.",
+    "swap": "Spare card of the same model: 3D view runs all afternoon. Original card in the bench PC: reboots as soon as a 3D benchmark starts."
+   },
+   "key": [
+    "eventvwr",
+    "swap"
+   ],
+   "why": "The reboots start the moment the card is put under 3D load, a new PSU didn't help, and the fault follows the card into the bench PC. The graphics card has failed.",
+   "lesson": "When a part was already replaced and the fault stays, look at what else is under load when it happens. VIDEO_TDR_FAILURE (0x116) points at the graphics subsystem.",
+   "topics": [
+    "Hardware",
+    "Video cards",
+    "Power"
+   ]
+  },
+  {
+   "dx": "video_cable",
+   "from": "Ravi, Dispatch",
+   "subj": "Screen won't wake up after lunch",
+   "body": "When I come back from lunch the PC is on but the monitor stays black. I have to unplug the monitor cable and plug it back in to get a picture. Started when we moved desks last month.",
+   "c": {
+    "change": "\"Facilities gave me a longer cable out of a cheap multipack so it would reach.\"",
+    "visual": "Unbranded DisplayPort cable. Continuity test: pin 20 (DP_PWR) is connected end to end. A spec-compliant cable leaves pin 20 unconnected.",
+    "swap": "Certified DisplayPort cable: the monitor wakes every time for a week.",
+    "others": "\"Same PC and monitor model at the next desk, no problem.\""
+   },
+   "key": [
+    "visual",
+    "swap"
+   ],
+   "why": "The cheap cable is out of spec: it connects the DP_PWR pin, which can upset the handshake when the monitor wakes. A certified cable fixes it.",
+   "lesson": "Non-compliant DisplayPort cables can cause wake-from-sleep and even boot problems. Use certified cables.",
+   "topics": [
+    "Hardware",
+    "Displays",
+    "Connectors"
+   ]
+  },
+  {
+   "dx": "touch_calibration",
+   "from": "Visitor centre, Wayfinding kiosk",
+   "subj": "Kiosk taps land in the wrong place after the remount",
+   "body": "We remounted the wayfinding kiosk screen from landscape to portrait. The picture rotated fine in Windows, but tapping the map selects things in a completely different spot.",
+   "c": {
+    "change": "\"We turned it 90 degrees and set the display orientation to portrait. That's all.\"",
+    "symptom": "\"If I drag my finger down, the selection moves sideways.\"",
+    "devmgr": "External USB touch controller: working properly.",
+    "visual": "The vendor touch utility still has the landscape calibration saved. Running its 4-point calibration in portrait makes every tap land correctly."
+   },
+   "key": [
+    "symptom",
+    "visual"
+   ],
+   "why": "The touch controller is still mapped for landscape, so touch axes don't match the rotated picture. This vendor's driver needs calibration redone after a rotation.",
+   "lesson": "When a touch display is rotated or remounted, the touch mapping must match the new orientation: recalibrate with the touch utility.",
+   "topics": [
+    "Hardware",
+    "Touchscreens"
+   ]
+  },
+  {
+   "dx": "wifi_driver",
+   "from": "Grace, HR",
+   "subj": "Laptop offline in meeting rooms only",
+   "body": "At my desk everything works on the cable. When I unplug and go to a meeting room I get no internet. Everyone else in the meeting is connected fine.",
+   "c": {
+    "change": "\"Our video calls were choppy, so I switched off the wireless in network settings so it would always use the cable.\"",
+    "visual": "Settings > Network & internet > Advanced network settings: Wi-Fi listed as 'Disabled' with an 'Enable' button.",
+    "ipconfig": "Unplugged: only 'Ethernet: Media disconnected'. No wireless section.",
+    "others": "\"Nobody else has trouble in the meeting rooms.\""
+   },
+   "key": [
+    "change",
+    "visual"
+   ],
+   "why": "Grace disabled the Wi-Fi adapter to force calls onto the cable. Away from her desk the laptop has no wireless at all.",
+   "lesson": "Windows already prefers a wired connection (lower interface metric) when both are up; you don't need to disable Wi-Fi. A disabled adapter vanishes from ipconfig and quick settings.",
+   "topics": [
+    "Networking",
+    "Laptops"
+   ]
+  },
+  {
+   "dx": "encoder_strip",
+   "from": "Sofia, Event planning office",
+   "subj": "Prints look fine on the left, jumbled on the right",
+   "body": "For a few days everything prints OK on the left side of the page, but text on the right half is doubled and fuzzy, like it's been shifted. The nozzle check looks perfect.",
+   "c": {
+    "post": "Printer powers on, initialises and shows Ready.",
+    "bios": "Not applicable: this is a printer problem.",
+    "multimeter": "Printer power and outlet fine.",
+    "visual": "The refillable ink tank kit's tubes are leaking near the carriage. The clear plastic encoder strip behind the carriage has ink smears on its right-hand section; the left section is clean.",
+    "swap": "New ink tank set: no change.",
+    "symptom": "\"I re-ran the alignment. Didn't help. The alignment page itself looked wonky on one side.\""
+   },
+   "key": [
+    "visual",
+    "symptom"
+   ],
+   "why": "Ink on the encoder strip stops the carriage sensor reading its position on that part of the travel, so dots land in the wrong place only there. The nozzles are fine.",
+   "lesson": "Defects limited to one horizontal region, with a good nozzle check and an alignment that doesn't help, point to the encoder strip. Clean it gently with a lint-free cloth lightly dampened with water.",
+   "topics": [
+    "Printers",
+    "Inkjet"
+   ],
+   "near": {
+    "head_alignment": "It looks misaligned, but re-aligning didn't help and only one part of the page is affected."
+   }
+  },
+  {
+   "dx": "overheating",
+   "from": "Jonah, Student (loaner laptop)",
+   "subj": "Loaner laptop crawls at night",
+   "body": "My loaner laptop is OK at the library but super slow when I use it in bed in the evening. The bottom gets really hot and it gets loud.",
+   "c": {
+    "symptom": "\"I prop it on the duvet so I can watch lectures in bed.\"",
+    "visual": "Air intake grilles are on the underside. Fluff caught in the intake; the vents are fully covered when it sits on something soft.",
+    "taskmgr": "On the duvet: CPU at 100%, 'Speed' 0.79 GHz (base speed 2.40 GHz).",
+    "eventvwr": "Kernel-Processor-Power, Event ID 37: The speed of processor 0 in group 0 is being limited by system firmware. The processor has been in this reduced performance state for 412 seconds since the last report.",
+    "bios": "On a hard desk: CPU 48 °C in setup, fan normal."
+   },
+   "key": [
+    "symptom",
+    "taskmgr",
+    "eventvwr"
+   ],
+   "why": "Soft bedding blocks the intake vents, so the CPU heats up and throttles itself to a fraction of its speed. On a hard desk it's fine.",
+   "lesson": "Slow only in some places or positions, with a hot case = thermal throttling. Keep vents clear and use a hard surface. A low clock in Task Manager or Event 37 confirms throttling.",
+   "topics": [
+    "Hardware",
+    "Laptops",
+    "Cooling"
+   ]
+  },
+  {
+   "dx": "startup_bloat",
+   "from": "Becky, Small charity office",
+   "subj": "Brand-new laptop is more sluggish than the old one",
+   "body": "We bought a new laptop and it takes longer to get going in the morning than the 6-year-old one it replaced. Lots of pop-ups about offers and 'protection' once the desktop appears.",
+   "c": {
+    "taskmgr": "Startup apps: 19 enabled, mostly preinstalled: two trial security suites, a 'support assistant', a photo suite, a game store, two update managers. Desktop usable after about 4 minutes.",
+    "av": "No malware. Two different trial security suites are installed and both running real-time scanning.",
+    "msinfo": "16 GB RAM, NVMe SSD, current CPU.",
+    "safemode": "Clean boot (non-Microsoft services and startup items off): usable in about 25 seconds."
+   },
+   "key": [
+    "taskmgr",
+    "safemode"
+   ],
+   "why": "Preinstalled trialware loads at every sign-in, including two security suites fighting each other. The hardware is fast; a clean boot proves the startup load is the problem.",
+   "lesson": "Remove OEM trialware from new PCs before handing them out, and never run two real-time antivirus products at once.",
+   "topics": [
+    "Operating Systems",
+    "Performance"
+   ]
+  },
+  {
+   "dx": "tech_scam",
+   "from": "Edith, Volunteer coordinator",
+   "subj": "Called the number on the warning, was that OK?",
+   "body": "A red warning filled my screen saying my computer was blocked and to call a support number. The man on the phone fixed it remotely and said I need to pay for a yearly plan. He's calling back at 3.",
+   "c": {
+    "taskmgr": "Running: a remote-support tool installed today at 10:14, set to start with Windows. Startup also has an unsigned 'SecurityShield' entry.",
+    "eventvwr": "Today 10:14 MsiInstaller Event 11707: remote support client -- Installation completed successfully. 10:20-10:55: the tool's service logged an incoming session.",
+    "av": "Remote tool: legitimate software, not malware. 'SecurityShield': fake optimizer, flagged as a PUP.",
+    "change": "\"I was looking at knitting patterns when the warning came up.\""
+   },
+   "key": [
+    "taskmgr",
+    "eventvwr"
+   ],
+   "why": "The warning was a scam web page; the 'technician' then installed a remote tool and a fake security app to justify a subscription. He can still connect.",
+   "lesson": "Real security warnings never include a phone number. After a scam call: disconnect, uninstall the remote tool, check for new accounts, scan, change passwords from a clean device and alert the bank.",
+   "topics": [
+    "Security",
+    "Social engineering"
+   ],
+   "near": {
+    "browser_hijack": "The pop-up was the bait. What did the phone call leave behind?"
+   }
+  }
+ ]
+}

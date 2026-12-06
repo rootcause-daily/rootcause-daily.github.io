@@ -1,0 +1,294 @@
+{
+  "pack": "aplus",
+  "new_diagnoses": {
+    "apa_gpu_power": {"name": "Graphics card power connector not attached", "cat": "hw", "aka": ["gpu", "graphics card", "video card", "pcie power", "no signal", "8-pin"]},
+    "apa_display_cable": {"name": "Loose or damaged laptop display cable", "cat": "hw", "aka": ["display", "lcd", "screen", "flicker", "hinge", "lines"]},
+    "apa_low_brightness": {"name": "Brightness turned down / adaptive brightness", "cat": "os", "aka": ["dim", "brightness", "dark", "display", "screen"]},
+    "apa_hosts_file": {"name": "Tampered hosts file / proxy setting", "cat": "sec", "aka": ["hosts", "proxy", "redirect", "dns", "hijack", "browser"]},
+    "apa_separation_pad": {"name": "Worn separation pad (multi-feed)", "cat": "prn", "aka": ["paper", "jam", "double feed", "multiple sheets", "feed", "misfeed"]},
+    "apa_damp_paper": {"name": "Damp or curled paper stock", "cat": "prn", "aka": ["paper", "jam", "curl", "humidity", "wrinkled", "feed"]}
+  },
+  "cases": [
+    {
+      "dx": "backlight",
+      "from": "Yusuf, Customer success",
+      "subj": "Laptop picture almost invisible, brightness keys do nothing",
+      "body": "My laptop screen is so dark I can barely make out the icons, even with my face right up to it. The brightness keys show the slider going to 100% but nothing changes. I already turned off battery saver.",
+      "c": {
+        "visual": "A phone torch shone on the panel at an angle makes the desktop clearly readable. LED-backlit panel.",
+        "bios": "The UEFI setup screen is just as dark as Windows.",
+        "swap": "External monitor over USB-C: bright, normal picture. Windows brightness at 100%, adaptive brightness off.",
+        "devmgr": "Intel Iris Xe Graphics: working properly. Driver updated by Windows Update on Monday.",
+        "symptom": "\"It went like this all at once on Monday. It wasn't gradual.\""
+      },
+      "key": ["visual", "bios"],
+      "why": "The panel's LED backlight circuit has failed. The image is there under a torch, and the firmware setup screen is just as dark, so it isn't a Windows setting or the driver update.",
+      "lesson": "If the firmware setup screen is as dark as Windows, it isn't a driver or a setting. Torch test + external monitor narrows it to the panel's backlight.",
+      "topics": ["Hardware", "Laptops"]
+    },
+    {
+      "dx": "failing_drive",
+      "from": "Bernard, Estate agency",
+      "subj": "PC keeps 'Scanning and repairing drive C' every morning",
+      "body": "Every time the office PC starts it shows 'Scanning and repairing drive (C:)' and takes ages. Some of our property photos now open half grey. It's the oldest PC in the office.",
+      "c": {
+        "eventvwr": {"table": {"columns": ["Time", "Source", "Event ID", "Message"], "rows": [
+          ["08:41:12", "disk", "7", "The device, \\Device\\Harddisk0\\DR0, has a bad block."],
+          ["08:41:13", "disk", "7", "The device, \\Device\\Harddisk0\\DR0, has a bad block."],
+          ["08:43:55", "Ntfs", "55", "A corruption was discovered in the file system structure on volume C:."],
+          ["09:02:30", "disk", "7", "The device, \\Device\\Harddisk0\\DR0, has a bad block."]]},
+          "note": "System log, this morning."},
+        "bios": "UEFI hard drive self-test: FAILED (read element failure). SMART: Reallocated sectors 1,920; pending sectors 312.",
+        "taskmgr": "Disk 100% active time, response time 1,500 ms with only Explorer open.",
+        "av": "Full scan (took 6 hours): no threats found.",
+        "safemode": "Same scan-and-repair on every start; Safe Mode equally slow."
+      },
+      "key": ["eventvwr", "bios"],
+      "why": "The hard drive is developing bad sectors. Data stored on them is lost (half-grey photos), the file system keeps getting damaged, and Windows keeps scheduling repairs that can't fix the hardware.",
+      "lesson": "Repeated automatic disk checks + bad-block events + failing SMART = back up first, then replace the drive. Running long repair scans on a dying drive can destroy what's left.",
+      "topics": ["Hardware", "Storage"],
+      "near": {"sys_files": "The file system damage is real, but it's a symptom. What keeps causing it?"}
+    },
+    {
+      "dx": "video_port",
+      "from": "Hiro, Mechanical design",
+      "subj": "Third screen never wakes up on my CAD workstation",
+      "body": "Facilities gave me a third monitor. Two work fine, the new one just says no signal and goes to sleep. Swapping it with one of the working monitors doesn't help: whichever one is in the third position stays black.",
+      "c": {
+        "visual": "Two monitors connect to the mini-DisplayPort outputs on the NVIDIA RTX A2000 (four outputs, two in use). The third cable goes to the HDMI socket on the motherboard's rear I/O, above the USB sockets.",
+        "devmgr": "Display adapters: NVIDIA RTX A2000 only. No Intel adapter listed.",
+        "bios": "Primary display: PCIe. Integrated graphics: Disabled.",
+        "change": "\"Facilities just plugged it in wherever there was a free socket.\""
+      },
+      "key": ["visual", "devmgr"],
+      "why": "The third monitor is connected to the motherboard's video output, but the integrated graphics is disabled because a discrete card is installed. That output is dead; the card still has two free outputs.",
+      "lesson": "Integrated graphics is usually disabled when a discrete card is fitted (unless a multi-monitor option is enabled in firmware). Connect every monitor to the card, with adapters if needed.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "airplane_mode",
+      "from": "Leah, Training & events",
+      "subj": "Wireless mouse and internet died at the same moment",
+      "body": "In the middle of a training session my Bluetooth mouse stopped and the laptop dropped off the internet at exactly the same second. I was just typing notes. I've got a room full of people waiting!",
+      "c": {
+        "visual": "The top-row key with the plane symbol (F7 on this model) has its small LED lit. Quick settings: the Wi-Fi and Bluetooth tiles are off and greyed.",
+        "symptom": "\"I was reaching for the volume keys on the top row.\"",
+        "devmgr": "Wi-Fi and Bluetooth adapters both present, no warnings.",
+        "ipconfig": "Wireless LAN adapter Wi-Fi: Media disconnected."
+      },
+      "key": ["visual", "symptom"],
+      "why": "She pressed the airplane-mode hotkey next to the volume keys, which turned off Wi-Fi and Bluetooth together.",
+      "lesson": "Wi-Fi and Bluetooth dropping at the same instant = one shared cause, usually the airplane-mode hotkey. Check the top-row key LEDs and the quick settings panel first.",
+      "topics": ["Networking", "Mobile Devices"]
+    },
+    {
+      "dx": "monitor_input",
+      "from": "Conference room B",
+      "subj": "Meeting room TV shows 'No channels found'",
+      "body": "We connected the meeting room laptop like always and the big TV on the wall just shows a blue screen saying 'No channels found. Run auto-tune?'. Clients arrive in 20 minutes.",
+      "c": {
+        "visual": "The table cable runs to the TV's HDMI 3 socket. The TV is showing its built-in tuner, the default after the remote's TV button is pressed.",
+        "devmgr": "Laptop display settings: second display detected ('TV-55', 1920x1080), duplicate mode, working properly.",
+        "others": "\"The cleaners turned it on with the remote this morning to check it was working.\"",
+        "swap": "Different HDMI cable at the table: same 'No channels found' screen."
+      },
+      "key": ["visual", "devmgr"],
+      "why": "The TV is on its tuner, not on HDMI 3 where the laptop is connected. The laptop sees the TV fine; the TV just isn't looking at that socket.",
+      "lesson": "TVs used as displays often come on with the tuner or the last-used input. Messages like 'No channels' or 'No signal' tell you which input is active; select the socket the cable really uses.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "power_cable",
+      "from": "Oliver, Procurement",
+      "subj": "Right-hand monitor has no light at all since the desk move",
+      "body": "After facilities moved our desks, my right-hand monitor is dead. No light, pressing its button does nothing. The left one is fine. They're the same model.",
+      "c": {
+        "visual": "The monitor's IEC power cable is only pushed halfway into the socket at the back. The other end is in the desk's power strip, which is on.",
+        "multimeter": "All power-strip sockets live (outlet tester).",
+        "swap": "Video cables swapped between the two monitors: the right one still has no power LED.",
+        "symptom": "\"Not even the little light comes on when I press the button.\""
+      },
+      "key": ["visual"],
+      "why": "The monitor's power cable was not pushed fully home after the move, so the monitor gets no power at all.",
+      "lesson": "No power LED at all = power problem, not video. Check the cable is fully seated at both ends (IEC sockets on the back of monitors are easy to half-insert) before suspecting the monitor's power supply.",
+      "topics": ["Hardware"]
+    },
+    {
+      "dx": "screen_protector",
+      "from": "Rhys, Meter reading",
+      "subj": "Handheld opens apps by itself when it drizzles",
+      "body": "My meter-reading handheld starts opening apps and typing rubbish on its own when it's drizzling. Indoors, once it's dried off for a while, it calms down. It's the rugged waterproof model, so rain shouldn't bother it.",
+      "c": {
+        "visual": "The glass protector has a crack across the lower third and water has wicked in underneath along the crack. The device's own glass underneath is intact.",
+        "change": "\"I dropped it on a step last month, but the screen still worked so I left it.\"",
+        "safemode": "Device dried and protector removed: touch test clean everywhere. With a new protector, rain on the surface wipes off and the screen behaves.",
+        "others": "\"My colleague has the same handheld with an intact protector and has no problems in the rain.\""
+      },
+      "key": ["visual", "safemode"],
+      "why": "Water trapped under the cracked protector sits on the touch sensor and can't be wiped away, so the panel keeps registering touches nobody made.",
+      "lesson": "A cracked protector isn't harmless: it traps water and dirt over the touch sensor. Replace it and dry the device before you diagnose a digitizer fault.",
+      "topics": ["Mobile Devices"]
+    },
+    {
+      "dx": "wifi_interference",
+      "from": "Gemma, Photography studio",
+      "subj": "Desktop internet crawls whenever I back up my photos",
+      "body": "When I connect my external photo backup drive to the front of my desktop, the internet becomes almost unusable and Spotify stops. Unplug the drive and it's fine again. Is the drive infected?",
+      "c": {
+        "visual": "The desktop has no internal Wi-Fi. A tiny 2.4 GHz-only USB Wi-Fi adapter sits in the front USB 2.0 socket, directly next to the USB 3.0 socket the backup drive uses.",
+        "ipconfig": "While the drive is copying: signal drops from 70% to 15%, 40% packet loss to 192.168.1.1. Drive unplugged: 0% loss.",
+        "swap": "Wi-Fi adapter moved to a USB extension cable on the back of the desk, about 1 m away: drive copying, no packet loss.",
+        "av": "Drive and PC scanned: no threats found."
+      },
+      "key": ["visual", "swap"],
+      "why": "USB 3.0 data transfers radiate broadband noise in the 2.4 GHz band. The tiny Wi-Fi adapter right next to the busy USB 3.0 drive is drowned out.",
+      "lesson": "USB 3.0 ports, cables and drives can interfere with 2.4 GHz radios. Keep Wi-Fi dongles and wireless receivers away from them (an extension cable helps), or use 5 GHz.",
+      "topics": ["Networking", "Hardware"]
+    },
+    {
+      "dx": "browser_extension",
+      "from": "Sam, Content team",
+      "subj": "Cursor jumps around when I type in the CMS",
+      "body": "When I write articles in our web CMS the cursor jumps back to the start of the paragraph and some words get doubled. It only started this month. Writing the same text in Word is fine.",
+      "c": {
+        "swap": "Same CMS in a Chrome guest window (no add-ons): typing is normal, no jumps.",
+        "symptom": "\"Little coloured underlines appear under words just before it jumps.\"",
+        "others": "\"Two other writers who installed the new grammar add-on have it too. Our editor, who didn't, is fine.\"",
+        "taskmgr": "CPU 12%, memory 48%. Nothing unusual.",
+        "av": "Full scan: no threats found."
+      },
+      "key": ["swap", "others"],
+      "why": "The grammar-checking extension injects itself into editable fields and conflicts with the CMS's own editor scripts, moving the cursor and duplicating text.",
+      "lesson": "Problem in one web app only, for the people with a particular extension: confirm with a guest window or clean profile. Many extensions can be turned off for a single site.",
+      "topics": ["Software Troubleshooting"]
+    },
+    {
+      "dx": "sys_files",
+      "from": "Diego, Shop manager",
+      "subj": "Windows Security won't open after the virus cleanup",
+      "body": "Last week the shop PC had a virus and our IT contractor cleaned it. Now the Windows Security app won't open at all, and half the tools in the Windows Tools folder throw errors when I open them.",
+      "c": {
+        "av": "Full scan: no threats now. Quarantine history: a file-infector trojan was removed from several files in C:\\Windows\\System32 last week.",
+        "eventvwr": "Application Error 1000 each time Windows Security or Computer Management is opened.",
+        "safemode": "sfc /scannow -> 'Windows Resource Protection found corrupt files but was unable to fix some of them.' DISM /Online /Cleanup-Image /RestoreHealth -> completed successfully. sfc /scannow again -> 'found corrupt files and successfully repaired them.' Both apps open.",
+        "change": "\"The contractor said the virus was gone and left it at that.\""
+      },
+      "key": ["av", "safemode"],
+      "why": "The malware had infected Windows system files, and the cleanup quarantined or damaged them, leaving Windows tools broken. DISM repaired the component store, then sfc restored the system files.",
+      "lesson": "Malware removal can leave system files missing or damaged. If sfc can't fix everything, run DISM /RestoreHealth and then sfc again. Finish remediation with updates and a fresh restore point.",
+      "topics": ["Operating Systems", "Security"]
+    },
+    {
+      "dx": "fuser",
+      "from": "Marketing coordinator",
+      "subj": "Toner flakes off our brochures, and now plain pages too",
+      "body": "Our brochure card stock started coming out with the toner flaking off. We blamed the card, but now even normal letters smear when you run a thumb over them. We tried the 'Heavy' paper setting already. No change.",
+      "c": {
+        "devmgr": "Print settings: paper type 'Heavy' for the card jobs and 'Plain' for letters, both matching the paper actually loaded.",
+        "visual": "Toner rubs off plain paper with a thumb. Pages come out barely warm. The supplies page shows fuser kit life remaining: 0%.",
+        "swap": "New toner cartridge: no change.",
+        "symptom": "\"It sits on 'Warming up' for ages in the morning now.\""
+      },
+      "key": ["visual", "devmgr"],
+      "why": "The fuser is worn out and no longer gets hot enough. Heavy card, which needs the most heat, failed first; now plain paper fails too. The media-type settings are correct.",
+      "lesson": "Toner not bonding: check that the media-type setting matches the loaded paper first (heavy stock needs more heat). If it fails on every media type, the fuser itself isn't fusing.",
+      "topics": ["Printers"]
+    },
+    {
+      "dx": "pickup_roller",
+      "from": "Copy centre",
+      "subj": "Side tray on the copier won't take anything",
+      "body": "Nothing feeds from the fold-down tray on the side of our copier any more, not envelopes, not even plain sheets. The cassettes underneath work fine. The engineer's next visit isn't until May.",
+      "c": {
+        "visual": "Bypass tray pickup roller: hardened, shiny rubber with a flat spot. The cassette rollers are matte and supple.",
+        "symptom": "Panel: 'Paper jam at bypass tray. Open cover and remove paper.' The sheet's leading edge has barely moved into the machine.",
+        "swap": "Fresh paper, size set correctly on the bypass guides and on the panel: still fails.",
+        "change": "\"We use the side tray a lot for card and envelopes.\""
+      },
+      "key": ["visual", "swap"],
+      "why": "The bypass tray's pickup roller has hardened and worn flat from heavy media, so it no longer grips. The cassette rollers are separate parts and still work.",
+      "lesson": "Each tray has its own pickup roller. If only one tray misfeeds, inspect that tray's roller; bypass/multipurpose trays wear fast with card and envelopes.",
+      "topics": ["Printers"]
+    },
+    {
+      "dx": "dns_hijack",
+      "from": "Owner, Corner Cafe",
+      "subj": "Till app and antivirus both say they can't update",
+      "body": "Our till tablet says its app can't download updates, and the back-office PC's antivirus says its definitions are 9 days out of date. Normal websites load fine. Did our internet provider block something?",
+      "c": {
+        "ipconfig": "Back-office PC: DNS server 203.0.113.10 (from DHCP). nslookup of the antivirus vendor's update server -> 127.0.0.1. Normal sites resolve correctly.",
+        "visual": "Router admin page: DHCP DNS set to 203.0.113.10. Router log: admin login from 198.51.100.23 (an internet address) 10 days ago. Remote management on, admin password never changed.",
+        "av": "Offline definition package copied in on a USB stick: installs, full scan clean.",
+        "others": "\"The tablet and the PC both. My phone on mobile data updates apps fine.\""
+      },
+      "key": ["ipconfig", "visual"],
+      "why": "An attacker logged in to the router remotely and pointed its DHCP at a rogue DNS server that blocks security-update sites, keeping the devices out of date. Normal browsing still works, so nobody noticed.",
+      "lesson": "Security updates failing on several devices while normal browsing works can be a deliberate DNS block. Check what update hosts resolve to, then secure the router: firmware, admin password, no remote management.",
+      "topics": ["Security", "Networking"]
+    },
+    {
+      "dx": "monitor_input",
+      "from": "Abigail, Accounts",
+      "subj": "Pressed 'All Reset' on my monitor, now it just says HDMI 1",
+      "body": "I was adjusting the brightness in my monitor's menu, got lost and pressed 'All Reset'. Since then it just shows 'HDMI 1' in the corner and then 'No signal'. The PC is still running, I can hear Teams.",
+      "c": {
+        "visual": "The PC is connected to the monitor's DisplayPort socket. After the reset, the menu shows input HDMI 1 and 'Auto source: Off', the factory default for this model.",
+        "swap": "Known-good DisplayPort cable: still 'HDMI 1 / No signal'.",
+        "devmgr": "Display settings, checked over a Quick Assist session: one external monitor detected, 2560x1440, active.",
+        "post": "PC fans running, Teams notification sounds audible."
+      },
+      "key": ["visual"],
+      "why": "The factory reset put the monitor back on its default input (HDMI 1) with automatic source detection off, so it ignores the DisplayPort connection the PC uses.",
+      "lesson": "A monitor factory reset returns the input to the default (often HDMI 1) and may turn off auto-detect. After a reset, select the input the PC actually uses.",
+      "topics": ["Hardware", "Display"]
+    },
+    {
+      "dx": "power_cable",
+      "from": "Studio manager, Riverside Architects",
+      "subj": "Plotter room printer is dead every morning",
+      "body": "Since the office refurbishment our laser printer in the plotter room is completely dead when we arrive. Later in the day it often works again by itself. IT already replaced the printer's power cable.",
+      "c": {
+        "multimeter": "Outlet tester in the printer's socket: dead with the room lights off, live as soon as the room's light is switched on.",
+        "visual": "The socket is new, next to the door. The electrician's label on the faceplate reads 'switched - lighting circuit'.",
+        "change": "\"The electricians redid the plotter room in October.\"",
+        "others": "\"It seems to come back once someone goes in to use the plotter.\""
+      },
+      "key": ["multimeter", "visual"],
+      "why": "The printer is plugged into an outlet controlled by the room's light switch. With the lights off overnight, it has no power; it comes back when someone switches the lights on.",
+      "lesson": "Intermittently 'dead' equipment: test the outlet under the conditions when it fails. Some outlets are wired to a wall light switch; equipment that must stay on needs an unswitched outlet.",
+      "topics": ["Printers", "Operational Procedures"]
+    },
+    {
+      "dx": "screen_protector",
+      "from": "Linda, Recruitment",
+      "subj": "Can't hang up calls, phone goes black when I ring someone",
+      "body": "Whenever I make a call, my phone's screen goes black and won't respond, so I can't hang up or use the keypad for phone menus. I have to wait for the other person to hang up. Started this week.",
+      "c": {
+        "visual": "A new full-cover glass protector with a dark printed border covers the earpiece area, including the proximity sensor beside the earpiece. Her previous protector had a cut-out there.",
+        "change": "\"My old protector cracked, so I bought a cheap one online at the weekend.\"",
+        "safemode": "Sensor test app: proximity reads 'near' constantly with the protector on, 'far' once it's peeled off. Touch test clean either way.",
+        "symptom": "\"Outside of calls it's perfect.\""
+      },
+      "key": ["visual", "safemode"],
+      "why": "The protector covers the proximity sensor, so during a call the phone thinks it is held against her ear. It turns the screen off and ignores touch until the call ends.",
+      "lesson": "During calls, phones turn the screen off and ignore touch while the proximity sensor reads 'near'. A protector or case covering that sensor makes calls unusable: use one with the right cut-out for the exact model.",
+      "topics": ["Mobile Devices"]
+    },
+    {
+      "dx": "wifi_interference",
+      "from": "Callum, freelance accountant",
+      "subj": "Garden office laptop crawls, house is fine",
+      "body": "I moved my desk into the new garden office at the bottom of the garden. Out there web pages take forever and uploads to my clients' portals time out. Back in the kitchen everything is quick.",
+      "c": {
+        "ipconfig": "In the garden office: Signal 30%, Rssi -79, Band 2.4 GHz, Receive rate 26 Mbps. In the kitchen: Signal 95%, Band 5 GHz, Receive rate 866.7 Mbps.",
+        "visual": "The garden office is about 25 m from the house and has a metal-clad wall facing it. The only router is in the hallway at the front of the house.",
+        "taskmgr": "No unusual CPU, memory or disk load.",
+        "change": "\"Same laptop as always. I just moved desks.\""
+      },
+      "key": ["ipconfig", "visual"],
+      "why": "Distance and the metal cladding leave the garden office with a very weak signal, so the laptop drops to 2.4 GHz at a low data rate with retries.",
+      "lesson": "Speed that depends on where you sit = signal strength. Fix coverage (mesh node, outdoor point-to-point link, or a cable to an access point in the outbuilding) rather than the laptop.",
+      "topics": ["Networking"]
+    }
+  ]
+}
