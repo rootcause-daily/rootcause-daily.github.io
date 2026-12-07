@@ -25,7 +25,7 @@
   "title": "Networkle: Packet Captures",
   "blurb": "Here's the complaint, here's the pcap. SYNs into the void, DNS lies, ARP fights, TLS alerts and the zero window. Find the root cause.",
   "file": "network.json",
-  "cases": 45
+  "cases": 75
  },
  {
   "id": "winserver",

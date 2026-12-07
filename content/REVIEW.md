@@ -196,3 +196,14 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - vpc_dns_attrs: Terraform module v4→v5 trigger invented (DNS attribute requirement documented).
 - spot_evicted BidEvictedEvent layout, SNAT detector wording/~128 ports, SkuNotAvailable message: approximate.
 - reservation_expired: Cost Explorer usage types simplified. Real S3 ranges in NAT-cost ticket replaced with documentation ranges.
+
+## Networkle (turn 2: 30 tickets; all 72 root causes now used)
+- wrong_port: "%SYS-6-LOGGINGHOST_STARTSTOP" text approximate.
+- syn_backlog: ss Recv-Q 129 / Send-Q 128 reading for listeners; netstat -s wording from memory; Linux drops SYNs when accept queue full.
+- dns_truncated: flags 0x8780 and 512-byte reply assume no EDNS; partial answers in Info simplified.
+- dhcp_exhausted: Windows DHCP "100 percent full" text approximate, no event ID.
+- Verify: KDC_ERR_CLIENT_REVOKED for locked accounts + 4740 fields; Cisco MACFLAP wording; vmkping -d -s 8972 and
+  "giants" counter; VPC flow-log field order (invented account/ENI).
+- Simplified: Nagle 40 ms (Linux delayed-ACK min); captive portal answering all DNS; Windows interface-metric/NRPT
+  explanation; mTLS "Certificates Length: 0" + handshake_failure; cert details from openssl s_client (TLS 1.3 encrypts certs).
+- mss_clamp also accepts mtu_blackhole.

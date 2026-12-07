@@ -1,0 +1,1063 @@
+{
+ "pack": "network",
+ "cases": [
+  {
+   "dx": "fw_reject",
+   "subj": "Invoice mails fail: 'No route to host' to the relay",
+   "body": "Our new billing worker on bill03 can't hand mail to smtp-relay01: Python says '[Errno 113] No route to host', instantly. Ping to the relay works and other servers send through it all day. Is the routing broken on bill03?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.14.3",
+       "10.30.2.25",
+       "TCP",
+       74,
+       "47210 → 25 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=4021133 TSecr=0 WS=128"
+      ],
+      [
+       "0.000611",
+       "10.20.0.1",
+       "10.20.14.3",
+       "ICMP",
+       102,
+       "Destination unreachable (Communication administratively filtered)"
+      ]
+     ],
+     "note": "bill03. The ICMP comes from 10.20.0.1, the firewall's interface, not from the relay."
+    },
+    "f_arp": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.14.3",
+       "10.30.2.25",
+       "ICMP",
+       98,
+       "Echo (ping) request  id=0x1c02, seq=1/256, ttl=64 (reply in 2)"
+      ],
+      [
+       "0.000802",
+       "10.30.2.25",
+       "10.20.14.3",
+       "ICMP",
+       98,
+       "Echo (ping) reply    id=0x1c02, seq=1/256, ttl=62 (request in 1)"
+      ]
+     ]
+    },
+    "far": "Capture on smtp-relay01 (port 25) while bill03 retries: nothing from 10.20.14.3. Postfix listens on 0.0.0.0:25 and is accepting mail from other hosts.",
+    "device": "fw-core policy, zone app → mail: 'smtp-from-app' permits 10.20.12.0/24 → 10.30.2.25:25. Final rule: any → any reject (icmp admin-prohibited), logged.\nLog: reject tcp 10.20.14.3/47210 → 10.30.2.25/25 rule 'final-reject'",
+    "change": "\"bill03 is new, in the 10.20.14.0/24 subnet. The old billing box was 10.20.12.40.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "The firewall's final rule rejects instead of dropping: it answers the SYN with ICMP 'administratively filtered' from its own address, which Linux reports as 'No route to host'. The permit rule only covers the old 10.20.12.0/24 subnet. Routing is fine, as the ping shows.",
+   "lesson": "Look at who sends the refusal. A RST or ICMP port-unreachable from the server means the host refused; ICMP 'administratively filtered' (type 3 code 13) from an intermediate address means a firewall rejected it. Rejects fail instantly, drops time out.",
+   "topics": [
+    "Firewalls",
+    "ICMP"
+   ],
+   "near": {
+    "svc_down": "The relay never saw the SYN. Who sent the ICMP?"
+   },
+   "from": "Billing developer"
+  },
+  {
+   "dx": "wrong_port",
+   "subj": "New switches' logs never show up in the collector",
+   "body": "We pointed the 12 new access switches at our syslog collector last week but not one message has arrived. The old switches still log fine. Firewall team says nothing sits between them and the collector.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.2.0.41",
+       "10.10.50.20",
+       "Syslog",
+       142,
+       "LOCAL7.NOTICE: 412: Dec  7 09:14:02: %LINK-3-UPDOWN: Interface GigabitEthernet1/0/14, changed state to up"
+      ],
+      [
+       "0.000201",
+       "10.10.50.20",
+       "10.2.0.41",
+       "ICMP",
+       170,
+       "Destination unreachable (Port unreachable)"
+      ],
+      [
+       "2.110233",
+       "10.2.0.41",
+       "10.10.50.20",
+       "Syslog",
+       138,
+       "LOCAL7.INFO: 413: Dec  7 09:14:04: %SYS-6-LOGGINGHOST_STARTSTOP: Logging to host 10.10.50.20 port 5514 started - CLI initiated"
+      ],
+      [
+       "2.110410",
+       "10.10.50.20",
+       "10.2.0.41",
+       "ICMP",
+       166,
+       "Destination unreachable (Port unreachable)"
+      ]
+     ],
+     "note": "Capture on the collector. Packets from the new switch go to UDP 5514. ICMP comes from the collector itself."
+    },
+    "far": "collector01: ss -ulnp\nUNCONN 0 0 0.0.0.0:514 0.0.0.0:* users:((\"rsyslogd\",pid=812,fd=6))\nOld switches log to 10.10.50.20 port 514 and arrive fine.",
+    "device": "new access switch config template:\nlogging host 10.10.50.20 transport udp port 5514",
+    "change": "\"The new switches were configured from the vendor's template, which we edited for our IPs.\""
+   },
+   "key": [
+    "capture",
+    "far",
+    "device"
+   ],
+   "why": "The new switches send syslog to UDP 5514, but rsyslog listens on 514. The collector's own kernel answers each datagram with ICMP port unreachable. The path is fine; the destination port in the template is wrong.",
+   "lesson": "For UDP, 'nothing listening' shows up as ICMP port unreachable from the destination host itself. Compare the destination port in the capture with what the server actually listens on (ss -ulnp) before blaming the network.",
+   "topics": [
+    "UDP",
+    "Syslog"
+   ],
+   "near": {
+    "fw_reject": "The ICMP comes from the collector itself, not a firewall. Check the port number."
+   },
+   "from": "Monitoring team"
+  },
+  {
+   "dx": "syn_backlog",
+   "subj": "Flash sale: checkout API connects take 1-3 s extra",
+   "body": "During today's flash sale the checkout API had p99 connect times of 1 to 3 seconds; normally milliseconds. CPU on api02 is only 45%. The load balancer shows no errors, just slow connects. Is it a DDoS?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.70.0.5",
+       "10.70.1.12",
+       "TCP",
+       74,
+       "40212 → 8080 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=901122 TSecr=0 WS=128"
+      ],
+      [
+       "1.012881",
+       "10.70.0.5",
+       "10.70.1.12",
+       "TCP",
+       74,
+       "[TCP Retransmission] 40212 → 8080 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=902135 TSecr=0 WS=128"
+      ],
+      [
+       "3.044102",
+       "10.70.0.5",
+       "10.70.1.12",
+       "TCP",
+       74,
+       "[TCP Retransmission] 40212 → 8080 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=904166 TSecr=0 WS=128"
+      ],
+      [
+       "3.044390",
+       "10.70.1.12",
+       "10.70.0.5",
+       "TCP",
+       74,
+       "8080 → 40212 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=7720018 TSecr=904166 WS=128"
+      ],
+      [
+       "3.044455",
+       "10.70.0.5",
+       "10.70.1.12",
+       "TCP",
+       66,
+       "40212 → 8080 [ACK] Seq=1 Ack=1 Win=502 Len=0 TSval=904166 TSecr=7720018"
+      ]
+     ],
+     "note": "Capture on api02. The SYN arrives each time; the first two are ignored."
+    },
+    "far": "api02:\nss -ltn 'sport = :8080'\nState  Recv-Q Send-Q Local Address:Port\nLISTEN 129    128    0.0.0.0:8080\nnetstat -s | grep -i listen\n    18233 times the listen queue of a socket overflowed\n    18233 SYNs to LISTEN sockets dropped",
+    "conv": "All SYNs come from the two load balancers (10.70.0.5, 10.70.0.6); every handshake eventually completes.",
+    "device": "api02 app: 16 worker threads, all busy on slow payment-provider calls; listen(backlog=128). net.core.somaxconn = 128.",
+    "change": "\"No changes. Traffic was 6x normal.\""
+   },
+   "key": [
+    "far",
+    "capture"
+   ],
+   "why": "The app accepts new connections only when a worker frees up, so the accept queue (128) fills during the spike. With a full queue Linux drops incoming SYNs, and the clients get in only on the 1 s or 3 s SYN retransmission. The senders are the company's own load balancers completing normal handshakes, so this isn't an attack.",
+   "lesson": "SYNs that arrive on the server but are ignored until a retransmission, with 'listen queue overflowed' counters rising and Recv-Q at the backlog limit, mean the application isn't calling accept() fast enough. Raise the backlog/somaxconn and fix the slow workers; it's not the network.",
+   "topics": [
+    "TCP",
+    "Linux"
+   ],
+   "near": {
+    "syn_flood": "Every SYN comes from your own load balancers and completes the handshake. Why can't the app keep up?"
+   },
+   "from": "E-commerce on-call"
+  },
+  {
+   "dx": "keepalive_race",
+   "subj": "Random 'NoHttpResponseException' calling the quote service",
+   "body": "Our Java pricing service gets an occasional 'NoHttpResponseException: quote01:3000 failed to respond' or 'Connection reset', maybe 1 call in 200, always after a quiet spell. Retrying immediately works. The quote service (Node.js) logs no errors.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.21.4",
+       "10.20.22.9",
+       "HTTP",
+       412,
+       "POST /v1/quote HTTP/1.1  (application/json)"
+      ],
+      [
+       "0.011203",
+       "10.20.22.9",
+       "10.20.21.4",
+       "HTTP",
+       298,
+       "HTTP/1.1 200 OK  (application/json)"
+      ],
+      [
+       "0.011288",
+       "10.20.21.4",
+       "10.20.22.9",
+       "TCP",
+       66,
+       "51870 → 3000 [ACK] Seq=347 Ack=233 Win=501 Len=0 TSval=331102 TSecr=88021"
+      ],
+      [
+       "5.012001",
+       "10.20.22.9",
+       "10.20.21.4",
+       "TCP",
+       66,
+       "3000 → 51870 [FIN, ACK] Seq=233 Ack=347 Win=509 Len=0 TSval=93022 TSecr=331102"
+      ],
+      [
+       "5.052114",
+       "10.20.21.4",
+       "10.20.22.9",
+       "TCP",
+       66,
+       "51870 → 3000 [ACK] Seq=347 Ack=234 Win=501 Len=0 TSval=336143 TSecr=93022"
+      ],
+      [
+       "7.338902",
+       "10.20.21.4",
+       "10.20.22.9",
+       "HTTP",
+       412,
+       "POST /v1/quote HTTP/1.1  (application/json)"
+      ],
+      [
+       "7.339110",
+       "10.20.22.9",
+       "10.20.21.4",
+       "TCP",
+       54,
+       "3000 → 51870 [RST] Seq=234 Win=0 Len=0"
+      ]
+     ],
+     "note": "Pricing service host. The client never sent its own FIN after frame 4."
+    },
+    "device": "quote01: Node.js http server, server.keepAliveTimeout = 5000 ms (default).\npricing: Apache HttpClient pool, idle connections kept 60 s, no stale-connection check.",
+    "far": "Capture on quote01 matches: it closes the idle connection after 5 s and resets the late request.",
+    "f_anal": "No retransmissions, no zero windows. 'Connection reset (RST)' only in the pattern above.",
+    "change": "\"We upgraded the pricing service's HTTP client library last sprint.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "The quote server closes idle keep-alive connections after 5 seconds and sends a FIN. The client's pool keeps idle connections for 60 seconds and doesn't notice the half-closed socket, so a request sent after more than 5 s of quiet goes onto a connection the server already closed and gets a RST.",
+   "lesson": "A FIN from the server on an idle connection, then a request on that same connection answered by RST = keep-alive race. Make the client's idle timeout shorter than the server's keep-alive timeout (or validate connections before reuse), and retry idempotent requests.",
+   "topics": [
+    "HTTP",
+    "TCP"
+   ],
+   "near": {
+    "fw_idle_timeout": "No firewall involved: the server itself says goodbye with a FIN after 5 s."
+   },
+   "from": "Pricing service team"
+  },
+  {
+   "dx": "dnssec_fail",
+   "subj": "Supplier's order portal 'doesn't exist' from the office",
+   "body": "Since Saturday shop.partnerco.example won't open from the office: 'server IP address could not be found'. On my phone (4G) it works perfectly. Other websites are fine. The supplier says nothing is wrong on their side.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.6.71",
+       "10.10.1.53",
+       "DNS",
+       87,
+       "Standard query 0x4c20 A shop.partnerco.example"
+      ],
+      [
+       "0.152331",
+       "10.10.1.53",
+       "10.10.6.71",
+       "DNS",
+       87,
+       "Standard query response 0x4c20 Server failure A shop.partnerco.example"
+      ]
+     ],
+     "note": "Office PC. 10.10.1.53 is the internal recursive resolver (BIND, DNSSEC validation on)."
+    },
+    "f_dns": "On the resolver:\ndig shop.partnerco.example → status: SERVFAIL\ndig +cd shop.partnerco.example → status: NOERROR, A 203.0.113.88 (checking disabled)\ndig www.example.org → NOERROR (other external names fine)",
+    "device": "resolver named.log:\nvalidating shop.partnerco.example/A: verify failed due to bad signature (keyid=40211): RRSIG has expired\nno valid signature found",
+    "far": "Supplier's DNS host: zone partnerco.example signed; RRSIGs expired 2026-12-05 (their re-signing job stopped).",
+    "change": "\"Nothing on our resolvers in months.\""
+   },
+   "key": [
+    "f_dns",
+    "device"
+   ],
+   "why": "The supplier's zone is DNSSEC-signed but its signatures expired on Saturday. Our validating resolver correctly refuses the data and returns SERVFAIL; the phone's mobile carrier resolver doesn't validate, so it works there. Asking with checking disabled (+cd) returns the answer, which proves the validation step is what fails.",
+   "lesson": "SERVFAIL for one signed domain while everything else resolves, and 'dig +cd' succeeds = DNSSEC validation failure. The fix is on the zone owner's side (re-sign); a temporary negative trust anchor works around it.",
+   "topics": [
+    "DNS",
+    "DNSSEC"
+   ],
+   "near": {
+    "dns_forwarder": "The resolver reaches the internet fine for every other domain. What's special about this one's answer?"
+   },
+   "from": "Purchasing"
+  },
+  {
+   "dx": "dns_unreach",
+   "subj": "Everything at Valencia takes 15 seconds, then often fails",
+   "body": "This morning every app at the Valencia site is super slow to start or says it can't find the server. Weirdly, the guys who type IP addresses into RDP get in instantly. HQ says the WAN is fine.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.65.0.40",
+       "10.65.0.5",
+       "DNS",
+       81,
+       "Standard query 0x31a0 A erp.corp.example"
+      ],
+      [
+       "1.001233",
+       "10.65.0.40",
+       "10.65.0.5",
+       "DNS",
+       81,
+       "Standard query 0x31a0 A erp.corp.example"
+      ],
+      [
+       "3.003012",
+       "10.65.0.40",
+       "10.65.0.5",
+       "DNS",
+       81,
+       "Standard query 0x31a0 A erp.corp.example"
+      ],
+      [
+       "7.005344",
+       "10.65.0.40",
+       "10.65.0.5",
+       "DNS",
+       81,
+       "Standard query 0x31a0 A erp.corp.example"
+      ]
+     ],
+     "note": "Valencia PC. No responses at all."
+    },
+    "f_arp": {
+     "pcap": [
+      [
+       "0.000000",
+       "Dell_7a:01:3c",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.65.0.5? Tell 10.65.0.40"
+      ],
+      [
+       "1.000412",
+       "Dell_7a:01:3c",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.65.0.5? Tell 10.65.0.40"
+      ],
+      [
+       "2.000977",
+       "Dell_7a:01:3c",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.65.0.5? Tell 10.65.0.40"
+      ]
+     ],
+     "note": "Nobody answers ARP for 10.65.0.5."
+    },
+    "device": "Valencia DHCP scope options: 006 DNS Servers = 10.65.0.5 (only one).\nvlc-hv01 (Hyper-V host): rebooted 06:10 for patching; VM VLC-DC01 (10.65.0.5) state Off, automatic start action 'Nothing'.",
+    "change": "\"Patch night for the Valencia Hyper-V host was last night.\"",
+    "f_syn": "Connections by IP (RDP to 10.10.40.30:3389) complete in 40 ms."
+   },
+   "key": [
+    "capture",
+    "f_arp",
+    "device"
+   ],
+   "why": "The site's only DNS server is a VM that didn't start after its host was patched. Clients retry their queries and get no answer, and the server doesn't even answer ARP, so it's down rather than misconfigured. Anything addressed by IP still works, which is the clue that the WAN is fine.",
+   "lesson": "DNS queries with no response at all (not SERVFAIL, not NXDOMAIN) mean the resolver is unreachable or down. If it doesn't answer ARP on the local subnet, it's not even on the wire. Always give clients two DNS servers, ideally not on the same host.",
+   "topics": [
+    "DNS",
+    "Virtualization"
+   ],
+   "near": {
+    "packet_loss": "Not one DNS reply ever comes back, and traffic by IP is perfect. Check the DNS server itself."
+   },
+   "from": "Valencia site lead"
+  },
+  {
+   "dx": "dns_truncated",
+   "subj": "Service in the DMZ can't resolve the internal API pool name",
+   "body": "Our gateway service in the DMZ fails to resolve api-pool.corp.example ('Temporary failure in name resolution'). Smaller names resolve fine from the same box, and from the office the pool name works too. We recently scaled the API pool from 12 to 40 nodes, if that matters.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.90.4.10",
+       "10.10.1.10",
+       "DNS",
+       81,
+       "Standard query 0x5d11 A api-pool.corp.example"
+      ],
+      [
+       "0.000944",
+       "10.10.1.10",
+       "10.90.4.10",
+       "DNS",
+       512,
+       "Standard query response 0x5d11 A api-pool.corp.example A 10.40.1.11 A 10.40.1.12 A 10.40.1.13 ..."
+      ],
+      [
+       "0.001310",
+       "10.90.4.10",
+       "10.10.1.10",
+       "TCP",
+       74,
+       "38122 → 53 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=7721004 TSecr=0 WS=128"
+      ],
+      [
+       "1.004231",
+       "10.90.4.10",
+       "10.10.1.10",
+       "TCP",
+       74,
+       "[TCP Retransmission] 38122 → 53 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=7722007 TSecr=0 WS=128"
+      ],
+      [
+       "3.020982",
+       "10.90.4.10",
+       "10.10.1.10",
+       "TCP",
+       74,
+       "[TCP Retransmission] 38122 → 53 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=7724024 TSecr=0 WS=128"
+      ]
+     ],
+     "note": "DMZ gateway host. The UDP response has Flags 0x8780 (TC: Message is truncated). The query carries no EDNS OPT record."
+    },
+    "device": "fw-dmz policy dmz → dns: permit udp 10.90.4.0/24 → 10.10.1.10-11 port 53. No rule for tcp/53.\nLog: deny tcp 10.90.4.10/38122 → 10.10.1.10/53 (x311 today)",
+    "f_dns": "From an office PC (no firewall in between) the same query falls back to TCP and returns all 40 A records (about 700 bytes).",
+    "change": "\"API pool grew from 12 to 40 nodes on Thursday.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "With 40 A records the answer no longer fits in a 512-byte UDP response (the client doesn't use EDNS), so the server sets the TC bit and the resolver retries over TCP/53, as the standard says it must. The DMZ firewall only permits UDP/53, so the TCP retry is dropped and resolution fails. With 12 nodes the answer used to fit.",
+   "lesson": "DNS isn't UDP-only: truncated answers (TC bit) must be retried over TCP/53. If large answers fail and small ones work, check that TCP/53 is allowed and whether EDNS is in use. Firewalls must permit both UDP and TCP 53.",
+   "topics": [
+    "DNS",
+    "Firewalls"
+   ],
+   "near": {
+    "dns_nxdomain": "The server does answer, and the name exists. Look at the flags and what the client tries next."
+   },
+   "from": "Platform engineer"
+  },
+  {
+   "dx": "dns_split",
+   "subj": "On VPN, Jira sends me to a strange MFA login page",
+   "body": "Working from home on the VPN. Email and file shares are fine, but jira.corp.example takes me to an external 'secure access' login that rejects my token, instead of opening like in the office. My colleague at home has no problem.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "192.168.1.23",
+       "192.168.1.1",
+       "DNS",
+       79,
+       "Standard query 0x2a11 A jira.corp.example"
+      ],
+      [
+       "0.031002",
+       "192.168.1.1",
+       "192.168.1.23",
+       "DNS",
+       95,
+       "Standard query response 0x2a11 A jira.corp.example A 203.0.113.45"
+      ],
+      [
+       "0.031822",
+       "192.168.1.23",
+       "203.0.113.45",
+       "TCP",
+       66,
+       "50311 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.052114",
+       "203.0.113.45",
+       "192.168.1.23",
+       "TCP",
+       66,
+       "443 → 50311 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1400 WS=64 SACK_PERM"
+      ]
+     ],
+     "note": "User laptop, Wi-Fi adapter. The query goes to the home router, not the corporate DNS."
+    },
+    "f_dns": "Asking corporate DNS over the tunnel: nslookup jira.corp.example 10.10.1.10 → 10.10.20.60 (internal).\nPublic DNS has jira.corp.example → 203.0.113.45 (external reverse proxy for contractors).",
+    "device": "Laptop: Get-DnsClientServerAddress → Wi-Fi: 192.168.1.1; VPN: 10.10.1.10, 10.10.1.11\nGet-NetIPInterface → Wi-Fi InterfaceMetric 25, VPN InterfaceMetric 50\nGet-DnsClientNrptPolicy → (empty)",
+    "change": "\"The user's laptop got the new VPN client version last week. My colleague still has the old one.\"",
+    "scope": "\"Only names that also exist publicly, like jira. Internal-only names work after a few seconds.\""
+   },
+   "key": [
+    "capture",
+    "device",
+    "f_dns"
+   ],
+   "why": "The new VPN client no longer installs a name-resolution policy for corp.example and the Wi-Fi adapter has the better metric, so queries go to the home router. Public DNS has its own record for jira.corp.example pointing at the contractor reverse proxy, so the user lands there instead of the internal server.",
+   "lesson": "When a name resolves to different addresses inside and outside (split-horizon), the client must ask the right resolver. On VPN, send the internal domains to corporate DNS (NRPT/split DNS config) and check which server answered in the capture.",
+   "topics": [
+    "DNS",
+    "VPN"
+   ],
+   "near": {
+    "dns_stale": "The record is current on both servers. The question is which server the laptop asked."
+   },
+   "from": "Remote employee"
+  },
+  {
+   "dx": "dhcp_exhausted",
+   "subj": "Conference day: newcomers to visitor Wi-Fi can't connect",
+   "body": "We have 400 people at the partner conference. Everyone who arrived in the morning is online, but people arriving after lunch connect to visitor Wi-Fi and get 'No internet, secured' with a 169.254 address. Signal is full bars.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Discover - Transaction ID 0x9d0013ab"
+      ],
+      [
+       "3.120452",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Discover - Transaction ID 0x9d0013ab"
+      ],
+      [
+       "11.403380",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Discover - Transaction ID 0x9d0013ab"
+      ]
+     ],
+     "note": "Captured on the WLAN controller for one new client on VLAN 88 (visitor)."
+    },
+    "far": {
+     "pcap": [
+      [
+       "0.000710",
+       "10.88.0.1",
+       "10.10.1.20",
+       "DHCP",
+       342,
+       "DHCP Discover - Transaction ID 0x9d0013ab"
+      ],
+      [
+       "3.121203",
+       "10.88.0.1",
+       "10.10.1.20",
+       "DHCP",
+       342,
+       "DHCP Discover - Transaction ID 0x9d0013ab"
+      ]
+     ],
+     "note": "Capture on dhcp01: relayed Discovers arrive (giaddr 10.88.0.1). No Offer is sent."
+    },
+    "device": "dhcp01 scope 10.88.0.0/24 (Visitor): 250 addresses, 250 in use, lease duration 8 days.\nSystem log: Scope, 10.88.0.0, is 100 percent full with only 0 IP addresses remaining.",
+    "change": "\"Visitor scope hasn't changed since we set it up.\"",
+    "scope": "\"Only newcomers on visitor Wi-Fi. Staff Wi-Fi and wired are fine.\""
+   },
+   "key": [
+    "far",
+    "device"
+   ],
+   "why": "The relay delivers every Discover to the DHCP server, but the 250-address visitor scope is full: with 8-day leases even devices that left last week still hold addresses. The server has nothing to offer, so new devices give up and self-assign 169.254 addresses.",
+   "lesson": "Discovers reach the DHCP server but no Offer goes out = no free addresses. Size guest scopes for peak crowds and use short leases (hours, not days) for transient devices.",
+   "topics": [
+    "DHCP",
+    "Wi-Fi"
+   ],
+   "near": {
+    "dhcp_no_relay": "The relay works: dhcp01 receives the Discovers. Why doesn't it answer?"
+   },
+   "from": "Events coordinator"
+  },
+  {
+   "dx": "wrong_vlan",
+   "subj": "New starter's PC can print but can't open any shares",
+   "body": "Our new team member's desktop, set up this morning at desk 2-044, can print to the floor printer but can't reach file shares, Outlook or the intranet. The desk next to it is fine with the same model PC.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x6c11fe02"
+      ],
+      [
+       "0.004410",
+       "10.25.0.1",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Offer    - Transaction ID 0x6c11fe02"
+      ],
+      [
+       "0.004912",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       356,
+       "DHCP Request  - Transaction ID 0x6c11fe02"
+      ],
+      [
+       "0.009870",
+       "10.25.0.1",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP ACK      - Transaction ID 0x6c11fe02"
+      ],
+      [
+       "2.311020",
+       "10.25.0.77",
+       "10.10.40.8",
+       "TCP",
+       66,
+       "50211 → 445 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "3.314402",
+       "10.25.0.77",
+       "10.10.40.8",
+       "TCP",
+       66,
+       "[TCP Retransmission] 50211 → 445 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ]
+     ],
+     "note": "New PC. Offer: Your IP 10.25.0.77, Server Identifier 10.10.1.20 (the corporate DHCP server, via relay 10.25.0.1). Desk 2-043's PC has 10.20.0.x."
+    },
+    "device": "access-sw2# show running-config interface Gi1/0/44\n description DESK-2-044\n switchport mode access\n switchport access vlan 25\naccess-sw2# show running-config interface Gi1/0/43\n description DESK-2-043\n switchport access vlan 20\nVLAN 25 = PRINTERS (policy: printers may only reach the print server).",
+    "change": "\"Facilities moved a printer away from desk 2-044 last week; the port wasn't reconfigured.\"",
+    "f_dns": "Names resolve correctly; the connections just never get answered."
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "Desk port 2-044 is still an access port in the printer VLAN from when a printer was patched there. The PC gets a legitimate address from the corporate DHCP server, but in the printer subnet, whose firewall policy only allows printing traffic. Everything else is dropped.",
+   "lesson": "A valid DHCP lease from the wrong subnet (correct server, unexpected range) points at the switch port's VLAN. Compare the port's access VLAN with a working neighbour's, and reset ports when devices move.",
+   "topics": [
+    "VLANs",
+    "Switching"
+   ],
+   "near": {
+    "rogue_dhcp": "The Offer comes from the corporate DHCP server via the official relay. It's the subnet that's wrong."
+   },
+   "from": "New starter's manager"
+  },
+  {
+   "dx": "wrong_mask",
+   "subj": "Rebuilt print server reaches the internet but not half the LAN",
+   "body": "We rebuilt prt02 (static 10.20.4.30) yesterday. It reaches the internet and its own subnet, but clients in other 10.20.x subnets can't print to it and it can't reach the DCs in 10.20.1.x. The firewall team checked: nothing is blocked.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "VMware_3c:41:0a",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.1.10? Tell 10.20.4.30"
+      ],
+      [
+       "1.002110",
+       "VMware_3c:41:0a",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.1.10? Tell 10.20.4.30"
+      ],
+      [
+       "2.004377",
+       "VMware_3c:41:0a",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.1.10? Tell 10.20.4.30"
+      ],
+      [
+       "5.100231",
+       "10.20.4.30",
+       "198.51.100.10",
+       "TCP",
+       66,
+       "50020 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "5.121009",
+       "198.51.100.10",
+       "10.20.4.30",
+       "TCP",
+       66,
+       "443 → 50020 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1400 WS=64 SACK_PERM"
+      ]
+     ],
+     "note": "On prt02 while it tries to reach dc01 (10.20.1.10). Internet traffic goes to the gateway's MAC; traffic for 10.20.1.10 is ARPed for directly."
+    },
+    "device": "prt02: ipconfig\n   IPv4 Address. . . . : 10.20.4.30\n   Subnet Mask . . . . : 255.255.0.0\n   Default Gateway . . : 10.20.4.1\nOther hosts in VLAN 204: mask 255.255.255.0.",
+    "change": "\"Rebuilt from scratch; IP settings typed in from the old server's documentation.\"",
+    "scope": "\"Clients in 10.20.4.x can print. Clients in 10.20.1-3.x and 10.20.5+.x can't.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "With a /16 mask, prt02 thinks every 10.20.x.x address is on its own segment, so it ARPs for them directly instead of sending to the gateway. Nobody on VLAN 204 owns those addresses, so the ARPs go unanswered and so do replies to clients in other subnets. Internet addresses are outside the /16, so they correctly go via the gateway.",
+   "lesson": "A host that ARPs for an address in another subnet has a mask that's too wide. 'Reaches the internet but not some internal subnets' is the classic sign. Check the mask against the subnet's real prefix.",
+   "topics": [
+    "IP addressing",
+    "Subnetting"
+   ],
+   "near": {
+    "wrong_gw": "The gateway is right: internet traffic uses it. Why isn't 10.20.1.10 sent there too?"
+   },
+   "from": "Server team"
+  },
+  {
+   "dx": "wrong_gw",
+   "subj": "Building management controller lost contact with the cloud",
+   "body": "The HVAC controller in plant room B stopped reporting to the vendor's cloud dashboard after an electrician replaced its network module. Our BMS PC on the same floor network can still talk to it fine. Vendor support blames our firewall.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "Siemens_22:aa:10",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.30.4.254? Tell 10.30.4.20"
+      ],
+      [
+       "1.000302",
+       "Siemens_22:aa:10",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.30.4.254? Tell 10.30.4.20"
+      ],
+      [
+       "2.000811",
+       "Siemens_22:aa:10",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.30.4.254? Tell 10.30.4.20"
+      ],
+      [
+       "4.512330",
+       "10.30.4.11",
+       "10.30.4.20",
+       "TCP",
+       66,
+       "49710 → 47808 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "4.513001",
+       "10.30.4.20",
+       "10.30.4.11",
+       "TCP",
+       60,
+       "47808 → 49710 [SYN, ACK] Seq=0 Ack=1 Win=2920 Len=0 MSS=1460"
+      ]
+     ],
+     "note": "Mirror of the controller's port. 10.30.4.11 is the BMS PC on the same subnet."
+    },
+    "device": "Controller web UI: IP 10.30.4.20 / 255.255.255.0, gateway 10.30.4.254.\nVLAN 304 gateway (core-sw1 Vlan304): 10.30.4.1. No device uses 10.30.4.254.\nedge-fw: no traffic at all from 10.30.4.20 in the last 3 days.",
+    "change": "\"New network module fitted Thursday; the electrician typed the settings in from the commissioning sheet.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "The controller's default gateway is set to 10.30.4.254, an address nobody uses. It ARPs for the gateway forever and never sends anything off-subnet, while same-subnet hosts like the BMS PC still work. The firewall never even sees its traffic.",
+   "lesson": "Endless unanswered ARP requests for the default gateway = wrong gateway address (or gateway down). 'Local subnet works, nothing beyond it' points at the gateway setting. Check it against the VLAN's real router interface.",
+   "topics": [
+    "IP addressing",
+    "OT/IoT"
+   ],
+   "near": {
+    "fw_drop_syn": "The firewall never sees a single packet from the controller. Look at what it ARPs for."
+   },
+   "from": "Facilities systems"
+  },
+  {
+   "dx": "l2_loop",
+   "subj": "Floor 2 access switches: CPU 100%, all users offline",
+   "body": "Dozens of alerts from access-sw2a and -2b: CPU 100%, interface utilisation maxed on every port, users on floor 2 report everything frozen. Started 10:42. Floor 1 and 3 are fine. Possible attack?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "Dell_7c:10:22",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.20.0.1? Tell 10.20.0.88"
+      ],
+      [
+       "0.000011",
+       "Dell_7c:10:22",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.20.0.1? Tell 10.20.0.88"
+      ],
+      [
+       "0.000019",
+       "Dell_7c:10:22",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.20.0.1? Tell 10.20.0.88"
+      ],
+      [
+       "0.000027",
+       "Dell_7c:10:22",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.20.0.1? Tell 10.20.0.88"
+      ],
+      [
+       "0.000034",
+       "10.20.0.51",
+       "10.20.255.255",
+       "NBNS",
+       92,
+       "Name query NB FILESRV<20>"
+      ],
+      [
+       "0.000042",
+       "10.20.0.51",
+       "10.20.255.255",
+       "NBNS",
+       92,
+       "Name query NB FILESRV<20>"
+      ]
+     ],
+     "note": "Laptop on floor 2. Identical frames repeat thousands of times."
+    },
+    "io": "Broadcast/multicast frames: 180,000 per second (normal: under 200). The same frames recur every few microseconds.",
+    "device": "access-sw2a log:\n%SW_MATM-4-MACFLAP_NOTIF: Host 0011.4f7c.1022 in vlan 20 is flapping between port Gi1/0/12 and port Gi1/0/13\nGi1/0/12 and Gi1/0/13: spanning-tree portfast, no bpduguard. Both patched to meeting room 2.05 wall sockets.",
+    "change": "\"Meeting room 2.05 got a small desk switch this morning for a workshop.\"",
+    "conv": "No external sources: all traffic is from floor 2 hosts, repeated."
+   },
+   "key": [
+    "io",
+    "device"
+   ],
+   "why": "Someone connected two meeting-room wall sockets to the same small desk switch, creating a loop between Gi1/0/12 and Gi1/0/13. Because those ports are portfast without BPDU guard, spanning tree doesn't block the loop, so every broadcast circulates forever and multiplies, saturating links and switch CPUs.",
+   "lesson": "The same broadcast frames repeating endlessly, MAC addresses flapping between two ports and every link maxed out = Layer 2 loop. Shut one of the flapping ports, then protect edge ports with BPDU guard (and storm control).",
+   "topics": [
+    "Switching",
+    "Spanning Tree"
+   ],
+   "near": {
+    "syn_flood": "No outside traffic at all: the same local broadcasts are multiplying. Look at the MAC flapping."
+   },
+   "from": "Monitoring"
+  },
+  {
+   "dx": "mtu_mismatch",
+   "subj": "Datastore mounts, but VMs on it freeze on boot",
+   "body": "After moving the storage network to the new core switches, our ESXi hosts still see the iSCSI datastore and can browse it, but any VM on it hangs at boot and copying a large ISO fails. Small files copy fine. Storage vendor says the array is healthy.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.99.10.11",
+       "10.99.10.50",
+       "iSCSI",
+       130,
+       "SCSI: Read(10) LUN: 0x00 (LBA: 0x00a41000, Len: 128)"
+      ],
+      [
+       "0.000412",
+       "10.99.10.50",
+       "10.99.10.11",
+       "TCP",
+       9014,
+       "3260 → 52110 [ACK] Seq=811341 Ack=40917 Win=1024 Len=8948"
+      ],
+      [
+       "0.000414",
+       "10.99.10.50",
+       "10.99.10.11",
+       "TCP",
+       9014,
+       "3260 → 52110 [ACK] Seq=820289 Ack=40917 Win=1024 Len=8948"
+      ],
+      [
+       "0.211882",
+       "10.99.10.50",
+       "10.99.10.11",
+       "TCP",
+       9014,
+       "[TCP Retransmission] 3260 → 52110 [ACK] Seq=811341 Ack=40917 Win=1024 Len=8948"
+      ],
+      [
+       "0.637010",
+       "10.99.10.50",
+       "10.99.10.11",
+       "TCP",
+       9014,
+       "[TCP Retransmission] 3260 → 52110 [ACK] Seq=811341 Ack=40917 Win=1024 Len=8948"
+      ]
+     ],
+     "note": "Capture on the array's port. Frames are 9014 bytes; the host never acknowledges them."
+    },
+    "f_arp": "From the ESXi host:\nvmkping -I vmk1 -d -s 1472 10.99.10.50 → 3 packets received\nvmkping -I vmk1 -d -s 8972 10.99.10.50 → 0 packets received, 100% packet loss",
+    "device": "ESXi vSwitch1 / vmk1 MTU 9000; array iSCSI ports MTU 9000.\ncore-sw3# show interfaces Eth1/14 | i MTU\n  MTU 1500 bytes\n  input errors 48112 (giants 48112)",
+    "change": "\"Storage VLAN moved to the new core switches on Saturday, using the standard port template.\""
+   },
+   "key": [
+    "f_arp",
+    "device",
+    "capture"
+   ],
+   "why": "The hosts and array use 9000-byte jumbo frames, but the new switch ports are at the 1500 default. Small commands fit and work, but full-size 9000-byte data frames are discarded as giants. On the same Layer 2 segment there's no router to send 'Fragmentation needed', so the frames just disappear.",
+   "lesson": "Jumbo frames must be enabled end to end on every hop. Test with don't-fragment pings at full size (vmkping -d -s 8972 / ping -M do -s 8972). 'Small I/O works, big transfers hang' plus giants on a switch port = MTU mismatch.",
+   "topics": [
+    "MTU",
+    "Storage"
+   ],
+   "near": {
+    "mtu_blackhole": "There's no router or ICMP involved: the frames die on one Layer 2 segment. Compare the MTU on every hop."
+   },
+   "from": "Virtualisation admin"
+  },
+  {
+   "dx": "mss_clamp",
+   "subj": "After the new router some websites never finish loading",
+   "body": "Our ISP swapped our router for a new fibre-to-PPPoE model on Monday. Since then most websites work, but our bank's site and one supplier portal just hang with a blank page. On a phone hotspot they load fine.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "192.168.0.22",
+       "203.0.113.70",
+       "TCP",
+       66,
+       "51220 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.024112",
+       "203.0.113.70",
+       "192.168.0.22",
+       "TCP",
+       66,
+       "443 → 51220 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1460 WS=128 SACK_PERM"
+      ],
+      [
+       "0.024230",
+       "192.168.0.22",
+       "203.0.113.70",
+       "TCP",
+       54,
+       "51220 → 443 [ACK] Seq=1 Ack=1 Win=131328 Len=0"
+      ],
+      [
+       "0.025004",
+       "192.168.0.22",
+       "203.0.113.70",
+       "TLSv1.3",
+       571,
+       "Client Hello (SNI=online.bank.example)"
+      ],
+      [
+       "0.049871",
+       "203.0.113.70",
+       "192.168.0.22",
+       "TCP",
+       60,
+       "443 → 51220 [ACK] Seq=1 Ack=518 Win=64128 Len=0"
+      ]
+     ],
+     "note": "Office PC. The Server Hello and certificate never arrive."
+    },
+    "device": "New router: WAN PPPoE, MTU 1492. 'TCP MSS clamping': off. Router stats: 'ICMP Destination unreachable (Fragmentation needed, MTU 1492) sent: 3,412'.\nOld router config (backup): PPPoE MTU 1492, ip tcp adjust-mss 1452.",
+    "far": "From a cloud test VM, a capture toward the bank's site shows their firewall drops inbound ICMP (no PMTUD response from them on any test).",
+    "change": "\"ISP router swap Monday morning.\"",
+    "scope": "\"Only a few sites; the rest are fine.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "PPPoE adds 8 bytes, so the line carries 1492-byte packets. The SYN still advertises MSS 1460, so servers send 1500-byte packets; the router drops them and sends 'Fragmentation needed', which most sites honour but these sites' firewalls drop. The old router hid this by clamping MSS to 1452 on the SYN; the new one doesn't.",
+   "lesson": "Behind PPPoE, VPNs or tunnels, clamp TCP MSS on the SYN (MTU minus 40) so servers never send oversized packets. Relying on remote sites to process ICMP 'Fragmentation needed' will always break a few of them.",
+   "topics": [
+    "MTU",
+    "PPPoE"
+   ],
+   "accept": [
+    "mtu_blackhole"
+   ],
+   "from": "Small business owner"
+  }
+ ]
+}
