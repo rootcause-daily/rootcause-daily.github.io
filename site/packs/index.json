@@ -47,5 +47,12 @@
   "blurb": "Clusters that won't cluster. vSphere and Hyper-V hosts, SAN paths, datastores, snapshots and the backup that ran all night.",
   "file": "virtualization.json",
   "cases": 15
+ },
+ {
+  "id": "kubernetes",
+  "title": "Kubernetes",
+  "blurb": "You're on call for the cluster. CrashLoopBackOff, Pending pods, empty endpoints, expired certs and the YAML someone 'just tweaked'.",
+  "file": "kubernetes.json",
+  "cases": 15
  }
 ]

@@ -96,3 +96,15 @@ Writers flag details they weren't certain of. Check these before using the ticke
   "odd collation" trigger is just a plausible story.
 - esxtop: %RDY as VM group totals; memory/disk tables show a subset of real columns.
 - EVC error text paraphrased; Skylake/Ice Lake used as generations; array "ACME" and naa. IDs fictional.
+
+## Kubernetes (founder, 15 tickets)
+- containerd pull errors reconstructed from memory ("not found", "…[manifests 3.2.1]: 401 Unauthorized", Docker Hub 429
+  "toomanyrequests"); "manifest unknown" only in the dev's docker pull quote.
+- FailedScheduling preemption suffixes ("No preemption victims found…", "Preemption is not helpful…").
+- Kubelet cert case: bootstrap.go / "unable to load bootstrap kubeconfig" lines from memory.
+- SIGTERM case uses node as PID 1 with no handler (rewritten from an sh -c wrapper).
+- CoreDNS case is a forwarding loop (nodes' resolv.conf → 127.0.0.53) filed under coredns_down; maybe add a
+  dedicated "forwarding loop" diagnosis.
+- Wrong-arch case gives exit code 255 for "exec format error" (unsure; could be removed).
+- get pods -o wide omits NOMINATED NODE / READINESS GATES columns for width.
+- Synonyms added to avoid giveaways: "gpu", "replicas pending", "gpu pool", "replicas", "name resolution".

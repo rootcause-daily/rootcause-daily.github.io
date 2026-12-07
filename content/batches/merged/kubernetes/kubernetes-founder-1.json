@@ -1,0 +1,404 @@
+{
+ "pack": "kubernetes",
+ "new_diagnoses": {},
+ "cases": [
+  {
+   "dx": "app_crash_bug",
+   "from": "Priya, backend developer",
+   "subj": "Orders service won't stay up after the 10:00 release",
+   "body": "We shipped orders-api 3.8.0 this morning and the new pods keep restarting. Staging was perfectly happy with the same build. Is the prod cluster broken?",
+   "c": {
+    "pods": "NAME                         READY   STATUS             RESTARTS      AGE   IP            NODE\norders-api-6d8f7c9b5-4kx2p   0/1     CrashLoopBackOff   6 (82s ago)   9m    10.244.2.31   k8s-w02\norders-api-6d8f7c9b5-q8wzn   0/1     CrashLoopBackOff   6 (75s ago)   9m    10.244.4.12   k8s-w04\norders-api-5b7c4d8f6-jt9lm   1/1     Running            0             6d    10.244.1.18   k8s-w01",
+    "describe": "State:          Waiting\n  Reason:       CrashLoopBackOff\nLast State:     Terminated\n  Reason:       Error\n  Exit Code:    1\nEvents:\n  Type      Reason    Age                 From      Message\n  ----      ------    ----                 ----      -------\n  Warning   BackOff   70s (x31 over 9m)   kubelet   Back-off restarting failed container orders-api in pod orders-api-6d8f7c9b5-4kx2p_shop(...)",
+    "prev": "INFO  loading region cache from orders DB (41,822 rows)\nTraceback (most recent call last):\n  File \"/app/orders/startup.py\", line 57, in warm_cache\n    key = row.shipping.region.lower()\nAttributeError: 'NoneType' object has no attribute 'region'",
+    "rollout": "REVISION  CHANGE-CAUSE\n13        image orders-api:3.7.2\n14        image orders-api:3.8.0\nkubectl diff rev 13→14: only the image tag changed.",
+    "change": "\"Just the new build. The ConfigMap and Secret haven't been touched in a month.\"",
+    "top": "orders-api-5b7c4d8f6-jt9lm   14m   212Mi (limit 512Mi)\nNew pods: no metrics yet (they die after ~6s)."
+   },
+   "key": [
+    "prev",
+    "rollout"
+   ],
+   "why": "Version 3.8.0 added cache warming that assumes every order has a shipping address. Production data contains orders without one, so the code raises AttributeError and exits with code 1. Only the image changed between revisions, and the traceback points into application code, not config or the platform.",
+   "lesson": "CrashLoopBackOff is a symptom, not a cause: read 'kubectl logs --previous' first. A traceback in your own code plus a rollout that only changed the image means roll back and fix the code.",
+   "topics": [
+    "Pods",
+    "Troubleshooting"
+   ],
+   "near": {
+    "bad_config_value": "Config is unchanged since last month. Look at what the traceback is actually doing."
+   }
+  },
+  {
+   "dx": "liveness_aggressive",
+   "from": "Monitoring (Alertmanager)",
+   "subj": "KubePodCrashLooping: billing-engine (prod)",
+   "body": "Alert firing for 25 minutes: billing-engine pods restarting continuously since the node pool was replaced with smaller instances. Restart count climbing on all 3 replicas.",
+   "c": {
+    "pods": "NAME                             READY   STATUS             RESTARTS      AGE   IP            NODE\nbilling-engine-7f6c8d9b4-2mzkd   0/1     Running            9 (40s ago)   27m   10.244.5.21   k8s-w07\nbilling-engine-7f6c8d9b4-8vq4r   0/1     CrashLoopBackOff   9 (2m ago)    27m   10.244.6.9    k8s-w08\nbilling-engine-7f6c8d9b4-tx7nn   0/1     Running            8 (55s ago)   27m   10.244.7.40   k8s-w09",
+    "describe": "Last State:     Terminated\n  Reason:       Error\n  Exit Code:    143\nLiveness:  http-get http://:8080/actuator/health delay=20s timeout=1s period=10s #failure=3\nEvents:\n  Type      Reason      Age                  From      Message\n  ----      ------      ----                  ----      -------\n  Warning   Unhealthy   60s (x27 over 26m)   kubelet   Liveness probe failed: Get \"http://10.244.5.21:8080/actuator/health\": dial tcp 10.244.5.21:8080: connect: connection refused\n  Normal    Killing     60s (x9 over 26m)    kubelet   Container billing-engine failed liveness probe, will be restarted",
+    "prev": "INFO  Starting BillingEngineApplication using Java 21\nINFO  Initializing Spring embedded context...\nINFO  Loading tariff tables (2/6)\nINFO  Loading tariff tables (3/6)\n(log ends here; no error, no stack trace)",
+    "top": "NAME                             CPU(cores)   MEMORY(bytes)\nbilling-engine-7f6c8d9b4-2mzkd   498m         610Mi\n(limits: cpu 500m, memory 1Gi)",
+    "change": "\"On the old nodes it took about 35 seconds to boot. Nobody touched the deployment, the platform team just swapped the node pool.\""
+   },
+   "key": [
+    "describe",
+    "prev"
+   ],
+   "why": "The liveness probe starts checking 20 seconds after start and kills the container after three failures, i.e. after about 50 seconds. On the slower nodes, startup now takes longer than that, so kubelet kills the JVM (SIGTERM, exit 143) before it ever listens. The logs end mid-startup with no error, and memory is well under the limit.",
+   "lesson": "Exit 143 plus 'failed liveness probe, will be restarted' and logs that stop mid-startup means the probe is killing a slow starter. Use a startupProbe (or a generous delay) for boot time and keep liveness for detecting hangs.",
+   "topics": [
+    "Probes",
+    "Pods"
+   ],
+   "near": {
+    "oom_killed": "OOMKilled would show Reason: OOMKilled and exit 137. Here memory is 610Mi of 1Gi and the exit code is 143.",
+    "cpu_throttling": "The CPU limit makes startup slower, but what kills the container is something else in the events."
+   }
+  },
+  {
+   "dx": "oom_killed",
+   "from": "Dmitri, data engineer",
+   "subj": "Nightly export pod dies with no error at all",
+   "body": "Our report-export job runs fine for small customers but for the big ones the pod just vanishes halfway through. No exception in the log, it just stops. Then the job retries and dies again.",
+   "c": {
+    "pods": "NAME                           READY   STATUS      RESTARTS   AGE   IP            NODE\nreport-export-29101440-7wqkz   0/1     Error       0          14m   10.244.3.77   k8s-w03\nreport-export-29101440-b2fsl   0/1     OOMKilled   0          6m    10.244.6.15   k8s-w06",
+    "describe": "Last State:     Terminated\n  Reason:       OOMKilled\n  Exit Code:    137\nLimits:\n  memory:  768Mi\nRequests:\n  cpu:     250m\n  memory:  512Mi",
+    "logs": "12:04:51 exporting customer 4471: 1,880,000 rows\n12:05:22 building workbook in memory...\n(log ends)",
+    "top": "NAME                           CPU(cores)   MEMORY(bytes)\nreport-export-29101440-b2fsl   410m         761Mi",
+    "node": "k8s-w06: MemoryPressure False, 9.1Gi of 16Gi allocatable memory requested. No evictions recorded.",
+    "change": "\"Nothing changed in the code. Customer 4471 just imported five years of history last week.\""
+   },
+   "key": [
+    "describe",
+    "top"
+   ],
+   "why": "The container reached its 768Mi memory limit while building a large workbook in memory, so the kernel OOM killer ended it (SIGKILL, exit 137, Reason OOMKilled). The node itself had plenty of memory, so this is the container limit, not node pressure or eviction.",
+   "lesson": "Exit 137 + Reason OOMKilled = the container hit its own memory limit. Raise the limit to match real peak usage or make the workload stream instead of buffering. Silent log endings are typical, because SIGKILL gives no chance to log.",
+   "topics": [
+    "Resources",
+    "Memory"
+   ],
+   "near": {
+    "node_memory_pressure": "The node shows MemoryPressure False and no evictions. Which limit was actually hit?"
+   }
+  },
+  {
+   "dx": "sigterm_ignored",
+   "from": "Hannah, release manager",
+   "subj": "Every deploy of notifications takes forever and throws exit code 137",
+   "body": "Rolling out notifications-svc now takes over 4 minutes for 6 replicas, and our dashboard shows each old pod ending with exit code 137. Is something running out of memory during deploys?",
+   "c": {
+    "events": "LAST SEEN   TYPE     REASON             OBJECT                                   MESSAGE\n3m12s       Normal   Killing            pod/notifications-svc-5c9d7f7b8-kq2xd    Stopping container notifications\n2m42s       Normal   Killing            pod/notifications-svc-5c9d7f7b8-wd5mr    Stopping container notifications\n2m41s       Normal   SuccessfulDelete   replicaset/notifications-svc-5c9d7f7b8   Deleted pod: notifications-svc-5c9d7f7b8-kq2xd",
+    "describe": "(old pod, captured while terminating)\nState:          Terminated\n  Reason:       Error\n  Exit Code:    137\n  Started:      Tue, 01 Dec 2026 08:12:40 +0000\n  Finished:     Tue, 01 Dec 2026 14:31:13 +0000\nTermination grace period: 30s",
+    "spec": "command: [\"node\", \"/app/server.js\"]   (node runs as PID 1, no init/tini)\nterminationGracePeriodSeconds: 30\nresources: limits: {memory: 512Mi}",
+    "logs": "14:30:43 GET /healthz 200\n14:30:51 sending batch 8812 (240 messages)\n14:31:12 GET /healthz 200\n(no 'shutting down' line before the container ends)",
+    "top": "notifications-svc pods: 180-230Mi of 512Mi memory.",
+    "change": "\"Last sprint we dropped tini from the image and removed our old process.on('SIGTERM') handler during a cleanup. It was dead code, right?\""
+   },
+   "key": [
+    "describe",
+    "spec",
+    "events"
+   ],
+   "why": "Node now runs as PID 1 with no SIGTERM handler. The kernel doesn't apply default signal actions to PID 1, so SIGTERM is simply ignored and the app never starts a graceful shutdown. kubelet waits the full 30-second grace period and then sends SIGKILL, which gives exit 137 with Reason Error (not OOMKilled). Memory is far below the limit.",
+   "lesson": "Exit 137 is just 'killed by SIGKILL': only Reason OOMKilled means memory. If pods always take exactly the grace period to stop, check that PID 1 handles SIGTERM: a real signal handler in the app, or an init like tini/dumb-init, and 'exec' in wrapper scripts.",
+   "topics": [
+    "Pods",
+    "Deployments"
+   ],
+   "near": {
+    "oom_killed": "Look at the Reason field and the memory numbers. 137 is any SIGKILL, not only the OOM killer."
+   }
+  },
+  {
+   "dx": "image_tag_wrong",
+   "from": "Tomás, frontend developer",
+   "subj": "Cart deploy stuck, new pods never start",
+   "body": "Pipeline is green, Helm says the upgrade succeeded, but the new cart pods just sit there and the old ones are still serving. I pushed the image myself, I can see it in the registry UI.",
+   "c": {
+    "pods": "NAME                   READY   STATUS             RESTARTS   AGE   IP            NODE\ncart-6b5f9c7d4-lx8pq   0/1     ImagePullBackOff   0          11m   10.244.2.54   k8s-w02\ncart-7d4c8b9f5-9hzkt   1/1     Running            0          3d    10.244.1.63   k8s-w01",
+    "describe": "Events:\n  Type      Reason    Age                  From      Message\n  ----      ------    ----                  ----      -------\n  Normal    Pulling   10m (x4 over 11m)    kubelet   Pulling image \"registry.corp.example/shop/cart:v2.14.0\"\n  Warning   Failed    10m (x4 over 11m)    kubelet   Failed to pull image \"registry.corp.example/shop/cart:v2.14.0\": rpc error: code = NotFound desc = failed to pull and unpack image \"registry.corp.example/shop/cart:v2.14.0\": failed to resolve reference \"registry.corp.example/shop/cart:v2.14.0\": registry.corp.example/shop/cart:v2.14.0: not found\n  Warning   Failed    10m (x4 over 11m)    kubelet   Error: ErrImagePull\n  Normal    BackOff   90s (x42 over 11m)   kubelet   Back-off pulling image \"registry.corp.example/shop/cart:v2.14.0\"",
+    "change": "\"Registry UI shows shop/cart with tags 2.13.2 and 2.14.0. I ran docker pull on my laptop with the Helm value and got: manifest for registry.corp.example/shop/cart:v2.14.0 not found: manifest unknown: manifest unknown\"",
+    "auth": "Pull secret 'regcred' is attached to the default ServiceAccount in namespace shop; other images from registry.corp.example pull fine on the same nodes.",
+    "node": "All nodes Ready, DiskPressure False."
+   },
+   "key": [
+    "describe",
+    "change"
+   ],
+   "why": "Helm requested tag 'v2.14.0' but CI pushed '2.14.0' without the leading v. The registry answers NotFound (manifest unknown), which is different from an authentication error, and other images from the same registry pull fine with the same credentials.",
+   "lesson": "Read the pull error's exact wording: 'not found / manifest unknown' = that image:tag doesn't exist, '401 Unauthorized' = credentials, '429' = rate limit, 'x509' = trust. Compare the exact tag string character by character.",
+   "topics": [
+    "Images",
+    "Registries"
+   ],
+   "near": {
+    "pull_secret_missing": "An auth problem says 401/unauthorized. This registry says the reference was not found."
+   }
+  },
+  {
+   "dx": "pull_secret_missing",
+   "from": "Grace, finance platform lead",
+   "subj": "Ledger works in finance-dev but not in the new finance-uat namespace",
+   "body": "We copied the ledger manifests into the new finance-uat namespace and the pods won't come up. Same image, same tag, same cluster. finance-dev runs it fine right now.",
+   "c": {
+    "pods": "NAME                     READY   STATUS         RESTARTS   AGE   IP            NODE\nledger-5f7b6c9d8-r6mvn   0/1     ErrImagePull   0          3m    10.244.4.70   k8s-w04",
+    "describe": "Events:\n  Type      Reason    Age               From      Message\n  ----      ------    ----               ----      -------\n  Normal    Pulling   2m (x3 over 3m)   kubelet   Pulling image \"harbor.corp.example/finance/ledger:3.2.1\"\n  Warning   Failed    2m (x3 over 3m)   kubelet   Failed to pull image \"harbor.corp.example/finance/ledger:3.2.1\": failed to pull and unpack image \"harbor.corp.example/finance/ledger:3.2.1\": failed to resolve reference \"harbor.corp.example/finance/ledger:3.2.1\": pulling from host harbor.corp.example failed with status code [manifests 3.2.1]: 401 Unauthorized",
+    "spec": "finance-dev pod: imagePullSecrets: [{name: harbor-finance}]\nfinance-uat pod: (no imagePullSecrets; serviceAccountName: default)",
+    "auth": "$ kubectl get secret harbor-finance -n finance-uat\nError from server (NotFound): secrets \"harbor-finance\" not found\n$ kubectl get secret harbor-finance -n finance-dev\nharbor-finance   kubernetes.io/dockerconfigjson   1   212d",
+    "dns": "From a debug pod: harbor.corp.example resolves to 10.30.8.15; curl -I https://harbor.corp.example/v2/ → HTTP/2 401 (registry reachable, wants auth)."
+   },
+   "key": [
+    "describe",
+    "auth"
+   ],
+   "why": "The Harbor project is private. Secrets are namespaced, so the harbor-finance pull secret exists only in finance-dev, and the copied pods in finance-uat pull anonymously and get 401 Unauthorized. The registry is reachable and the tag exists.",
+   "lesson": "Image pull secrets live per namespace: when you copy a workload into a new namespace, recreate the dockerconfigjson secret there and reference it (in the pod or on the ServiceAccount). '401 Unauthorized' on pull = credentials, not a missing tag.",
+   "topics": [
+    "Images",
+    "Secrets"
+   ],
+   "near": {
+    "registry_unreachable": "curl reaches the registry and gets an answer. The answer is about who you are."
+   }
+  },
+  {
+   "dx": "wrong_arch",
+   "from": "Leon, platform engineer",
+   "subj": "Half of the search-indexer replicas crash, the other half are fine",
+   "body": "Since we added the new cheaper node pool yesterday, about half of search-indexer pods crash loop instantly. The rest run normally. Same deployment, same image digest.",
+   "c": {
+    "pods": "NAME                             READY   STATUS             RESTARTS      AGE   IP            NODE\nsearch-indexer-84d9c6f7b-2xkqd   1/1     Running            0             20h   10.244.1.90   k8s-w01\nsearch-indexer-84d9c6f7b-7lmzt   0/1     CrashLoopBackOff   14 (3m ago)   20h   10.244.11.4   k8s-a01\nsearch-indexer-84d9c6f7b-ksd8w   0/1     CrashLoopBackOff   14 (4m ago)   20h   10.244.12.7   k8s-a02\nsearch-indexer-84d9c6f7b-wq5fn   1/1     Running            0             20h   10.244.3.12   k8s-w03",
+    "prev": "exec /usr/local/bin/indexer: exec format error",
+    "node": "k8s-w01: kubernetes.io/arch=amd64\nk8s-a01: kubernetes.io/arch=arm64, node.kubernetes.io/instance-type=a1.xlarge, Ready",
+    "describe": "Last State: Terminated, Reason: Error, Exit Code: 255, ran for <1s\nImage: registry.corp.example/search/indexer:5.0.3 (pulled successfully)",
+    "top": "Running pods use 300-400Mi of 2Gi memory; nodes far from full.",
+    "change": "\"The new pool is the ARM instance type, it's 30% cheaper. Our Dockerfile builds with plain 'docker build' on the CI runner.\""
+   },
+   "key": [
+    "prev",
+    "node",
+    "pods"
+   ],
+   "why": "CI builds a single-architecture amd64 image. Pods scheduled on the new arm64 nodes pull it without complaint but the kernel can't execute the amd64 binary, giving 'exec format error'. The NODE column shows that only pods on the k8s-a* nodes fail.",
+   "lesson": "'exec format error' = binary built for another CPU architecture. Build multi-arch images (docker buildx --platform linux/amd64,linux/arm64) or pin the workload with nodeSelector kubernetes.io/arch. When only some replicas fail, compare the NODE column.",
+   "topics": [
+    "Images",
+    "Nodes"
+   ],
+   "near": {
+    "app_crash_bug": "The binary never even starts. Which nodes do the failing pods run on?"
+   }
+  },
+  {
+   "dx": "registry_rate_limit",
+   "from": "On-call SRE (handover note)",
+   "subj": "Black Friday scale-out: new nodes can't start pods",
+   "body": "Cluster autoscaler added 22 nodes in ten minutes during the sale. Pods already running are fine, but pods landing on the new nodes sit in ErrImagePull. A few did start, then it got worse.",
+   "c": {
+    "describe": "Events:\n  Type      Reason   Age               From      Message\n  ----      ------   ----               ----      -------\n  Warning   Failed   4m (x5 over 9m)   kubelet   Failed to pull image \"nginx:1.27-alpine\": failed to pull and unpack image \"docker.io/library/nginx:1.27-alpine\": failed to copy: httpReadSeeker: failed open: unexpected status code https://registry-1.docker.io/v2/library/nginx/manifests/sha256:...: 429 Too Many Requests - Server message: toomanyrequests: You have reached your pull rate limit. You may increase the limit by authenticating and upgrading: https://www.docker.com/increase-rate-limit",
+    "pods": "NAME                         READY   STATUS             RESTARTS   AGE   IP            NODE\nstorefront-6f9c5d8b7-4fbz2   0/1     ImagePullBackOff   0          9m    10.244.31.6   k8s-w31\nstorefront-6f9c5d8b7-9xk2c   0/1     ErrImagePull       0          9m    10.244.33.2   k8s-w33\nstorefront-6f9c5d8b7-j7hqw   1/1     Running            0          5d    10.244.2.14   k8s-w02",
+    "spec": "image: nginx:1.27-alpine (Docker Hub, no imagePullSecrets, no registry mirror configured)",
+    "dns": "From a new node: registry-1.docker.io resolves; all nodes egress through one NAT gateway (203.0.113.40).",
+    "node": "New nodes Ready, plenty of disk, no pressure conditions."
+   },
+   "key": [
+    "describe",
+    "spec"
+   ],
+   "why": "All nodes share one NAT IP and pull anonymously from Docker Hub. Twenty-two fresh nodes pulling at once exceeded Docker Hub's anonymous pull rate limit, and the registry answers 429 toomanyrequests. Older nodes are fine because they already have the image cached.",
+   "lesson": "429 / toomanyrequests on pull = rate limit, and it hits hardest during scale-outs (empty image caches, shared NAT IP). Use a pull-through cache or private mirror, or authenticated pulls, for anything production depends on.",
+   "topics": [
+    "Images",
+    "Autoscaling"
+   ],
+   "near": {
+    "registry_unreachable": "The registry answers, with an HTTP status code. Read which one."
+   }
+  },
+  {
+   "dx": "insufficient_resources",
+   "from": "Aisha, team lead (analytics)",
+   "subj": "New replicas Pending even though Grafana says the nodes are idle",
+   "body": "We scaled analytics-api from 4 to 8 replicas and 4 sit in Pending. Grafana shows every node under 25% CPU! Do we have a broken scheduler?",
+   "c": {
+    "pods": "NAME                            READY   STATUS    RESTARTS   AGE   IP            NODE\nanalytics-api-58c7d9f6b-6qzrm   0/1     Pending   0          18m   <none>        <none>\nanalytics-api-58c7d9f6b-h4l2p   0/1     Pending   0          18m   <none>        <none>\nanalytics-api-58c7d9f6b-tv9ks   1/1     Running   0          2d    10.244.3.41   k8s-w03",
+    "events": "LAST SEEN   TYPE      REASON             OBJECT                              MESSAGE\n2m          Warning   FailedScheduling   pod/analytics-api-58c7d9f6b-6qzrm   0/5 nodes are available: 2 Insufficient memory, 3 Insufficient cpu. preemption: 0/5 nodes are available: 5 No preemption victims found for incoming pod.",
+    "spec": "resources:\n  requests: {cpu: \"3\", memory: 6Gi}\n  limits:   {cpu: \"3\", memory: 6Gi}",
+    "top": "NAME      CPU(cores)   CPU%   MEMORY(bytes)   MEMORY%\nk8s-w01   0.9          11%    9.8Gi           31%\nk8s-w03   1.6          20%    12.1Gi          38%\n(kubectl describe node k8s-w03 → Allocated resources: cpu 7100m (88%) requests, memory 24.0Gi (76%) requests)",
+    "node": "All 5 nodes Ready, no taints, no pressure conditions.",
+    "change": "\"Someone bumped the requests to 3 CPU after a load test, just to be safe.\""
+   },
+   "key": [
+    "events",
+    "top",
+    "spec"
+   ],
+   "why": "The scheduler places pods by requests, not by actual usage. Each replica requests 3 CPU and 6Gi, and no node has that much unrequested capacity left, so the scheduler reports Insufficient cpu/memory even though real usage is low.",
+   "lesson": "'Insufficient cpu/memory' compares the pod's requests to the node's allocatable minus other pods' requests, not to live usage. Check 'Allocated resources' in describe node, and right-size requests or add capacity.",
+   "topics": [
+    "Scheduling",
+    "Resources"
+   ],
+   "near": {
+    "quota_exceeded": "A quota stops the pod object being created at all. These pods exist and are Pending."
+   }
+  },
+  {
+   "dx": "taint_no_toleration",
+   "from": "Ravi, ML engineer",
+   "subj": "Training job never gets a GPU node",
+   "body": "The platform team gave us three GPU nodes labelled pool=gpu. My training Job targets that pool and has been Pending since lunch. The GPU nodes are completely empty!",
+   "c": {
+    "events": "LAST SEEN   TYPE      REASON             OBJECT                   MESSAGE\n41s         Warning   FailedScheduling   pod/train-resnet-x7k2q   0/6 nodes are available: 3 node(s) didn't match Pod's node affinity/selector, 3 node(s) had untolerated taint {nvidia.com/gpu: present}. preemption: 0/6 nodes are available: 6 Preemption is not helpful for scheduling.",
+    "node": "k8s-gpu01:\n  Labels:  pool=gpu, nvidia.com/gpu.present=true\n  Taints:  nvidia.com/gpu=present:NoSchedule\n  Allocatable: nvidia.com/gpu: 4, cpu 31800m, memory 120Gi\n  Non-terminated Pods: 2 (DaemonSets only)",
+    "spec": "nodeSelector: {pool: gpu}\nresources: limits: {nvidia.com/gpu: 1}\n(no tolerations)",
+    "pods": "NAME                 READY   STATUS    RESTARTS   AGE   IP       NODE\ntrain-resnet-x7k2q   0/1     Pending   0          3h    <none>   <none>",
+    "storage": "PVC training-data Bound (ReadOnlyMany, 500Gi)."
+   },
+   "key": [
+    "events",
+    "node",
+    "spec"
+   ],
+   "why": "The nodeSelector correctly points at the GPU pool, which rules out the 3 regular nodes. But the GPU nodes carry a NoSchedule taint, and the Job has no matching toleration, so they are excluded as well. The volume is Bound and the GPU nodes have free capacity.",
+   "lesson": "Labels attract (nodeSelector/affinity), taints repel. Dedicated node pools usually need both: a selector to go there and a toleration to be allowed in. Read each clause of 'X/Y nodes are available' separately.",
+   "topics": [
+    "Scheduling",
+    "Taints"
+   ],
+   "near": {
+    "nodeselector_mismatch": "The selector does match the GPU nodes. Read the second half of the scheduling message."
+   }
+  },
+  {
+   "dx": "pvc_no_storageclass",
+   "from": "Jonas, developer",
+   "subj": "Postgres StatefulSet pod Pending on the new cluster",
+   "body": "Same Helm chart we use on the old cluster. postgres-0 has been Pending for 40 minutes on the new one and no events from the database itself because it never starts.",
+   "c": {
+    "events": "LAST SEEN   TYPE      REASON               OBJECT                                  MESSAGE\n40m         Warning   FailedScheduling     pod/postgres-0                          0/4 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/4 nodes are available: 4 Preemption is not helpful for scheduling.\n3m          Warning   ProvisioningFailed   persistentvolumeclaim/data-postgres-0   storageclass.storage.k8s.io \"fast-ssd\" not found",
+    "storage": "NAME              STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   AGE\ndata-postgres-0   Pending                                      fast-ssd       40m\n\nNAME                 PROVISIONER          RECLAIMPOLICY   VOLUMEBINDINGMODE\nstandard (default)   csi.vsphere.vmware.com   Delete      WaitForFirstConsumer",
+    "top": "Nodes at 20-40% requested CPU and memory.",
+    "pods": "NAME         READY   STATUS    RESTARTS   AGE   IP       NODE\npostgres-0   0/1     Pending   0          40m   <none>   <none>"
+   },
+   "key": [
+    "events",
+    "storage"
+   ],
+   "why": "The chart asks for StorageClass 'fast-ssd', which existed on the old cluster but not on the new one. The PVC can't be provisioned, so it stays Pending, and the scheduler won't place a pod with an unbound PVC.",
+   "lesson": "Pod Pending with 'unbound immediate PersistentVolumeClaims' → look at the PVC, not the nodes. 'kubectl get sc' and the PVC's events tell you whether the class exists and the provisioner answered.",
+   "topics": [
+    "Storage",
+    "StatefulSets"
+   ],
+   "near": {
+    "insufficient_resources": "The scheduler isn't complaining about CPU or memory. What is it waiting for?"
+   }
+  },
+  {
+   "dx": "quota_exceeded",
+   "from": "Mei, product owner",
+   "subj": "Scaled to 10 replicas, still only 6",
+   "body": "For the campaign launch I asked for 10 pods of promo-api. kubectl says desired 10, but only 6 exist. There aren't even any Pending ones to look at.",
+   "c": {
+    "pods": "NAME                                      READY   STATUS    RESTARTS   AGE   IP            NODE\npromo-api-7c8d9b6f5-2hxlq                 1/1     Running   0          4d    10.244.2.88   k8s-w02\npromo-api-7c8d9b6f5-8nvkt                 1/1     Running   0          4d    10.244.4.35   k8s-w04\n(4 more Running, 6 total, none Pending)",
+    "events": "LAST SEEN   TYPE      REASON         OBJECT                           MESSAGE\n30s         Warning   FailedCreate   replicaset/promo-api-7c8d9b6f5   Error creating: pods \"promo-api-7c8d9b6f5-q2tlm\" is forbidden: exceeded quota: marketing-quota, requested: requests.cpu=500m, used: requests.cpu=3, limited: requests.cpu=3",
+    "top": "Nodes at 35-50% CPU, 40% memory. Plenty of room.",
+    "node": "All 6 nodes Ready, no taints, no pressure.",
+    "auth": "kubectl auth can-i create pods -n marketing --as=system:serviceaccount:kube-system:replicaset-controller → yes"
+   },
+   "key": [
+    "events"
+   ],
+   "why": "The namespace's ResourceQuota caps total CPU requests at 3 cores. Six pods at 500m use all of it, so the ReplicaSet controller's create calls are rejected at admission. That's why there are no Pending pods: the pod objects are never created.",
+   "lesson": "Fewer pods than desired and no Pending ones → look at ReplicaSet events for FailedCreate. 'exceeded quota' means the namespace budget (kubectl describe resourcequota), not the nodes, is full.",
+   "topics": [
+    "Resources",
+    "Quotas"
+   ],
+   "near": {
+    "insufficient_resources": "Node capacity only matters once a pod exists. Is a pod being created at all?"
+   }
+  },
+  {
+   "dx": "svc_selector_mismatch",
+   "from": "Kofi, backend developer",
+   "subj": "Gateway gets 503 from payments after the chart refactor",
+   "body": "I cleaned up the payments Helm chart (renamed things to be consistent). The pods are up and green, but the gateway gets 503 'no healthy upstream' every time it calls payments.",
+   "c": {
+    "svc": "NAME       TYPE        CLUSTER-IP     PORT(S)\npayments   ClusterIP   10.96.41.203   8080/TCP\nSelector:  app=payments,tier=backend\n\nNAME             ADDRESSTYPE   PORTS     ENDPOINTS   AGE\npayments-x8k2v   IPv4          <unset>   <unset>     41d",
+    "pods": "kubectl get pods -l app=payments --show-labels\nNo resources found in pay namespace.\n\nkubectl get pods --show-labels\npayments-api-6c7f8d5b9-k2rzt   1/1   Running   0   35m   app.kubernetes.io/name=payments,tier=backend\npayments-api-6c7f8d5b9-x9mqd   1/1   Running   0   35m   app.kubernetes.io/name=payments,tier=backend",
+    "describe": "Ready: True, Restart Count: 0. Readiness probe passing.",
+    "netpol": "allow-gateway: podSelector tier=backend, ingress from namespace gateway on port 8080. (Unchanged.)",
+    "dns": "nslookup payments.pay.svc.cluster.local → 10.96.41.203. curl http://payments.pay:8080/health → curl: (7) Failed to connect to payments.pay port 8080: Connection refused"
+   },
+   "key": [
+    "svc",
+    "pods"
+   ],
+   "why": "The refactor changed the pod label from app=payments to app.kubernetes.io/name=payments, but the Service selector still asks for app=payments. No pod matches, so the EndpointSlice is empty and connections to the ClusterIP are refused. The pods themselves are Ready.",
+   "lesson": "Service reachable by name but no endpoints → compare the Service selector to 'kubectl get pods --show-labels'. Every key/value in the selector must match exactly. Empty endpoints with Ready pods = selector; with unready pods = probes.",
+   "topics": [
+    "Services",
+    "Labels"
+   ],
+   "near": {
+    "readiness_misconfig": "The pods are Ready. Endpoints are empty for another reason."
+   }
+  },
+  {
+   "dx": "coredns_down",
+   "from": "Monitoring (blackbox exporter)",
+   "subj": "Everything in the cluster failing to talk to everything (URGENT)",
+   "body": "Multiple apps across all namespaces logging 'could not resolve host' and 'Temporary failure in name resolution' since roughly 09:20. Node OS patching ran on the workers overnight.",
+   "c": {
+    "pods": "kubectl get pods -n kube-system -l k8s-app=kube-dns -o wide\nNAME                       READY   STATUS             RESTARTS      AGE   IP           NODE\ncoredns-7db6d8ff4d-5lqxv   0/1     CrashLoopBackOff   11 (1m ago)   74d   10.244.0.3   k8s-w01\ncoredns-7db6d8ff4d-gm8pk   0/1     CrashLoopBackOff   11 (2m ago)   74d   10.244.2.2   k8s-w02",
+    "prev": "[INFO] plugin/reload: Running configuration SHA512 = 6d3b...\nCoreDNS-1.11.1\n[FATAL] plugin/loop: Loop (127.0.0.1:47812 -> :53) detected for zone \".\", see https://coredns.io/plugins/loop#troubleshooting. Query: \"HINFO 4547991504243258144.3688648895315093531.\"",
+    "dns": "kubectl run tmp --rm -it --image=nicolaka/netshoot -- nslookup kubernetes.default\n;; connection timed out; no servers could be reached",
+    "node": "k8s-w01: /etc/resolv.conf now contains 'nameserver 127.0.0.53' (systemd-resolved stub, enabled by last night's OS image update). kubelet resolvConf: /etc/resolv.conf",
+    "netpol": "No NetworkPolicies in kube-system; app namespaces have no egress rules.",
+    "change": "\"No app deploys since Friday.\""
+   },
+   "key": [
+    "pods",
+    "prev"
+   ],
+   "why": "CoreDNS forwards to the node's /etc/resolv.conf. The OS update made that file point to 127.0.0.53, which inside the CoreDNS pod is CoreDNS itself, so the loop plugin detects a forwarding loop and exits. With both CoreDNS replicas crashing, no pod in the cluster can resolve anything.",
+   "lesson": "Cluster-wide name resolution failure → check the CoreDNS pods first (kubectl -n kube-system get pods -l k8s-app=kube-dns). A 'plugin/loop' crash means CoreDNS forwards to itself: point kubelet's resolvConf at /run/systemd/resolve/resolv.conf or set real upstreams.",
+   "topics": [
+    "DNS",
+    "CoreDNS"
+   ],
+   "near": {
+    "upstream_dns_fail": "With a broken upstream, cluster-internal names still resolve. Here nothing answers at all. Check the DNS pods."
+   }
+  },
+  {
+   "dx": "kubelet_cert_expired",
+   "from": "Sven, lab administrator",
+   "subj": "Lab worker NotReady after being powered back on",
+   "body": "We powered k8s-lab-w04 back on after it sat in a cupboard since last November. The other lab nodes are fine. This one stays NotReady and nothing gets scheduled on it.",
+   "c": {
+    "node": "k8s-lab-w04   NotReady   <none>   2y   v1.30.4\nConditions: Ready Unknown, reason NodeStatusUnknown: Kubelet stopped posting node status.\n\njournalctl -u kubelet:\nE1203 09:14:02 bootstrap.go:265] part of the existing bootstrap client certificate in /etc/kubernetes/kubelet.conf is expired: 2025-11-21 08:40:11 +0000 UTC\nE1203 09:14:02 run.go:74] \"command failed\" err=\"failed to run Kubelet: unable to load bootstrap kubeconfig: stat /etc/kubernetes/bootstrap-kubelet.conf: no such file or directory\"",
+    "events": "LAST SEEN   TYPE     REASON         OBJECT             MESSAGE\n3m          Normal   NodeNotReady   node/k8s-lab-w04   Node k8s-lab-w04 status is now: NodeNotReady",
+    "change": "\"The cluster was upgraded and the control-plane certs renewed while it was off. Time on the box is correct, chrony is synced.\"",
+    "pods": "Other lab nodes Ready; pods on them Running.",
+    "top": "error: metrics not available yet for node k8s-lab-w04"
+   },
+   "key": [
+    "node"
+   ],
+   "why": "Kubelet client certificates are valid for one year and are renewed automatically only while the kubelet is running and can reach the API server. This node was off for over a year, so its client cert expired and there is no bootstrap kubeconfig to request a new one. The kubelet can't authenticate and the node stays NotReady.",
+   "lesson": "A node that was offline for a long time and comes back NotReady → check the kubelet journal for expired client certificates. Rejoin it (kubeadm token create --print-join-command / reset and join) instead of fighting the old cert. The clock is the first thing to rule out.",
+   "topics": [
+    "Nodes",
+    "Certificates"
+   ],
+   "near": {
+    "apiserver_cert_expired": "kubectl works fine against the cluster and other nodes are Ready. Whose certificate is it?"
+   }
+  }
+ ]
+}
