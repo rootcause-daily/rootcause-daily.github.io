@@ -117,3 +117,13 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - api_throttling: Terraform AWS provider v5 "exceeded maximum number of attempts, 25 ... RequestLimitExceeded".
 - probe_failing: Application Gateway probe log paraphrased; udr_wrong_hop NSG flow logs shown Allowed (simplified).
 - Not yet exercised: EC2 InsufficientInstanceCapacity, Azure deny assignments (check exact strings when used).
+
+## Linux (linux-d, turn 1: 40 tickets)
+- Kernel panic: real formats ("unknown-block(0,0)", taint flags); stack addresses and `secagent` module invented.
+- Ubuntu /boot full: compressor error omitted; "update-initramfs: failed for ... with 1." from memory.
+- Cron: TZ= vs CRON_TZ= behaviour on cronie (documented); "restart cron after TZ change" lesson is general knowledge.
+- logrotate "parent directory has insecure permissions" text; "unknown option ... -- ignoring line" + exit 1 for typo (assumed).
+- Redis low-ulimit maxclients warning wording may vary by version.
+- SELinux: AVC format real, values invented; fresh filesystem shows unlabeled_t until relabel (assumed);
+  RHEL postgresql check script reports unreadable data dir as "missing or empty" (assumed).
+- Apache AH00035 alongside SELinux denial in the /srv web-root ticket (assumed pairing).

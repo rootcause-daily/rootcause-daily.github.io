@@ -1,0 +1,568 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxd_mem_leak": {
+   "name": "Application memory leak",
+   "cat": "proc",
+   "aka": [
+    "memory leak",
+    "leak",
+    "rss",
+    "memory",
+    "growing memory"
+   ]
+  },
+  "lxd_initramfs": {
+   "name": "Initramfs missing storage drivers (dracut shell)",
+   "cat": "boot",
+   "aka": [
+    "initramfs",
+    "dracut",
+    "initrd",
+    "kernel",
+    "update",
+    "emergency shell"
+   ]
+  },
+  "lxd_kmod_missing": {
+   "name": "Kernel module not built for the new kernel",
+   "cat": "boot",
+   "aka": [
+    "kernel",
+    "module",
+    "dkms",
+    "modprobe",
+    "driver",
+    "update"
+   ]
+  },
+  "lxd_selinux_bool": {
+   "name": "SELinux boolean not enabled",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "setsebool",
+    "getsebool",
+    "boolean",
+    "avc"
+   ]
+  },
+  "lxd_selinux_port": {
+   "name": "SELinux port type not allowed",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "semanage port",
+    "port",
+    "avc",
+    "bind"
+   ]
+  },
+  "lxd_journal_size": {
+   "name": "systemd journal not size-capped",
+   "cat": "fs",
+   "aka": [
+    "journald",
+    "journal",
+    "/var/log",
+    "logs",
+    "disk space",
+    "systemmaxuse"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "kernel_panic",
+   "subj": "app07 never came back after tonight's patching",
+   "body": "I patched app07 and rebooted it. The VM console shows a screen of text with a stack trace at the bottom and it just sits there. Nothing pings.",
+   "c": {
+    "change": "\"I ran 'dnf -y update' over SSH from home. My VPN dropped halfway through, so I reconnected, saw the prompt was gone and rebooted to be safe.\"",
+    "dmesg": "(VM console, last lines)\n[    1.913377] Kernel panic - not syncing: VFS: Unable to mount root fs on unknown-block(0,0)\n[    1.913902] CPU: 0 PID: 1 Comm: swapper/0 Not tainted 5.14.0-427.13.1.el9_4.x86_64 #1\n[    1.914410] ---[ end Kernel panic - not syncing: VFS: Unable to mount root fs on unknown-block(0,0) ]---",
+    "perms": "ls -l /boot   (from the GRUB menu, previous kernel booted fine)\n-rw-------. 1 root root 66789120 Oct  2 11:20 initramfs-5.14.0-362.24.1.el9_3.x86_64.img\n-rwxr-xr-x. 1 root root 13525320 Oct  2 11:19 vmlinuz-5.14.0-362.24.1.el9_3.x86_64\n-rwxr-xr-x. 1 root root 13612184 Nov 30 23:46 vmlinuz-5.14.0-427.13.1.el9_4.x86_64\n(no initramfs-5.14.0-427.13.1.el9_4.x86_64.img)",
+    "history": "/var/log/dnf.log ends at 23:46 in the middle of the transaction, while the kernel-core scriptlets were running. No 'Complete!' line.",
+    "others": "\"The other five app servers got the same update tonight and rebooted fine.\""
+   },
+   "key": [
+    "dmesg",
+    "perms"
+   ],
+   "why": "The SSH session died while dnf was installing the new kernel, before its initramfs was generated. GRUB still booted the new kernel, which had no initramfs to find the LVM root and panicked with 'unknown-block(0,0)'. The same kernel works on the other servers, so it is not a bad kernel build.",
+   "lesson": "'Unable to mount root fs on unknown-block(0,0)' after an update = the kernel has no usable initramfs. Boot the previous kernel from GRUB, then rebuild it (dracut -f --kver <version>) or reinstall the kernel package. Run long updates inside tmux or screen.",
+   "topics": [
+    "Boot",
+    "Package management"
+   ],
+   "near": {
+    "grub_broken": "GRUB is fine: it loaded the new kernel and the previous entry boots. The failure happens after the kernel starts."
+   },
+   "from": "Night shift operator"
+  },
+  {
+   "dx": "kernel_panic",
+   "subj": "ALERT: build04 host unreachable after maintenance window",
+   "body": "build04 stopped answering ICMP and agent checks at 06:04, four minutes after the scheduled maintenance reboot. Still unreachable after 20 minutes.",
+   "c": {
+    "dmesg": "(hypervisor console)\n[    2.104518] Kernel panic - not syncing: VFS: Unable to mount root fs on unknown-block(0,0)\n[    2.105022] CPU: 1 PID: 1 Comm: swapper/0 Not tainted 6.8.0-49-generic #49-Ubuntu",
+    "df": "(after picking 6.8.0-48 under 'Advanced options' in GRUB)\nFilesystem                         Size  Used Avail Use% Mounted on\n/dev/sda2                          474M  474M     0 100% /boot\n/dev/mapper/ubuntu--vg-ubuntu--lv   98G   41G   53G  44% /",
+    "history": "/var/log/apt/term.log (last night):\nupdate-initramfs: Generating /boot/initrd.img-6.8.0-49-generic\n...: No space left on device\nupdate-initramfs: failed for /boot/initrd.img-6.8.0-49-generic with 1.",
+    "change": "\"unattended-upgrades installs new kernels automatically. I don't think anyone has ever run autoremove on the build boxes.\"",
+    "others": "\"build03 got the same kernel and came back fine.\""
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "/boot was full of old kernels, so building the initrd for the new kernel failed. The new kernel was still installed and set as default, and without an initrd it panicked at boot. build03 had space in /boot, which is why the same kernel works there.",
+   "lesson": "A small /boot fills up with old kernels unless something removes them (apt autoremove, installonly_limit on RHEL). Check apt/dnf logs for initramfs errors before rebooting, and keep the previous kernel bootable as your way back.",
+   "topics": [
+    "Boot",
+    "Package management"
+   ],
+   "near": {
+    "disk_full": "/boot is full, but that only broke the initrd build. What actually stops the server is the result at boot."
+   },
+   "from": "Monitoring"
+  },
+  {
+   "dx": "cron_timezone",
+   "subj": "Daily sales report arrives an hour late",
+   "body": "The sales report is supposed to be in my inbox at 07:00 so it's ready for the 07:30 meeting. Since we moved to the new reporting server it shows up at 08:00, sometimes 09:00 in summer.",
+   "c": {
+    "history": "crontab -l -u reports\n# daily sales report, 07:00\n0 7 * * * /opt/reports/bin/sales_daily.sh",
+    "change": "\"Reports moved from the old on-prem box to a new cloud VM in November. We copied the crontab over as-is.\"",
+    "journal": "journalctl -u cron --since today\nDec 06 07:00:01 rpt01 CRON[48211]: (reports) CMD (/opt/reports/bin/sales_daily.sh)\n(the server's clock reads 07:00 UTC at that moment)",
+    "systemctl": "timedatectl\n               Local time: Sun 2026-12-06 07:04:12 UTC\n           Universal time: Sun 2026-12-06 07:04:12 UTC\n                Time zone: Etc/UTC (UTC, +0000)\nSystem clock synchronized: yes\n              NTP service: active",
+    "error": "\"No error. The report is correct, just late.\""
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "The new VM runs in UTC while the old server ran in Europe/Berlin. The crontab says 07:00, and cron fires at 07:00 server time, which is 08:00 in Munich in winter and 09:00 in summer. The clock itself is synchronised, so it is the time zone, not the time.",
+   "lesson": "Cron schedules in the server's time zone. When you move a crontab, compare 'timedatectl' on both machines and convert the times (or set the zone deliberately). Cloud images default to UTC.",
+   "topics": [
+    "Cron",
+    "Time"
+   ],
+   "near": {
+    "clock_wrong": "The clock is NTP-synchronised and correct. Look at which zone it reports in."
+   },
+   "from": "Ingrid, Finance (Munich)"
+  },
+  {
+   "dx": "cron_timezone",
+   "subj": "Nightly cleanup still fires at the old hour after we changed regions",
+   "body": "We changed db-arch01 from America/New_York to Europe/London last week with timedatectl. 'date' shows London time, but the cleanup still kicks off at what is 05:00 London time instead of midnight.",
+   "c": {
+    "history": "/etc/cron.d/archive-cleanup:\n0 0 * * * root /usr/local/sbin/archive-cleanup",
+    "systemctl": "systemctl status cron\n● cron.service - Regular background program processing daemon\n     Loaded: loaded (/lib/systemd/system/cron.service; enabled; preset: enabled)\n     Active: active (running) since Tue 2026-09-15 03:12:44 EDT; 2 months 21 days ago",
+    "journal": "journalctl -u cron | grep archive\nDec 05 05:00:01 db-arch01 CRON[90312]: (root) CMD (/usr/local/sbin/archive-cleanup)\nDec 06 05:00:01 db-arch01 CRON[91877]: (root) CMD (/usr/local/sbin/archive-cleanup)",
+    "change": "\"timedatectl set-timezone Europe/London on Monday. Didn't reboot, there was no need.\"",
+    "dmesg": "No kernel warnings. chronyd reports the clock is in sync."
+   },
+   "key": [
+    "systemctl",
+    "journal"
+   ],
+   "why": "The cron daemon has been running since September and still uses the time zone it read at start-up (New York). Midnight New York is 05:00 London, which is exactly when the job fires. The system zone was changed, but the long-running daemon never picked it up.",
+   "lesson": "Long-running daemons, cron included, read the time zone when they start. After changing the zone (or tzdata rules), restart cron and anything else that schedules by local time, or simply reboot.",
+   "topics": [
+    "Cron",
+    "Time"
+   ],
+   "near": {
+    "crond_stopped": "cron is up and the job runs every night. It runs at the wrong hour."
+   },
+   "from": "Karim, sysadmin"
+  },
+  {
+   "dx": "docker_disk",
+   "subj": "CI runner02: builds failing with 'no space left on device'",
+   "body": "All pipelines on runner02 started failing this morning during the build step. It's the 'no space left on device' error. runner01 is fine. We didn't change anything in the pipelines.",
+   "c": {
+    "df": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1       200G  200G   20K 100% /\n/dev/sdb1       500G  112G  388G  23% /srv/ci-cache",
+    "proc": "du -xsh /var/lib/* 2>/dev/null | sort -h | tail -3\n2.1G    /var/lib/apt\n4.8G    /var/lib/snapd\n181G    /var/lib/docker",
+    "history": "docker system df\nTYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE\nImages          412       6         168.3GB   161.9GB (96%)\nContainers      9         2         1.2GB     1.1GB (91%)\nLocal Volumes   14        2         3.4GB     2.9GB (85%)\nBuild Cache     0         0         0B        0B",
+    "change": "\"The nightly pipeline rebuilds our base images with the same tags every night. runner01 has a weekly cleanup job, runner02 was set up later.\"",
+    "error": "\"failed to register layer: write /var/lib/docker/overlay2/3f1c.../diff/usr/lib/x86_64-linux-gnu/libLLVM-15.so.1: no space left on device\""
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "Every nightly rebuild re-tags the base images, leaving the old ones behind as untagged (<none>) images. runner02 never had the cleanup job, so 400+ images filled /var/lib/docker and the root filesystem. The CI cache disk that looks like the obvious suspect has plenty of room.",
+   "lesson": "On build hosts, schedule 'docker image prune' / 'docker system prune' (with a filter like until=72h). Run 'docker system df' before you start hunting through du output, and consider putting /var/lib/docker on its own filesystem.",
+   "topics": [
+    "Docker",
+    "Storage"
+   ],
+   "near": {
+    "disk_full": "Yes, / is full. Find out what is filling it and why it keeps growing."
+   },
+   "from": "Priya, DevOps"
+  },
+  {
+   "dx": "docker_disk",
+   "subj": "/var at 98% on api-gw01 and climbing ~5 GB a day",
+   "body": "Disk alert on api-gw01. /var is at 98%. Our API gateway logs go to stdout in its container, we don't write any log files ourselves, so I don't see what is growing.",
+   "c": {
+    "df": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        30G  9.8G   19G  35% /\n/dev/sdb1       100G   98G  2.1G  98% /var",
+    "proc": "du -sh /var/lib/docker/containers/* | sort -h | tail -2\n12M     /var/lib/docker/containers/5d2e...\n86G     /var/lib/docker/containers/b81f...\nls -lh /var/lib/docker/containers/b81f.../\n-rw-r----- 1 root root 86G Dec  6 09:12 b81f...-json.log",
+    "perms": "cat /etc/docker/daemon.json\ncat: /etc/docker/daemon.json: No such file or directory\n(docker info: Logging Driver: json-file)",
+    "journal": "journalctl --disk-usage\nArchived and active journals take up 1.1G in the file system.",
+    "change": "\"We switched the gateway's log level to DEBUG three weeks ago to chase a bug. Forgot to turn it back.\""
+   },
+   "key": [
+    "proc",
+    "perms"
+   ],
+   "why": "Container stdout goes to Docker's json-file log driver, which by default never rotates. The gateway has been logging at DEBUG for three weeks into one 86 GB *-json.log file. The systemd journal is small and is not the problem.",
+   "lesson": "'Logs go to stdout' doesn't mean they disappear: with json-file they pile up under /var/lib/docker/containers. Set log-opts max-size/max-file in daemon.json (applies to new containers) or per container.",
+   "topics": [
+    "Docker",
+    "Logging"
+   ],
+   "near": {
+    "disk_full": "/var is nearly full. Find out what is filling it.",
+    "logrotate_broken": "logrotate doesn't manage container logs. The fix lives in Docker's own log settings."
+   },
+   "from": "Lena, on-call"
+  },
+  {
+   "dx": "logrotate_broken",
+   "subj": "Our app log stopped getting new lines on Sunday",
+   "body": "/var/log/orders/orders.log has been empty since early Sunday. The app is definitely working, orders go through. Where are the logs going?",
+   "c": {
+    "perms": "ls -l /var/log/orders/\n-rw-r--r-- 1 orders orders          0 Dec  6 00:00 orders.log\n-rw-r--r-- 1 orders orders  734003200 Dec  6 09:41 orders.log.1\n-rw-r--r-- 1 orders orders   41224331 Nov 29 00:00 orders.log.2.gz",
+    "proc": "lsof -p $(pgrep -f orders-api) | grep log\njava 1842 orders 7w REG 253,1 734003200 1311 /var/log/orders/orders.log.1",
+    "history": "cat /etc/logrotate.d/orders\n/var/log/orders/orders.log {\n    weekly\n    rotate 8\n    compress\n    delaycompress\n    create 0644 orders orders\n}",
+    "systemctl": "orders-api.service: active (running) since Nov 20. No restarts.",
+    "df": "/var/log 22% used."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "logrotate renamed orders.log to orders.log.1 and created a new empty file. The Java app keeps its file handle open, so it carries on writing into orders.log.1. The config has no postrotate step to make the app reopen its log and no copytruncate.",
+   "lesson": "Renaming a log doesn't move the writer. The app needs a signal or reload to reopen the file (postrotate), or use copytruncate for apps that can't reopen. 'lsof' shows which file the process really writes to.",
+   "topics": [
+    "Logging",
+    "logrotate"
+   ],
+   "from": "Tom, app support"
+  },
+  {
+   "dx": "logrotate_broken",
+   "subj": "/var/log on mq02 at 91%",
+   "body": "Threshold alert: /var/log on mq02 crossed 90%. Second alert this month.",
+   "c": {
+    "df": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sdc1        40G   36G  4.0G  91% /var/log",
+    "proc": "du -sh /var/log/* | sort -h | tail -3\n410M    /var/log/journal\n1.2G    /var/log/rabbitmq-old\n33G     /var/log/broker",
+    "perms": "ls -l /var/log/broker | tail -3\n-rw-r----- 1 broker broker 3.1G Dec  4 23:59 broker.log-20261204\n-rw-r----- 1 broker broker 3.2G Dec  5 23:59 broker.log-20261205\n-rw-r----- 1 broker broker 1.9G Dec  6 10:02 broker.log\n(only 2 logs older than 3 days... no compressed files at all)",
+    "history": "logrotate -d /etc/logrotate.conf 2>&1 | grep -A2 broker\nerror: /etc/logrotate.d/broker:4 unknown option 'maxsizee' -- ignoring line\n...\nconsidering log /var/log/broker/broker.log",
+    "journal": "journalctl -u logrotate --since -2d\nDec 06 00:00:03 mq02 logrotate[66101]: error: /etc/logrotate.d/broker:4 unknown option 'maxsizee' -- ignoring line\nDec 06 00:00:05 mq02 systemd[1]: logrotate.service: Main process exited, code=exited, status=1/FAILURE",
+    "change": "\"I added a max size to the broker logrotate file last week so it wouldn't get so big.\""
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "A typo in the broker stanza ('maxsizee') makes logrotate reject that line and the run ends with status 1 every night. The intended size cap never applies and the logs keep growing far faster than planned. The journal is small and not the cause.",
+   "lesson": "After editing logrotate configs, test with 'logrotate -d <file>' and look at 'systemctl status logrotate' / its journal. A failing nightly run is silent until the disk fills.",
+   "topics": [
+    "Logging",
+    "logrotate"
+   ],
+   "near": {
+    "disk_full": "The filesystem is filling, but something should be keeping these logs in check. Why isn't it?"
+   },
+   "from": "Disk alert"
+  },
+  {
+   "dx": "conntrack_full",
+   "subj": "Random timeouts through the load balancer at lunchtime",
+   "body": "Between about 12:00 and 13:30 a few percent of requests to shop.example.com time out at the client. Backends look healthy and fast in their own metrics. Rest of the day is fine.",
+   "c": {
+    "dmesg": "[Sun Dec  6 12:14:02 2026] nf_conntrack: nf_conntrack: table full, dropping packet\n[Sun Dec  6 12:14:02 2026] nf_conntrack: nf_conntrack: table full, dropping packet\n[Sun Dec  6 12:14:07 2026] net_ratelimit: 2843 callbacks suppressed",
+    "proc": "sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max\nnet.netfilter.nf_conntrack_count = 262144\nnet.netfilter.nf_conntrack_max = 262144\nLoad 1.8 on 8 CPUs, memory 40% used.",
+    "ss": "ss -s\nTotal: 51123\nTCP:   248816 (estab 38220, closed 205044, orphaned 112, timewait 204870)",
+    "fw": "nft list ruleset: ct state established,related accept; tcp dport { 80, 443 } accept. Rules unchanged for months.",
+    "systemctl": "haproxy.service: active (running), no errors. Backends all UP in the stats page."
+   },
+   "key": [
+    "dmesg",
+    "proc"
+   ],
+   "why": "The load balancer tracks every connection in netfilter's conntrack table, including the many sockets in TIME_WAIT. At peak the table hits nf_conntrack_max and the kernel silently drops new SYNs, so clients retry and some time out. HAProxy and the firewall rules are fine.",
+   "lesson": "'nf_conntrack: table full, dropping packet' in dmesg = new connections are being dropped before they reach the app. Compare nf_conntrack_count with nf_conntrack_max, raise the max (and hash size) on busy proxies, or skip tracking for traffic that doesn't need it.",
+   "topics": [
+    "Networking",
+    "netfilter"
+   ],
+   "near": {
+    "fw_block": "The rules allow the traffic and most requests get through. Something drops packets only under load."
+   },
+   "from": "Web team"
+  },
+  {
+   "dx": "conntrack_full",
+   "subj": "Resolvers ns1/ns2 time out every afternoon",
+   "body": "Clients get SERVFAIL or just time out on DNS lookups in the afternoons. Restarting unbound helps for a while. ns1 and ns2 both.",
+   "c": {
+    "dmesg": "[Sun Dec  6 15:02:41 2026] nf_conntrack: nf_conntrack: table full, dropping packet\n[Sun Dec  6 15:02:46 2026] net_ratelimit: 912 callbacks suppressed",
+    "proc": "conntrack -C\n65536\nsysctl net.netfilter.nf_conntrack_max = 65536\nconntrack -L -p udp | head -2\nudp      17 27 src=10.20.4.81 dst=10.0.0.53 sport=50311 dport=53 src=10.0.0.53 dst=10.20.4.81 sport=53 dport=50311 [ASSURED] mark=0 use=1\nudp      17 29 src=10.20.7.12 dst=10.0.0.53 sport=41922 dport=53 src=10.0.0.53 dst=10.20.4.81 sport=53 dport=41922 mark=0 use=1",
+    "change": "\"We enabled firewalld on both resolvers two weeks ago for the audit. Only opened 53 and 22.\"",
+    "systemctl": "unbound.service: active (running). unbound-control stats: no internal errors, cache hit rate 81%.",
+    "fw": "firewall-cmd --list-all: services: dns ssh. Queries that arrive are answered."
+   },
+   "key": [
+    "dmesg",
+    "proc",
+    "change"
+   ],
+   "why": "Turning on firewalld loaded connection tracking, and every DNS query now creates a UDP conntrack entry that lives for up to 30 seconds or more. At afternoon query rates the 65536-entry table fills and new queries are dropped. Restarting unbound only seems to help by coincidence.",
+   "lesson": "High-rate UDP services (DNS, syslog, NTP) can exhaust conntrack after a firewall is enabled. Raise nf_conntrack_max or add 'notrack' rules in the raw table for that traffic, and watch 'conntrack -C'.",
+   "topics": [
+    "Networking",
+    "DNS",
+    "netfilter"
+   ],
+   "near": {
+    "fw_block": "Port 53 is open and most queries are answered. The drops only start once a certain number of flows is reached."
+   },
+   "from": "Ops chat"
+  },
+  {
+   "dx": "iface_down",
+   "subj": "Nightly backups of fs03 fail since reboot",
+   "body": "The backup job for fs03 fails with 'NAS not reachable'. Users can still reach fs03 fine. It started after fs03 was rebooted for patches on Thursday.",
+   "c": {
+    "ip": "ip -br addr\nlo               UNKNOWN        127.0.0.1/8 ::1/128\nens192           UP             10.10.4.23/24\nens224           DOWN\nping -c2 172.16.50.10 → connect: Network is unreachable",
+    "history": "cat /etc/sysconfig/network-scripts/ifcfg-ens224\nTYPE=Ethernet\nBOOTPROTO=none\nNAME=ens224\nDEVICE=ens224\nONBOOT=no\nIPADDR=172.16.50.23\nPREFIX=24",
+    "change": "\"The backup network card was added in October. I brought it up by hand with 'ifup ens224' back then.\"",
+    "fw": "firewalld: ens224 is in zone 'backup', nfs and rpc-bind allowed.",
+    "dmesg": "vmxnet3 0000:13:00.0 ens224: renamed from eth1. No link errors."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The storage NIC's config has ONBOOT=no. It was brought up manually in October, and the Thursday reboot left it down with no address, so the 172.16.50.0/24 backup network is unreachable. The firewall zone is fine and would allow the traffic.",
+   "lesson": "Anything you bring up by hand is gone after a reboot. Check 'ip -br link' for DOWN interfaces and make the setting persistent (ONBOOT=yes, or 'nmcli con mod <name> connection.autoconnect yes').",
+   "topics": [
+    "Networking",
+    "RHEL"
+   ],
+   "near": {
+    "no_default_route": "The default route is fine for users. The backup network is reached directly through a second NIC."
+   },
+   "from": "Backup operator"
+  },
+  {
+   "dx": "iface_down",
+   "subj": "Cloned test VM has no network at all",
+   "body": "I cloned web-test01 to make web-test02. It boots, but can't ping anything, not even the gateway. I already set a new IP in the config. Same VLAN as the original.",
+   "c": {
+    "ip": "ip link show ens33\n2: ens33: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel state DOWN mode DEFAULT group default qlen 1000\n    link/ether 00:50:56:9a:3c:11 brd ff:ff:ff:ff:ff:ff",
+    "dmesg": "[Sun Dec  6 10:12:40 2026] e1000 0000:02:01.0 ens33: Reset adapter\n(no 'NIC Link is Up' message since boot)",
+    "change": "\"I unticked 'Connect at power on' on the clone so it wouldn't clash with the original, then changed the IP inside.\"",
+    "history": "Netplan file looks correct: ens33, 10.0.30.42/24, gateway 10.0.30.1.",
+    "fw": "ufw inactive."
+   },
+   "key": [
+    "ip",
+    "change"
+   ],
+   "why": "The virtual NIC is not connected at the hypervisor, so the guest sees NO-CARRIER and the interface is DOWN even though it's administratively up. The IP config inside is correct but nothing reaches the wire.",
+   "lesson": "'NO-CARRIER' / state DOWN means there's no link: a cable, switch port or (on VMs) the 'connected' checkbox. Check the layer below before editing IP settings.",
+   "topics": [
+    "Networking",
+    "Virtualization"
+   ],
+   "near": {
+    "static_ip_wrong": "The address and mask are right. Look at the line state before the IP layer."
+   },
+   "from": "Joe, junior admin"
+  },
+  {
+   "dx": "dir_traverse",
+   "subj": "Can see the Budget share but can't open anything in it",
+   "body": "On \\\\files02\\budget I can see the share, but double-clicking the 2027 folder says I don't have access. My colleague Ben can open it. We are both in the finance group.",
+   "c": {
+    "perms": "namei -l /home/ben/finance-share/2027\nf: /home/ben/finance-share/2027\ndr-xr-xr-x root    root    /\ndrwxr-xr-x root    root    home\ndrwx------ ben     ben     ben\ndrwxrwsr-x ben     finance finance-share\ndrwxrwsr-x ben     finance 2027\nid marta → uid=1012(marta) gid=1012(marta) groups=1012(marta),1050(finance)",
+    "journal": "smbd: chdir_current_service: vfs_ChDir(/home/ben/finance-share) failed: Permission denied. Current token: uid=1012, gid=1012, 2 groups: 1012 1050",
+    "selinux": "Ubuntu file server: AppArmor has no smbd profile loaded. No DENIED messages.",
+    "history": "testparm -s: [budget] path = /home/ben/finance-share, valid users = @finance, read only = no",
+    "change": "\"Ben set the share up himself in his home folder because the old server ran out of space.\""
+   },
+   "key": [
+    "perms",
+    "journal"
+   ],
+   "why": "The share lives inside Ben's home directory, which is mode 700. Samba accesses files as the connecting user, so Marta (in finance) can't pass through /home/ben even though the share folders themselves are group-writable for finance. Ben owns /home/ben, so it works for him.",
+   "lesson": "Access to a path needs x (search) on every directory above it, for the user actually doing the access. 'namei -l' shows each level. Put shared data outside personal home directories.",
+   "topics": [
+    "Permissions",
+    "Samba"
+   ],
+   "near": {
+    "wrong_owner": "Owner and group on the share folders are right. Look at the levels above them."
+   },
+   "from": "Marta, Finance"
+  },
+  {
+   "dx": "selinux_context",
+   "subj": "New intranet site under /srv/intranet: Forbidden",
+   "body": "Set up a second Apache vhost on RHEL 9 pointing at /srv/intranet. I get 'Forbidden: You don't have permission to access this resource.' Files are 644 and dirs 755, owned by apache. The default site works.",
+   "c": {
+    "perms": "namei -l /srv/intranet/index.html → all directories 755, file -rw-r--r-- apache apache.\nls -Z /srv/intranet/index.html\nunconfined_u:object_r:var_t:s0 /srv/intranet/index.html\nls -Zd /var/www/html\nsystem_u:object_r:httpd_sys_content_t:s0 /var/www/html",
+    "selinux": "ausearch -m AVC -ts recent\ntype=AVC msg=audit(1765012311.418:2271): avc:  denied  { getattr } for  pid=4410 comm=\"httpd\" path=\"/srv/intranet/index.html\" dev=\"dm-0\" ino=1835109 scontext=system_u:system_r:httpd_t:s0 tcontext=unconfined_u:object_r:var_t:s0 tclass=file permissive=0",
+    "journal": "/var/log/httpd/error_log: [core:error] [pid 4410] (13)Permission denied: [client 10.1.2.40:51544] AH00035: access to /index.html denied (filesystem path '/srv/intranet/index.html') because search permissions are missing on a component of the path",
+    "history": "<Directory /srv/intranet> Require all granted </Directory> is present in the vhost config."
+   },
+   "key": [
+    "selinux",
+    "perms"
+   ],
+   "why": "Files under /srv get the generic var_t type, which the httpd_t domain may not read. Unix permissions are correct, and Apache's AH00035 message about 'search permissions' is misleading: the AVC denial shows it's SELinux. The default site works because /var/www has httpd_sys_content_t.",
+   "lesson": "On SELinux systems, a custom web root needs a persistent rule: 'semanage fcontext -a -t httpd_sys_content_t \"/srv/intranet(/.*)?\"' then 'restorecon -Rv /srv/intranet'. Check 'ls -Z' and ausearch before touching chmod.",
+   "topics": [
+    "SELinux",
+    "Apache"
+   ],
+   "near": {
+    "dir_traverse": "namei shows x on every directory. Apache's message is generic; check the audit log."
+   },
+   "from": "Daniel, web developer"
+  },
+  {
+   "dx": "selinux_context",
+   "subj": "PostgreSQL won't start after moving data to the new disk",
+   "body": "We added a 2 TB disk to pg03, mounted it at /pgdata and rsynced the cluster over. Pointed PGDATA at it with a systemd override. Ownership is postgres:postgres, 700. It refuses to start.",
+   "c": {
+    "systemctl": "● postgresql.service - PostgreSQL database server\n     Loaded: loaded (/usr/lib/systemd/system/postgresql.service; enabled; preset: disabled)\n    Drop-In: /etc/systemd/system/postgresql.service.d\n             └─override.conf\n     Active: failed (Result: exit-code) since Sun 2026-12-06 11:02:17 CET; 1min ago\n    Process: 7120 ExecStartPre=/usr/libexec/postgresql-check-db-dir postgresql (code=exited, status=1/FAILURE)",
+    "journal": "postgresql-check-db-dir[7120]: \"/pgdata/data\" is missing or empty.\npostgresql-check-db-dir[7120]: Use \"/usr/bin/postgresql-setup --initdb\" to initialize the database cluster.",
+    "selinux": "ausearch -m AVC -ts recent\ntype=AVC msg=audit(1765015337.902:418): avc:  denied  { read } for  pid=7120 comm=\"postgresql-chec\" name=\"data\" dev=\"sdb1\" ino=2 scontext=system_u:system_r:postgresql_t:s0 tcontext=system_u:object_r:unlabeled_t:s0 tclass=dir permissive=0",
+    "perms": "ls -ld /pgdata/data → drwx------. postgres postgres. ls -Zd → system_u:object_r:unlabeled_t:s0",
+    "df": "/dev/sdb1  2.0T  311G  1.7T  16% /pgdata"
+   },
+   "key": [
+    "selinux",
+    "perms"
+   ],
+   "why": "The new filesystem was never labelled, so its files are unlabeled_t and the postgresql_t domain can't even read the directory. The check script then wrongly reports the data directory as 'missing or empty'. Ownership and mode are correct.",
+   "lesson": "When you move a service's data to a new path, give the path the right type with 'semanage fcontext -a -t <type> \"/new(/.*)?\"' (or '-e' to copy an existing path's rules) and run restorecon. Misleading 'missing' or 'permission denied' errors with correct modes → check the audit log.",
+   "topics": [
+    "SELinux",
+    "PostgreSQL"
+   ],
+   "near": {
+    "wrong_owner": "Owner and mode are already postgres and 700. Something besides the Unix permissions is saying no."
+   },
+   "from": "Harriet, DBA"
+  },
+  {
+   "dx": "sshd_no_pubkey",
+   "subj": "Ansible can't reach the new hardened web servers",
+   "body": "Our playbooks fail on web21-24 (built from the new hardened template) with 'Permission denied (publickey,password)'. Older hosts work with the same key. If I ssh by hand it asks for a password.",
+   "c": {
+    "error": "ssh -v deploy@web21\n...\ndebug1: Authentications that can continue: publickey,password\ndebug1: Offering public key: /home/ansible/.ssh/id_ed25519 ED25519 SHA256:Qm4r...\ndebug1: Authentications that can continue: publickey,password\ndebug1: Next authentication method: password",
+    "journal": "journalctl -u sshd on web21: nothing about the key at all; only 'Connection closed by authenticating user deploy 10.5.0.10 port 40118 [preauth]'.",
+    "perms": "/home/deploy/.ssh 700 deploy:deploy, authorized_keys 600 deploy:deploy, contains the Ansible ed25519 key (fingerprint matches).",
+    "history": "sshd -T | grep -i -E 'pubkey|authorizedkeysfile'\npubkeyauthentication no\nauthorizedkeysfile .ssh/authorized_keys .ssh/authorized_keys2\ngrep -rn Pubkey /etc/ssh/\n/etc/ssh/sshd_config.d/01-hardening.conf:7:PubkeyAuthentication no\n/etc/ssh/sshd_config:40:PubkeyAuthentication yes",
+    "change": "\"The security team supplied the 01-hardening.conf drop-in for the new template.\""
+   },
+   "key": [
+    "history",
+    "perms"
+   ],
+   "why": "The hardening drop-in sets PubkeyAuthentication no. sshd uses the first value it reads for most options, and the Include of sshd_config.d comes before line 40, so the drop-in wins. The key, file and permissions are all correct; the server simply won't verify keys.",
+   "lesson": "'sshd -T' prints the settings sshd actually uses. With drop-ins, the first value read wins, not the last. The client offering a key and getting no 'accepted' answer, with good perms server-side, points to sshd's own settings.",
+   "topics": [
+    "SSH",
+    "Hardening"
+   ],
+   "near": {
+    "ssh_key_missing": "The key is in authorized_keys and the fingerprint matches. Ask what sshd is actually configured to accept."
+   },
+   "from": "Automation team"
+  },
+  {
+   "dx": "fd_limit",
+   "subj": "New search node refuses to join the cluster",
+   "body": "We built search04 like the others but Elasticsearch exits at start-up. It worked on our laptops. The other three nodes were built a year ago by someone who left.",
+   "c": {
+    "journal": "elasticsearch[3301]: bootstrap check failure [1] of [1]: max file descriptors [4096] for elasticsearch process is too low, increase to at least [65535]\nelasticsearch[3301]: ERROR: Elasticsearch did not exit normally - check the logs at /var/log/elasticsearch/search.log\nsystemd[1]: elasticsearch.service: Main process exited, code=exited, status=78/CONFIG",
+    "systemctl": "systemctl show elasticsearch -p LimitNOFILE\nLimitNOFILE=4096\n(search01: LimitNOFILE=65535 via /etc/systemd/system/elasticsearch.service.d/limits.conf)",
+    "proc": "free -m: 32 GB total, 24 GB available. No OOM messages.",
+    "ss": "Nothing listening on 9200/9300 on search04 (service exits).",
+    "change": "\"We installed from the tarball and wrote our own unit file.\""
+   },
+   "key": [
+    "journal",
+    "systemctl"
+   ],
+   "why": "Elasticsearch's bootstrap checks refuse to start a production node with fewer than 65535 file descriptors. The hand-written unit has a limit of 4096; the old nodes got 65535 from a drop-in nobody documented. Memory and ports are not involved.",
+   "lesson": "A service's descriptor limit comes from its systemd unit (LimitNOFILE=), not your shell's 'ulimit -n'. Compare 'systemctl show <unit> -p LimitNOFILE' with a working node and keep such drop-ins in configuration management.",
+   "topics": [
+    "Processes",
+    "systemd"
+   ],
+   "from": "Search team"
+  },
+  {
+   "dx": "swap_thrash",
+   "subj": "The wiki is unbearably slow since the upgrade",
+   "body": "Since IT 'upgraded' the wiki yesterday, pages take 20-30 seconds, and even SSH to the box takes ages to give a prompt. Sometimes it's fine for a minute, then terrible again.",
+   "c": {
+    "proc": "free -m\n               total        used        free      shared  buff/cache   available\nMem:            3906        3781          57           4          67           22\nSwap:           4095        3310         785\ntop: load average: 14.22, 13.80, 11.95 | java RES 3.4g | %CPU mostly 'wa'",
+    "dmesg": "No OOM-killer messages since boot.",
+    "history": "/etc/wiki/jvm.options changed yesterday: -Xmx1g → -Xms3g -Xmx3g ('vendor recommends 3 GB for the new version').\nThe VM still has 4 GB RAM.",
+    "systemctl": "wiki.service: active (running) since yesterday 17:02, no restarts.",
+    "df": "All filesystems below 50%."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "The new version got a 3 GB Java heap on a VM with 4 GB of RAM. With the OS and page cache needing room too, the kernel keeps pushing heap pages to swap and pulling them back, so almost all time is spent waiting on disk. Nothing has been killed, so it isn't the OOM killer, and usage didn't creep up over time, it's the configured heap.",
+   "lesson": "Lots of swap in use + tiny 'available' + high load with I/O wait = thrashing. Check 'vmstat 1' (si/so columns). Fit heaps and worker counts to physical RAM, or add RAM: swap is a safety net, not working memory.",
+   "topics": [
+    "Memory",
+    "Performance"
+   ],
+   "near": {
+    "oom": "Nothing has been killed. The box is alive but crawling."
+   },
+   "from": "Helen, team lead"
+  },
+  {
+   "dx": "svc_not_running",
+   "subj": "Sessions lost and login page errors on staging",
+   "body": "Since this morning, staging web app throws 'Error 111 connecting to cache01:6379' on every page. Nobody has touched staging code since Friday.",
+   "c": {
+    "systemctl": "● redis-server.service - Advanced key-value store\n     Loaded: loaded (/lib/systemd/system/redis-server.service; enabled; preset: enabled)\n     Active: inactive (dead) since Sat 2026-12-05 22:14:09 UTC; 12h ago\n       Docs: http://redis.io/documentation, man:redis-server(1)",
+    "journal": "Dec 05 22:14:09 cache01 systemd[1]: Stopping redis-server.service - Advanced key-value store...\nDec 05 22:14:09 cache01 systemd[1]: redis-server.service: Deactivated successfully.\nDec 05 22:14:09 cache01 systemd[1]: Stopped redis-server.service - Advanced key-value store.",
+    "history": "/var/log/auth.log: Dec 05 22:14:08 cache01 sudo: kovacs : TTY=pts/0 ; PWD=/home/kovacs ; USER=root ; COMMAND=/usr/bin/systemctl stop redis-server",
+    "ss": "ss -tlnp | grep 6379 → (nothing)",
+    "fw": "ufw status: 6379/tcp ALLOW from 10.30.0.0/24.",
+    "ip": "cache01 pings fine from the web server."
+   },
+   "key": [
+    "systemctl",
+    "ss"
+   ],
+   "why": "Redis was stopped cleanly by an admin on Saturday night (probably for maintenance) and never started again. Nothing listens on 6379, so clients get error 111 (ECONNREFUSED). The firewall and network are fine.",
+   "lesson": "'Connection refused' (errno 111) means the host answered but nothing listens on that port. Check 'ss -tlnp' and 'systemctl status' first. The journal and auth log show who stopped a unit and when.",
+   "topics": [
+    "systemd",
+    "Redis"
+   ],
+   "near": {
+    "fw_block": "A firewall drop would give a timeout. 'Refused' means the host answered, so the firewall let it through."
+   },
+   "from": "Developers"
+  }
+ ]
+}

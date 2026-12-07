@@ -1,0 +1,612 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxd_mem_leak": {
+   "name": "Application memory leak",
+   "cat": "proc",
+   "aka": [
+    "memory leak",
+    "leak",
+    "rss",
+    "memory",
+    "growing memory"
+   ]
+  },
+  "lxd_initramfs": {
+   "name": "Initramfs missing storage drivers (dracut shell)",
+   "cat": "boot",
+   "aka": [
+    "initramfs",
+    "dracut",
+    "initrd",
+    "kernel",
+    "update",
+    "emergency shell"
+   ]
+  },
+  "lxd_kmod_missing": {
+   "name": "Kernel module not built for the new kernel",
+   "cat": "boot",
+   "aka": [
+    "kernel",
+    "module",
+    "dkms",
+    "modprobe",
+    "driver",
+    "update"
+   ]
+  },
+  "lxd_selinux_bool": {
+   "name": "SELinux boolean not enabled",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "setsebool",
+    "getsebool",
+    "boolean",
+    "avc"
+   ]
+  },
+  "lxd_selinux_port": {
+   "name": "SELinux port type not allowed",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "semanage port",
+    "port",
+    "avc",
+    "bind"
+   ]
+  },
+  "lxd_journal_size": {
+   "name": "systemd journal not size-capped",
+   "cat": "fs",
+   "aka": [
+    "journald",
+    "journal",
+    "/var/log",
+    "logs",
+    "disk space",
+    "systemmaxuse"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "kernel_panic",
+   "subj": "Three RHEL hosts hang during boot since Tuesday's errata",
+   "body": "After applying the monthly errata, three of our RHEL 9 servers freeze a few seconds into boot with a long trace on the console. They come up if I pick the older entry in the GRUB menu. Servers that skipped the reboot are fine for now.",
+   "c": {
+    "dmesg": "(serial console)\n[    9.881402] BUG: unable to handle page fault for address: ffffb2c4c1d3f000\n[    9.881590] #PF: supervisor read access in kernel mode\n[    9.881733] Oops: 0000 [#1] PREEMPT SMP NOPTI\n[    9.881861] CPU: 3 PID: 1187 Comm: secagentd Tainted: G           OE     -------  ---  5.14.0-503.11.1.el9_5.x86_64 #1\n[    9.882104] RIP: 0010:sa_hook_execve+0x3c/0x1a0 [secagent]\n[    9.884770] Kernel panic - not syncing: Fatal exception",
+    "history": "rpm -q secagent → secagent-4.2.1-1.el9 (installed March). The vendor's support matrix lists kernels up to 5.14.0-427.",
+    "others": "\"Only the hosts with the security agent installed. The lab VMs without it boot the new kernel fine.\"",
+    "change": "\"Normal monthly patch run, new kernel included. Nothing else.\"",
+    "df": "/boot 38% used; initramfs present for all installed kernels."
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The new kernel boots, then crashes as soon as the third-party security agent's out-of-tree module (marked OE in the taint flags) hooks into it. The module is only certified for older kernels. Hosts without the agent boot the same kernel fine, and the initramfs is present, so it isn't a boot-image problem.",
+   "lesson": "Read the panic: 'Tainted: ... OE' and a RIP inside '[module]' point at an out-of-tree module. Boot the previous kernel (grubby --set-default), and check vendor kernel support before rolling out kernel updates to hosts with kernel-level agents.",
+   "topics": [
+    "Boot",
+    "Kernel"
+   ],
+   "near": {
+    "grub_broken": "GRUB loads both kernels. The crash happens inside the running kernel."
+   },
+   "from": "Rafael, infrastructure"
+  },
+  {
+   "dx": "kernel_panic",
+   "subj": "nas-gw02 reboots itself every couple of days",
+   "body": "nas-gw02 has rebooted on its own three times since the patch weekend. No one logs in at those times, nothing in the app logs, it just comes back up with a fresh uptime. Hardware health in the BMC is green.",
+   "c": {
+    "journal": "journalctl --list-boots\n-3 1a2b... Sat 2026-11-28 09:02:11 — Tue 2026-12-01 03:12:40\n-2 5c6d... Tue 2026-12-01 03:13:52 — Thu 2026-12-03 22:47:05\n-1 9e8f... Thu 2026-12-03 22:48:17 — Sat 2026-12-05 14:20:31\n(each boot's journal just stops, no shutdown messages)",
+    "history": "ls /var/crash/\n127.0.0.1-2026-12-01-03:12:44  127.0.0.1-2026-12-03-22:46:59  127.0.0.1-2026-12-05-14:20:20\ntail vmcore-dmesg.txt (all three similar):\n[187503.112034] general protection fault, probably for non-canonical address 0xdead000000000122: 0000 [#1] PREEMPT SMP NOPTI\n[187503.112260] CPU: 6 PID: 0 Comm: swapper/6 Not tainted 5.14.0-503.11.1.el9_5.x86_64 #1\n[187503.113802] Kernel panic - not syncing: Fatal exception in interrupt",
+    "proc": "sysctl kernel.panic → kernel.panic = 10 (reboot 10 s after a panic)",
+    "change": "\"Patch weekend on Nov 28 moved us to the new kernel. The twin box nas-gw01 wasn't rebooted yet, still on the old kernel, zero reboots.\"",
+    "dmesg": "BMC/SEL: no memory (ECC), power or thermal events. No disk errors in dmesg."
+   },
+   "key": [
+    "history",
+    "proc"
+   ],
+   "why": "kdump captured three vmcores, each ending in 'Kernel panic - not syncing', and kernel.panic=10 makes the box reboot itself 10 seconds later, which is why it looks like a random reboot. It started with the new kernel, and the twin still on the old kernel is stable. Clean hardware logs rule out ECC or power faults.",
+   "lesson": "Unexplained reboots with no shutdown in the journal: look in /var/crash (kdump) and the BMC event log. Panics recorded after a kernel update → boot the previous kernel, pin it, and open a case with the vmcore.",
+   "topics": [
+    "Kernel",
+    "Troubleshooting"
+   ],
+   "near": {
+    "svc_segfault": "No application crashed. The whole machine went down, and the crash dumps are from the kernel."
+   },
+   "from": "Grace, storage team"
+  },
+  {
+   "dx": "cron_timezone",
+   "subj": "Batch export runs in the middle of our working day",
+   "body": "Our nightly export is meant to start at 01:00 Tokyo time. The export log even prints a Tokyo timestamp of 01:00, but users here see the system slow down around 10:00 every morning and the export file is dated in the morning. Server is etl02 (Rocky 9).",
+   "c": {
+    "history": "crontab -l -u etl\nTZ=Asia/Tokyo\n0 1 * * * /opt/etl/export.sh >> /var/log/etl/export.log 2>&1",
+    "systemctl": "timedatectl → Time zone: Etc/UTC (UTC, +0000), System clock synchronized: yes",
+    "journal": "grep export /var/log/cron\nDec  6 01:00:01 etl02 CROND[22841]: (etl) CMD (/opt/etl/export.sh >> /var/log/etl/export.log 2>&1)\n(01:00 UTC = 10:00 in Tokyo)",
+    "error": "\"export.log first line: 'Export started 2026-12-06 10:00:01 JST'.\" (They read it as 01:00.)",
+    "proc": "During the export: load 6, one python process at 100% CPU. Normal for the export."
+   },
+   "key": [
+    "history",
+    "journal"
+   ],
+   "why": "TZ=Asia/Tokyo in a crontab only sets the variable in the job's environment, so the script prints Tokyo times. cronie still schedules by the system zone (UTC), so '0 1' fires at 01:00 UTC, which is 10:00 in Tokyo. The load during the export is expected; the timing is the bug.",
+   "lesson": "In cronie, CRON_TZ= changes when entries fire; TZ= only changes the job's environment. Not every cron implementation supports CRON_TZ, so the safest fix is to convert times to the server's zone and comment them.",
+   "topics": [
+    "Cron",
+    "Time"
+   ],
+   "from": "Yuki, Tokyo office"
+  },
+  {
+   "dx": "cron_timezone",
+   "subj": "Reminder emails going out at 3 a.m.",
+   "body": "Customers in Chicago are complaining that our 'your trial ends tomorrow' emails arrive in the middle of the night. They used to come at 9 in the morning. The reminder service lives in a container on notify01.",
+   "c": {
+    "history": "Inside the container: cat /etc/cron.d/reminders\n0 9 * * * app /usr/local/bin/send-reminders\ndate → Sun Dec  6 15:02:11 UTC 2026",
+    "systemctl": "On the host: timedatectl → Time zone: America/Chicago (CST, -0600). Container image has no /etc/localtime and no TZ variable.",
+    "change": "\"We moved the reminder sender from a VM into a container last sprint. Same crontab line.\"",
+    "journal": "docker logs reminders | grep 'sending' → 2026-12-06T09:00:02Z sending 1832 reminders",
+    "others": "\"Only the time is wrong. The right customers get the right emails.\""
+   },
+   "key": [
+    "history",
+    "systemctl",
+    "journal"
+   ],
+   "why": "The host runs in America/Chicago, but containers don't inherit the host's zone: the image defaults to UTC. cron inside the container fires at 09:00 UTC, which is 03:00 in Chicago. The old VM ran in Chicago time, so the same crontab line used to be right.",
+   "lesson": "A container has its own time zone (UTC unless the image sets one). Set TZ / install tzdata in the image, mount /etc/localtime, or write schedules in UTC. Check 'date' inside the container, not on the host.",
+   "topics": [
+    "Cron",
+    "Containers",
+    "Time"
+   ],
+   "from": "Customer success"
+  },
+  {
+   "dx": "docker_disk",
+   "subj": "Root filesystem on edge-proxy03 at 95%, growing steadily",
+   "body": "Disk usage alert on edge-proxy03: / at 95%. The trend graph shows a straight line up for about two months. Host only runs a few containers.",
+   "c": {
+    "df": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/vda1        80G   76G  4.1G  95% /",
+    "history": "docker ps -s --format 'table {{.Names}}\\t{{.Size}}'\nNAMES       SIZE\nproxy       61.2GB (virtual 61.4GB)\nmetrics     12.1kB (virtual 98.3MB)\nlogship     4.2MB (virtual 211MB)",
+    "perms": "docker exec proxy ls -lh /usr/local/proxy/logs/\n-rw-r--r-- 1 proxy proxy 58G Dec  6 11:30 access.log",
+    "journal": "journalctl --disk-usage → 640M. /var/lib/docker/containers/*-json.log total 300 MB.",
+    "change": "\"We upgraded the proxy image in October. New version, same config.\""
+   },
+   "key": [
+    "history",
+    "perms"
+   ],
+   "why": "The new proxy image writes its access log to a file inside the container instead of stdout. That file lives in the container's writable overlay layer under /var/lib/docker, so it grows on the host's root filesystem with nothing rotating it. Docker's own json logs and the journal are small.",
+   "lesson": "'docker ps -s' shows each container's writable-layer size. Anything big there is data written inside the container; send logs to stdout or a volume with rotation, and don't let containers write bulk data into their image layer.",
+   "topics": [
+    "Docker",
+    "Storage"
+   ],
+   "near": {
+    "disk_full": "/ is filling. Work out what is writing there."
+   },
+   "from": "Monitoring"
+  },
+  {
+   "dx": "docker_disk",
+   "subj": "Test server qa-int01 out of disk again",
+   "body": "Integration test runs on qa-int01 now fail at the database setup step: 'could not extend file: No space left on device'. We cleaned up old test reports last month and that bought us a week.",
+   "c": {
+    "df": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda2       250G  249G  1.2G 100% /",
+    "history": "docker system df\nTYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE\nImages          23        5         14.2GB    9.8GB (69%)\nContainers      5         5         310MB     0B (0%)\nLocal Volumes   1814      3         201.7GB   201.1GB (99%)\nBuild Cache     0         0         0B        0B",
+    "proc": "du -sh /srv/test-reports → 3.1G (already cleaned).",
+    "change": "\"Each test run does 'docker compose up' then 'docker compose down' at the end.\"",
+    "error": "\"ERROR: could not extend file \\\"base/16384/2619\\\": No space left on device\" from the test Postgres container."
+   },
+   "key": [
+    "history",
+    "change"
+   ],
+   "why": "Every test run creates fresh anonymous volumes for the Postgres container, and 'docker compose down' without -v leaves them behind. 1800 orphaned volumes now hold 200 GB. The test reports, the obvious suspect, are small.",
+   "lesson": "Containers come and go but their volumes stay unless you remove them. Use 'compose down -v' for throwaway stacks and 'docker volume prune' on test hosts. 'docker system df' shows images, containers, volumes and build cache separately.",
+   "topics": [
+    "Docker",
+    "Storage"
+   ],
+   "near": {
+    "disk_full": "Yes, the disk is full. What is filling it, and why does it come back?"
+   },
+   "from": "Owen, QA lead"
+  },
+  {
+   "dx": "logrotate_broken",
+   "subj": "App logs on pay01 never get compressed or cleaned",
+   "body": "/var/log/payments has logs going back to March, all uncompressed, 40 GB. There IS a cleanup rule set up for it, I checked. Other logs on the box are rotated fine.",
+   "c": {
+    "journal": "journalctl -u logrotate --since yesterday\nDec 06 00:00:02 pay01 logrotate[71820]: error: skipping \"/var/log/payments/payments.log\" because parent directory has insecure permissions (It's world writable or writable by group which is not \"root\") Set \"su\" directive in config file to tell logrotate which user/group should be used for rotation.",
+    "perms": "ls -ld /var/log/payments\ndrwxrwxr-x 2 payments payments 4096 Dec  6 09:20 /var/log/payments",
+    "history": "cat /etc/logrotate.d/payments\n/var/log/payments/*.log {\n    daily\n    rotate 14\n    compress\n    missingok\n}",
+    "df": "/var 81% used, /var/log/payments 40G of it.",
+    "change": "\"The log directory was made group-writable in March so the batch user could write there too.\""
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "Since the directory became group-writable by a non-root group, logrotate refuses to touch files in it for safety, and logs an error every night. The stanza itself is fine; it just never runs for this path, so nothing has been rotated or compressed since March.",
+   "lesson": "If logs aren't rotating, read logrotate's own output (journal or 'logrotate -d'). For directories writable by a non-root user or group, add 'su <user> <group>' to the stanza.",
+   "topics": [
+    "Logging",
+    "logrotate"
+   ],
+   "near": {
+    "disk_full": "The disk isn't full yet; the question is why these logs are never trimmed."
+   },
+   "from": "Ana, sysadmin"
+  },
+  {
+   "dx": "logrotate_broken",
+   "subj": "Thousands of weird log files in /var/log/legacy-app",
+   "body": "ls in /var/log/legacy-app takes forever. There are files like app.log.1.1.1.1.1 and app.log.2.1.1. Somebody must have broken something, I don't even know where to start.",
+   "c": {
+    "perms": "ls /var/log/legacy-app | wc -l → 24311\nls /var/log/legacy-app | head -4\napp.log\napp.log.1\napp.log.1.1\napp.log.1.1.1",
+    "history": "cat /etc/logrotate.d/legacy-app\n/var/log/legacy-app/* {\n    daily\n    rotate 7\n    missingok\n    notifempty\n}\n(changed 3 weeks ago from '/var/log/legacy-app/app.log')",
+    "df": "df -i /var: 6% inodes used. df -h: 58% used.",
+    "proc": "lsof +D /var/log/legacy-app → only app.log open by the app (pid 2210).",
+    "change": "\"We changed it to a wildcard so it would pick up a second log the app started writing.\""
+   },
+   "key": [
+    "history",
+    "perms"
+   ],
+   "why": "The glob '/var/log/legacy-app/*' matches the rotated copies too, so every night each rotated file is itself treated as a log and rotated again, giving app.log.1.1, app.log.1.1.1 and so on. The file count grows every day. Space and inodes are still fine for now.",
+   "lesson": "Make logrotate globs match only live logs ('*.log', not '*'), or use dateext/olddir so rotated files don't match. Test changes with 'logrotate -d'.",
+   "topics": [
+    "Logging",
+    "logrotate"
+   ],
+   "near": {
+    "inode_full": "Inodes are at 6%. The odd files are the symptom to explain."
+   },
+   "from": "Ravi, on-call"
+  },
+  {
+   "dx": "conntrack_full",
+   "subj": "Internet at the Leeds office keeps cutting out at 9am",
+   "body": "Every morning when everyone arrives, web pages fail to load or video calls freeze for most of the morning. After lunch it's better. Our ISP says the line is fine.",
+   "c": {
+    "dmesg": "office-gw (Debian router doing NAT for 10.50.0.0/22):\n[Sun Dec  6 09:07:12 2026] nf_conntrack: nf_conntrack: table full, dropping packet\n[Sun Dec  6 09:07:17 2026] net_ratelimit: 4511 callbacks suppressed",
+    "proc": "cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max\n16384\n16384\ntop: load 0.4, CPU 92% idle, RAM 1 GB of 4 GB used.",
+    "fw": "nft list table ip nat\ntable ip nat {\n\tchain postrouting {\n\t\ttype nat hook postrouting priority srcnat; policy accept;\n\t\toifname \"wan0\" masquerade\n\t}\n}",
+    "ip": "WAN line: ping to ISP gateway 0% loss, 4 ms. Speed test from the router itself fine.",
+    "others": "\"About 140 staff, plus the new guest Wi-Fi we opened in November.\""
+   },
+   "key": [
+    "dmesg",
+    "proc"
+   ],
+   "why": "Every NATed flow needs a conntrack entry, and the router's table is capped at 16384. With 140 staff plus the new guest Wi-Fi, the morning rush fills it, and new connections are dropped until entries expire. CPU, RAM and the ISP line are fine, so it isn't a capacity or line problem.",
+   "lesson": "A NAT router is limited by its connection table as well as its bandwidth. When dmesg shows 'table full, dropping packet', raise nf_conntrack_max (RAM is cheap: ~300 bytes per entry) and size it for the peak number of clients.",
+   "topics": [
+    "Networking",
+    "NAT"
+   ],
+   "near": {
+    "no_default_route": "Routing works: the router reaches the ISP fine and half the traffic gets through."
+   },
+   "from": "Office manager"
+  },
+  {
+   "dx": "conntrack_full",
+   "subj": "Sensors fail to report in, but the broker shows few clients",
+   "body": "About a third of our field sensors can't connect to the MQTT ingest host today. They just time out. The broker only shows ~9,000 connected clients, well under what it handled last year.",
+   "c": {
+    "dmesg": "[Sun Dec  6 08:41:55 2026] nf_conntrack: nf_conntrack: table full, dropping packet",
+    "proc": "conntrack -C → 131072 (nf_conntrack_max = 131072)\nconntrack -L -p tcp --state ESTABLISHED | wc -l → 129870\nconntrack -L -p tcp --dport 8883 | head -1\ntcp      6 431204 ESTABLISHED src=10.88.14.201 dst=10.0.3.20 sport=48122 dport=8883 src=10.0.3.20 dst=10.88.14.201 sport=8883 dport=48122 [ASSURED] mark=0 use=1",
+    "ss": "ss -s → TCP: 9412 (estab 9103, closed 211, orphaned 0, timewait 190)",
+    "change": "\"Field devices drop off mobile networks all the time without closing connections, then reconnect from a new port.\"",
+    "systemctl": "mosquitto.service: active, max_connections -1 (unlimited)."
+   },
+   "key": [
+    "proc",
+    "ss"
+   ],
+   "why": "Sensors that vanish without closing their TCP session leave 'ESTABLISHED' conntrack entries that live for the default 5 days (432000 s). The kernel tracks 130k flows while only 9k sockets really exist, so the table is at its maximum and new SYNs are dropped. The broker itself has no client cap.",
+   "lesson": "Compare 'ss -s' (real sockets) with 'conntrack -C' (tracked flows). A big gap means stale entries: lower net.netfilter.nf_conntrack_tcp_timeout_established for services with flaky clients, or exempt them from tracking.",
+   "topics": [
+    "Networking",
+    "netfilter"
+   ],
+   "near": {
+    "fw_block": "The rules allow 8883 and most sensors connect. Drops depend on how many flows are tracked."
+   },
+   "from": "IoT platform team"
+  },
+  {
+   "dx": "iface_down",
+   "subj": "db-rep02 offline after VM hardware upgrade",
+   "body": "I upgraded the VM compatibility level on db-rep02 during the maintenance window. It booted fine (console login works) but it has no network. Netplan file wasn't touched.",
+   "c": {
+    "ip": "ip -br link\nlo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>\nens192           DOWN           00:50:56:a1:7e:02 <BROADCAST,MULTICAST>\nip -br addr → no address on ens192",
+    "history": "cat /etc/netplan/50-cloud-init.yaml\nnetwork:\n  version: 2\n  ethernets:\n    ens160:\n      addresses: [10.40.2.52/24]\n      routes:\n        - to: default\n          via: 10.40.2.1",
+    "dmesg": "[Sun Dec  6 01:14:03 2026] vmxnet3 0000:0b:00.0 ens192: renamed from eth0",
+    "fw": "ufw status: active, 5432/tcp allowed from 10.40.0.0/16.",
+    "change": "\"The hardware upgrade moved the virtual card to a different PCI slot, I think.\""
+   },
+   "key": [
+    "ip",
+    "history",
+    "dmesg"
+   ],
+   "why": "The NIC got a new PCI address, so predictable naming now calls it ens192. Netplan only configures ens160, which no longer exists, so ens192 is left administratively down with no address. The firewall is irrelevant while there's no link up.",
+   "lesson": "Predictable NIC names depend on the PCI slot. After hardware changes, compare 'ip -br link' with the names in netplan/NetworkManager, or match on MAC address in the config instead of the name.",
+   "topics": [
+    "Networking",
+    "Netplan"
+   ],
+   "near": {
+    "static_ip_wrong": "The address in the file is right. It is written for a device name that no longer exists."
+   },
+   "from": "Nadia, virtualization admin"
+  },
+  {
+   "dx": "iface_down",
+   "subj": "Storage replication alarm after rack cabling work",
+   "body": "Replication from san-gw01 to the DR site has been failing since 14:20. Our cabling contractor tidied rack B4 this afternoon. The server itself is up and reachable on its management address.",
+   "c": {
+    "ip": "ip -br link\neno1    UP     <BROADCAST,MULTICAST,UP,LOWER_UP>\neno2    DOWN   <NO-CARRIER,BROADCAST,MULTICAST,UP>",
+    "dmesg": "[Sun Dec  6 14:19:47 2026] igb 0000:03:00.1 eno2: igb: eno2 NIC Link is Down",
+    "history": "ethtool eno2 | tail -2\n\tLink detected: no",
+    "change": "\"Contractor re-patched B4 between 14:00 and 15:00.\"",
+    "systemctl": "replication-agent.service: active (running), logging 'peer 172.20.8.10 unreachable' every 30 s."
+   },
+   "key": [
+    "ip",
+    "dmesg"
+   ],
+   "why": "eno2, the replication port, is configured UP but has NO-CARRIER and 'Link detected: no' since 14:19, when the contractor re-patched the rack. The cable is unplugged or on the wrong switch port. The agent is fine; it simply has no path.",
+   "lesson": "UP but NO-CARRIER = configured, but no physical link. Check 'ethtool <if>' and dmesg for 'Link is Down', then the cable and switch port. Label replication and storage cables.",
+   "topics": [
+    "Networking",
+    "Hardware"
+   ],
+   "from": "Datacenter remote hands ticket"
+  },
+  {
+   "dx": "dir_traverse",
+   "subj": "Website returns Forbidden after every new release",
+   "body": "Each deploy of www.example.com goes to a new release folder and the 'current' symlink is switched. Since we moved the pipeline to the new CI agent, every page returns 403 straight after deploy. Rolling back the symlink fixes it.",
+   "c": {
+    "perms": "namei -l /srv/www/current/public/index.html\nf: /srv/www/current/public/index.html\ndrwxr-xr-x root   root   /\ndrwxr-xr-x root   root   srv\ndrwxr-xr-x deploy deploy www\nlrwxrwxrwx deploy deploy current -> releases/20261206-1012\n  drwxr-xr-x deploy deploy releases\n  drwx------ deploy deploy 20261206-1012\ndrwx------ deploy deploy public\n-rw------- deploy deploy index.html",
+    "journal": "nginx error.log: open() \"/srv/www/current/public/index.html\" failed (13: Permission denied), client: 10.2.0.15",
+    "history": "New CI agent's deploy user: ~/.profile sets 'umask 077'. Old agent used the default 022.",
+    "selinux": "Debian host, AppArmor: no profile for nginx. No DENIED lines.",
+    "ss": "nginx listening on :80 and :443."
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "The new CI agent runs with umask 077, so each new release folder is created drwx------ owned by deploy. nginx runs as www-data and can't pass through it. Older releases were made with umask 022, which is why rolling back helps.",
+   "lesson": "Every directory in the path needs x for the reading user. A restrictive umask in a deploy account quietly makes new trees private. Set the umask in the deploy step or chmod the release after unpacking, and check with 'namei -l'.",
+   "topics": [
+    "Permissions",
+    "Deployment"
+   ],
+   "near": {
+    "wrong_owner": "deploy owning the files is normal here. The modes are what changed."
+   },
+   "from": "Release pipeline"
+  },
+  {
+   "dx": "dir_traverse",
+   "subj": "Everyone locked out of the projects share after a 'fix'",
+   "body": "Yesterday someone 'fixed' permissions on /srv/shared/projects so files would stop being executable. Now ls shows the folder names with question marks and nobody can open anything. Our IT guy is on holiday.",
+   "c": {
+    "perms": "ls -l /srv/shared/projects\nls: cannot access '/srv/shared/projects/alpha': Permission denied\nls: cannot access '/srv/shared/projects/beta': Permission denied\ntotal 0\nd????????? ? ? ? ?            ? alpha\nd????????? ? ? ? ?            ? beta\nls -ld /srv/shared/projects → drw-rw-r-- 4 root projects 4096 Dec  5 16:40",
+    "history": "root's .bash_history: chmod -R 664 /srv/shared/projects",
+    "others": "\"Even root's cron backup only copies the top level now.\" (It runs as an unprivileged backup user.)",
+    "selinux": "No AVC denials.",
+    "df": "Space and inodes fine."
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "'chmod -R 664' removed x from every directory as well as from the files. Read permission on a directory only lets you list names; without x you can't stat or enter its entries, hence the '?????????' and 'Permission denied'.",
+   "lesson": "On directories, r = list names, x = enter and reach what's inside. Never chmod -R numeric modes over a tree; use 'chmod -R u=rwX,g=rwX,o=rX' (capital X keeps x on directories) or find -type d / -type f separately.",
+   "topics": [
+    "Permissions",
+    "File sharing"
+   ],
+   "near": {
+    "wrong_owner": "Ownership didn't change. The chmod changed the modes."
+   },
+   "from": "Ben, project manager"
+  },
+  {
+   "dx": "selinux_context",
+   "subj": "Key-based SSH fails only for accounts on the new /data/home",
+   "body": "We moved user homes on bastion02 (RHEL 9) to /data/home because /home was too small and changed the home paths with usermod -d -m. Password SSH still works but nobody's key works any more. Modes on .ssh are 700/600.",
+   "c": {
+    "perms": "namei -l /data/home/lucas/.ssh/authorized_keys → dirs 755/700, file 600, owner lucas.\nls -Z /data/home/lucas/.ssh/authorized_keys\nunconfined_u:object_r:default_t:s0 /data/home/lucas/.ssh/authorized_keys",
+    "selinux": "ausearch -m AVC -ts today | tail -1\ntype=AVC msg=audit(1765018802.114:903): avc:  denied  { read } for  pid=14412 comm=\"sshd\" name=\"authorized_keys\" dev=\"dm-3\" ino=393218 scontext=system_u:system_r:sshd_t:s0-s0:c0.c1023 tcontext=unconfined_u:object_r:default_t:s0 tclass=file permissive=0",
+    "history": "sshd -T | grep -E 'pubkeyauth|authorizedkeysfile'\npubkeyauthentication yes\nauthorizedkeysfile .ssh/authorized_keys",
+    "error": "\"ssh -v: Offering public key ... then 'Authentications that can continue: publickey,gssapi-with-mic,password' and it asks for my password.\"",
+    "change": "\"Just the move to /data/home. Same keys, same users.\""
+   },
+   "key": [
+    "selinux",
+    "perms"
+   ],
+   "why": "/data/home has no SELinux file-context rules, so everything there is default_t, and sshd_t isn't allowed to read authorized_keys of that type. sshd's settings allow keys and the Unix modes are correct; the audit log shows the denial.",
+   "lesson": "Moving homes to a new path on an SELinux system: tell the policy it's equivalent to /home ('semanage fcontext -a -e /home /data/home') and run 'restorecon -Rv /data/home'. Key failures with correct modes and settings → check ausearch.",
+   "topics": [
+    "SELinux",
+    "SSH"
+   ],
+   "near": {
+    "ssh_perms": "The modes are 700/600 and owned by the user. Look beyond the classic permissions."
+   },
+   "from": "Lucas, Linux admin"
+  },
+  {
+   "dx": "selinux_context",
+   "subj": "Can't upload images to our CMS any more",
+   "body": "When I upload a picture in the CMS editor I get 'The uploaded file could not be moved to wp-content/uploads/2026/12'. Writing posts works. The hosting guy migrated the site to a new server last weekend.",
+   "c": {
+    "perms": "ls -ld /var/www/cms/wp-content/uploads → drwxrwxr-x apache apache\nls -Zd → system_u:object_r:httpd_sys_content_t:s0",
+    "selinux": "ausearch -m AVC -ts recent\ntype=AVC msg=audit(1765020011.335:1277): avc:  denied  { write } for  pid=5531 comm=\"php-fpm\" name=\"12\" dev=\"dm-0\" ino=2621520 scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:httpd_sys_content_t:s0 tclass=dir permissive=0",
+    "history": "Old server: Ubuntu (no SELinux). New server: Rocky 9, SELinux enforcing. Migration done with rsync -a.",
+    "systemctl": "getsebool httpd_unified → off (default). php-fpm and httpd active.",
+    "df": "/var 34% used."
+   },
+   "key": [
+    "selinux",
+    "perms"
+   ],
+   "why": "On the new Rocky server the uploads folder carries httpd_sys_content_t, which the web server may read but not write. The Unix modes allow apache to write, but the AVC denial on write shows SELinux blocks it. The old Ubuntu server had no SELinux, so this never came up.",
+   "lesson": "Web-writable paths need httpd_sys_rw_content_t: 'semanage fcontext -a -t httpd_sys_rw_content_t \"/var/www/cms/wp-content/uploads(/.*)?\"' + restorecon. Label only the folders that must be writable, not the whole site.",
+   "topics": [
+    "SELinux",
+    "Web servers"
+   ],
+   "near": {
+    "lxd_selinux_bool": "No boolean is needed here: the denial is about the type on that one folder."
+   },
+   "from": "Marketing web editor"
+  },
+  {
+   "dx": "sshd_no_pubkey",
+   "subj": "Deploy user rejected on app servers since this morning",
+   "body": "Pipeline step 'rsync to app01..04' fails with 'Permission denied (publickey,password)'. The deploy key has not changed in 2 years. Developers' own accounts still work with keys on the same servers.",
+   "c": {
+    "history": "tail -8 /etc/ssh/sshd_config\nMatch Group sftponly\n    ChrootDirectory /srv/sftp/%u\n    ForceCommand internal-sftp\n    PubkeyAuthentication no\n    PasswordAuthentication yes\n\nid deploy → uid=1100(deploy) gid=1100(deploy) groups=1100(deploy),1300(sftponly)",
+    "error": "sshd -T -C user=deploy,host=ci01,addr=10.6.0.21 | grep pubkeyauth\npubkeyauthentication no",
+    "perms": "/home/deploy/.ssh 700, authorized_keys 600, deploy:deploy, CI key present.",
+    "change": "\"Yesterday I added a few accounts to the sftponly group so partners could pick up files. Deploy was on my list because partners pull its exports.\"",
+    "journal": "No 'Accepted publickey' or 'Authentication refused' lines for deploy since 09:00, only 'Failed password for deploy' from the CI host's retries."
+   },
+   "key": [
+    "history",
+    "error"
+   ],
+   "why": "The deploy user was added to sftponly yesterday, and the Match Group block for that group turns PubkeyAuthentication off. For deploy, sshd no longer even tries keys, so the unchanged, correctly stored key is ignored. Other users don't match the block.",
+   "lesson": "Match blocks change settings per user, group or address. Use 'sshd -T -C user=<u>,host=<h>,addr=<ip>' to see the effective settings for one connection, and check group changes when one account suddenly loses key access.",
+   "topics": [
+    "SSH"
+   ],
+   "near": {
+    "ssh_wrong_key": "The client offers the right key. The server isn't evaluating keys for this user at all."
+   },
+   "from": "Deploy bot (GitLab)"
+  },
+  {
+   "dx": "sshd_no_pubkey",
+   "subj": "My SSH key works on every server except the new ones",
+   "body": "I've used the same key for years. On the servers built this quarter it asks for a password I don't have. My colleagues with newer keys can get in. I generated my key in 2017, if that matters.",
+   "c": {
+    "error": "ssh -v svetlana@app31\n...\ndebug1: Offering public key: /home/svetlana/.ssh/id_rsa RSA SHA256:7Hc1... explicit\ndebug1: Authentications that can continue: publickey,password\ndebug1: Next authentication method: password",
+    "history": "sshd -T | grep -E '^pubkey'\npubkeyauthentication yes\npubkeyacceptedalgorithms ssh-ed25519,sk-ssh-ed25519@openssh.com\n(set in /etc/ssh/sshd_config.d/10-cis.conf on the new build template)",
+    "perms": "Her key is in ~svetlana/.ssh/authorized_keys on app31, 600, fingerprint SHA256:7Hc1... matches.",
+    "others": "\"Colleagues with ed25519 keys get in fine.\"",
+    "change": "\"New servers use the updated CIS template.\""
+   },
+   "key": [
+    "history",
+    "error"
+   ],
+   "why": "The new template only accepts Ed25519 public keys. Her 2017 RSA key is installed correctly, but sshd won't accept that algorithm, so the client falls through to password. Colleagues with Ed25519 keys are unaffected.",
+   "lesson": "'Offering public key' followed by the same 'can continue' list means the server rejected that key. Check 'sshd -T' for pubkeyacceptedalgorithms. Fix by issuing the user an Ed25519 key (or deliberately allowing rsa-sha2-*), not by enabling passwords.",
+   "topics": [
+    "SSH",
+    "Hardening"
+   ],
+   "near": {
+    "ssh_wrong_key": "The client offers exactly the key that is in authorized_keys. The server refuses its type."
+   },
+   "from": "Svetlana, contractor"
+  },
+  {
+   "dx": "fd_limit",
+   "subj": "'max number of clients reached' from the session cache",
+   "body": "At peak our checkout gets 'ERR max number of clients reached' from Redis on cache02. The config says maxclients 10000 and we only have about 4,500 connections when it starts. cache01 handles more with no errors.",
+   "c": {
+    "journal": "journalctl -u redis --boot | head -4\nredis-server[911]: # You requested maxclients of 10000 requiring at least 10032 max file descriptors.\nredis-server[911]: # Server can't set maximum open files to 10032 because of OS error: Operation not permitted.\nredis-server[911]: # Current maximum open files is 4096. maxclients has been reduced to 4064 to compensate for low ulimit. If you need higher maxclients increase 'ulimit -n'.",
+    "proc": "cat /proc/$(pidof redis-server)/limits | grep 'open files'\nMax open files            4096                 4096                 files",
+    "systemctl": "cat /etc/systemd/system/redis.service (hand-written on cache02)\n[Service]\nUser=redis\nExecStart=/usr/local/bin/redis-server /etc/redis/redis.conf\nLimitNOFILE=4096",
+    "others": "\"cache01 uses the distro package's unit (LimitNOFILE=65535).\"",
+    "dmesg": "No OOM messages; Redis uses 2.1 GB of 16 GB."
+   },
+   "key": [
+    "journal",
+    "proc"
+   ],
+   "why": "Redis needs one descriptor per client plus about 32 spare. The hand-written unit caps it at 4096, an unprivileged process can't raise its hard limit, so Redis cuts maxclients down to 4064 at start-up and refuses clients above that. cache01's unit allows 65535.",
+   "lesson": "Check the start-up log: many daemons announce when they quietly shrink their own settings to fit the descriptor limit. Raise LimitNOFILE= in the unit (the hard limit is the ceiling) and verify in /proc/<pid>/limits.",
+   "topics": [
+    "Processes",
+    "Redis"
+   ],
+   "from": "Checkout team"
+  },
+  {
+   "dx": "swap_thrash",
+   "subj": "shop-web02: response time p95 > 8 s, load 31",
+   "body": "Alert: shop-web02 p95 response time 8.4 s (normal 0.3 s), load average 31 on 4 vCPU. Traffic is about 2x normal because of the winter sale. Started 18:05.",
+   "c": {
+    "proc": "vmstat 2 3\nprocs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n 3 27 3884120  61204   1120  48316 9420 11280 12688 11692 4120 6311 11 14  3 72  0\n 2 29 3901044  58712   1104  46120 10112 9876 13416 10020 4388 6720  9 13  2 76  0",
+    "history": "/etc/php/8.2/fpm/pool.d/www.conf: pm = static, pm.max_children = 120\nps -C php-fpm8.2 -o rss= | awk '{s+=$1} END {print s/NR/1024\" MB avg\"}' → 96 MB avg\nVM RAM: 8 GB",
+    "dmesg": "No OOM-killer messages.",
+    "change": "\"We raised max_children from 40 to 120 before the sale so we could handle more visitors.\"",
+    "systemctl": "php8.2-fpm.service active, no restarts; nginx fine."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "120 PHP workers at ~96 MB each need about 11.5 GB on an 8 GB VM. Under sale traffic all workers are busy, so the kernel constantly swaps pages in and out (si/so in the thousands) and most processes sit blocked (b column) waiting on disk. More workers made the site slower, not faster.",
+   "lesson": "Size worker pools to RAM: max_children ≈ (RAM for the app) / (average worker RSS). In vmstat, steady non-zero si AND so with high wa = thrashing. Fewer workers that fit in memory beat many that don't.",
+   "topics": [
+    "Memory",
+    "Performance",
+    "PHP"
+   ],
+   "near": {
+    "cpu_runaway": "CPU is mostly waiting (wa 72-76%), not busy computing.",
+    "lxd_mem_leak": "Worker size is normal and stable. The total is wrong by design."
+   },
+   "from": "Monitoring"
+  },
+  {
+   "dx": "svc_not_running",
+   "subj": "Inventory API dead after the DB team's maintenance",
+   "body": "The DB team restarted Postgres on inv01 at 07:00 for a minor upgrade. Postgres came back, they say, but our inventory API on the same box is gone: nginx shows 502 Bad Gateway. We didn't touch it.",
+   "c": {
+    "systemctl": "● inventory-api.service - Inventory API\n     Loaded: loaded (/etc/systemd/system/inventory-api.service; enabled; preset: disabled)\n     Active: inactive (dead) since Sun 2026-12-06 07:00:14 CET; 2h 3min ago\n(unit has: Requires=postgresql.service  After=postgresql.service)",
+    "journal": "Dec 06 07:00:13 inv01 systemd[1]: Stopping inventory-api.service - Inventory API...\nDec 06 07:00:14 inv01 systemd[1]: Stopped inventory-api.service - Inventory API.\nDec 06 07:00:14 inv01 systemd[1]: Stopping postgresql.service - PostgreSQL database server...\nDec 06 07:02:51 inv01 systemd[1]: Started postgresql.service - PostgreSQL database server.",
+    "history": "DB team runbook: 'systemctl stop postgresql; dnf update postgresql*; systemctl start postgresql'.",
+    "ss": "ss -tlnp: postgres on 5432, nginx on 80/443. Nothing on 127.0.0.1:8080 (the API)."
+   },
+   "key": [
+    "systemctl",
+    "journal"
+   ],
+   "why": "The API unit has Requires=postgresql.service, so stopping Postgres made systemd stop the API first. Starting Postgres again does not start the units that depend on it, so the API stayed down and nginx gets nothing on 8080.",
+   "lesson": "With Requires=, a stop of the dependency propagates to its dependents, but a start doesn't propagate back. After maintenance check every dependent unit ('systemctl list-dependencies --reverse <unit>'), or use 'systemctl restart', which restarts dependents too.",
+   "topics": [
+    "systemd"
+   ],
+   "near": {
+    "bind_localhost": "nginx and the API are on the same box, so localhost is fine. Nothing listens on 8080 at all."
+   },
+   "from": "Ivo, developer"
+  }
+ ]
+}
