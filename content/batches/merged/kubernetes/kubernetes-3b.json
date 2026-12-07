@@ -1,0 +1,399 @@
+{
+ "pack": "kubernetes",
+ "new_diagnoses": {},
+ "cases": [
+  {
+   "dx": "ingress_backend_protocol",
+   "from": "Nikolai, identity team",
+   "subj": "SSO login page shows '400 Bad Request' through the ingress",
+   "body": "We put the vendor's SSO appliance container behind our ingress at sso.corp.example. Port-forwarding to the pod works perfectly in a browser. Through the ingress we get a bare 400 Bad Request page.",
+   "c": {
+    "dns": "$ curl -s https://sso.corp.example/ | head -4\n<html>\n<head><title>400 The plain HTTP request was sent to HTTPS port</title></head>\n<body>\n<center><h1>400 Bad Request</h1></center>",
+    "ingress": "Ingress sso: host sso.corp.example, TLS sso-tls, backend sso:8443\nAnnotations: (none)\nController access log: \"GET / HTTP/2.0\" 400 ... upstream: http://10.244.5.40:8443",
+    "spec": "Container sso-appliance: listens on 8443 with TLS only (its own self-signed cert). Readiness: tcpSocket 8443.",
+    "svc": "sso endpoints: 10.244.5.40:8443 ready.",
+    "change": "\"kubectl port-forward svc/sso 8443 and then https://localhost:8443 works fine.\""
+   },
+   "key": [
+    "dns",
+    "ingress",
+    "spec"
+   ],
+   "why": "The appliance only speaks HTTPS on 8443, but ingress-nginx proxies to backends over plain HTTP by default. The backend's nginx receives HTTP on its TLS port and answers '400 The plain HTTP request was sent to HTTPS port'. Routing, Service and endpoints are correct.",
+   "lesson": "'The plain HTTP request was sent to HTTPS port' behind an ingress = backend expects TLS. Set nginx.ingress.kubernetes.io/backend-protocol: \"HTTPS\" (or terminate TLS only at the ingress and serve HTTP in the pod).",
+   "topics": [
+    "Ingress",
+    "TLS"
+   ],
+   "near": {
+    "ingress_host_path": "The request reaches the right backend (see upstream in the access log). The problem is how it talks to it."
+   }
+  },
+  {
+   "dx": "ephemeral_storage_exceeded",
+   "from": "Wen, media team",
+   "subj": "Transcoder pods evicted on long videos only",
+   "body": "Our transcoder handles short clips fine. For anything over about 20 minutes the pod gets evicted mid-job and the job restarts on another node, where the same thing happens. Nodes have hundreds of GB free.",
+   "c": {
+    "describe": "Status:  Failed\nReason:  Evicted\nMessage: Pod ephemeral local storage usage exceeds the total limit of containers 2Gi.",
+    "spec": "resources:\n  limits: {cpu: \"4\", memory: 4Gi, ephemeral-storage: 2Gi}\nvolumes: [{name: scratch, emptyDir: {}}]   # mounted at /work",
+    "logs": "segment 0041/0120 written to /work/seg_0041.ts (62 MB)\nsegment 0042/0120 written to /work/seg_0042.ts (61 MB)\n(ends)",
+    "node": "k8s-w04: DiskPressure False, nodefs 38% used, 410G available.",
+    "top": "Memory 1.9Gi of 4Gi at eviction time."
+   },
+   "key": [
+    "describe",
+    "spec"
+   ],
+   "why": "The emptyDir scratch volume and the container's writable layer count towards the pod's ephemeral-storage limit of 2Gi. Long videos write more than 2Gi of segments, so the kubelet evicts that pod, even though the node's disk has plenty of space.",
+   "lesson": "'ephemeral local storage usage exceeds the total limit' = the pod's own ephemeral-storage limit (emptyDir + logs + writable layer), not node pressure. Raise the limit, clean up as you go, or use a PVC for large scratch data.",
+   "topics": [
+    "Storage",
+    "Resources"
+   ],
+   "near": {
+    "node_disk_pressure": "The node shows DiskPressure False and 410G free. Whose limit is in the eviction message?"
+   }
+  },
+  {
+   "dx": "nfs_mount_failed",
+   "from": "Sam, CMS administrator",
+   "subj": "CMS pods on the newest workers never get past ContainerCreating",
+   "body": "Our CMS pods mount the shared media folder from the NAS. Pods on the original workers are fine. The ones that landed on the three workers added last week sit in ContainerCreating forever.",
+   "c": {
+    "describe": "Events:\n  Type      Reason        Age                  From      Message\n  ----      ------        ----                  ----      -------\n  Warning   FailedMount   50s (x12 over 23m)   kubelet   MountVolume.SetUp failed for volume \"media\" : mount failed: exit status 32\n  Mounting command: mount\n  Mounting arguments: -t nfs nas01.corp.example:/export/media /var/lib/kubelet/pods/7c1f.../volumes/kubernetes.io~nfs/media\n  Output: mount.nfs: access denied by server while mounting nas01.corp.example:/export/media",
+    "pods": "NAME                  READY   STATUS              RESTARTS   AGE   IP            NODE\ncms-6d8c9b7f5-4xkzl   1/1     Running             0          40d   10.244.1.44   k8s-w01\ncms-6d8c9b7f5-qm2rd   0/1     ContainerCreating   0          23m   <none>        k8s-w14",
+    "node": "k8s-w01 IP 10.20.0.11; k8s-w14 IP 10.20.4.14 (new subnet).\nnfs-common installed on all nodes.",
+    "storage": "NAS01 /etc/exports: /export/media 10.20.0.0/24(rw,sync,no_subtree_check)",
+    "dns": "From k8s-w14: nas01.corp.example → 10.30.2.5, showmount -e nas01 lists /export/media."
+   },
+   "key": [
+    "describe",
+    "storage",
+    "node"
+   ],
+   "why": "The NAS exports /export/media only to 10.20.0.0/24. The new workers are in another subnet, so the NFS server refuses their mount ('access denied by server'). The NAS is reachable and the client tools are installed.",
+   "lesson": "Pods stuck in ContainerCreating → the FailedMount event shows the real mount error. 'access denied by server' = export rules; 'Connection timed out' = network; 'wrong fs type / bad option' = missing NFS client on the node.",
+   "topics": [
+    "Storage",
+    "NFS"
+   ],
+   "near": {
+    "cni_not_ready": "Other pods on k8s-w14 start fine. The kubelet's event points at a volume."
+   }
+  },
+  {
+   "dx": "secret_trailing_newline",
+   "from": "Olga, backend developer",
+   "subj": "App can't log in to Postgres with the exact credentials that work in psql",
+   "body": "I created the DB secret myself and the value is definitely right, I copy-pasted it from the vault into psql and it logs in. The app in the cluster with the same secret gets rejected by the database every time.",
+   "c": {
+    "logs": "FATAL:  password authentication failed for user \"app_ledger\"",
+    "spec": "$ kubectl get secret ledger-db -o jsonpath='{.data.password}' | base64 -d | od -c | tail -2\n0000000   S   7   x   !   p   R   2   q   L   9   v   Z  \\n\n0000015\n\nHow it was made (shell history):\necho \"S7x!pR2qL9vZ\" | base64",
+    "dns": "From the app pod: pg-ledger.data:5432 reachable; nc -z succeeds.",
+    "auth": "Postgres pg_hba.conf allows md5/scram from 10.244.0.0/16.",
+    "change": "\"I built the secret YAML by hand because the CLI escaped the '!' weirdly.\""
+   },
+   "key": [
+    "spec"
+   ],
+   "why": "'echo' adds a newline, so the base64 value in the Secret decodes to the password plus '\\n'. The app sends 13 characters; Postgres expects 12 and rejects it. The network and pg_hba are fine.",
+   "lesson": "Use 'echo -n' or 'printf' (or kubectl create secret --from-literal) when encoding secrets. When a known-good password fails from a pod, decode the secret and inspect it with 'od -c' for hidden newlines or spaces.",
+   "topics": [
+    "Secrets"
+   ],
+   "near": {
+    "missing_secret_key": "The key exists and the app reads it. Look closely at its exact bytes."
+   }
+  },
+  {
+   "dx": "config_not_reloaded",
+   "from": "Lina, product manager",
+   "subj": "Turned on the new checkout flow yesterday, customers still see the old one",
+   "body": "Our engineer flipped NEW_CHECKOUT to true in the config yesterday afternoon and Git shows the commit merged. Today customers still get the old checkout. Is it some CDN cache?",
+   "c": {
+    "spec": "$ kubectl get configmap checkout-flags -o jsonpath='{.data.NEW_CHECKOUT}'\ntrue\nDeployment: envFrom: [{configMapRef: {name: checkout-flags}}]",
+    "pods": "NAME                           READY   STATUS    RESTARTS   AGE   IP            NODE\ncheckout-web-5f7c8b9d6-2wplk   1/1     Running   0          11d   10.244.2.20   k8s-w02\ncheckout-web-5f7c8b9d6-k9xvn   1/1     Running   0          11d   10.244.4.9    k8s-w04",
+    "logs": "$ kubectl exec checkout-web-5f7c8b9d6-2wplk -- printenv NEW_CHECKOUT\nfalse",
+    "rollout": "Last revision 11 days ago. Argo CD synced the ConfigMap yesterday 15:42; Deployment unchanged.",
+    "ingress": "No caching annotations on the ingress; responses carry Cache-Control: no-store."
+   },
+   "key": [
+    "logs",
+    "rollout",
+    "pods"
+   ],
+   "why": "Environment variables from a ConfigMap are read once, when the container starts. The ConfigMap now says true, but the pods are 11 days old and still have NEW_CHECKOUT=false in their environment. Changing only the ConfigMap doesn't restart anything.",
+   "lesson": "ConfigMap/Secret changes don't reach env vars of running pods. Trigger a rollout (kubectl rollout restart, or a checksum annotation on the pod template) whenever config changes.",
+   "topics": [
+    "ConfigMaps",
+    "Deployments"
+   ],
+   "near": {
+    "configmap_subpath": "These values come in as environment variables, not mounted files."
+   }
+  },
+  {
+   "dx": "configmap_subpath",
+   "from": "Arjun, SRE",
+   "subj": "Edited the nginx config two hours ago, pods still serve the old redirects",
+   "body": "I changed a redirect in the edge-proxy ConfigMap and even told nginx to re-read its config. The pods still use the old rule. Our other proxy, which mounts its config the same way as far as I know, picked up its change within a minute.",
+   "c": {
+    "spec": "edge-proxy:\n  volumeMounts:\n  - name: conf\n    mountPath: /etc/nginx/conf.d/redirects.conf\n    subPath: redirects.conf\nother-proxy:\n  volumeMounts:\n  - name: conf\n    mountPath: /etc/nginx/conf.d",
+    "logs": "$ kubectl exec edge-proxy-7b6c5d9f8-q4zlk -- grep shop /etc/nginx/conf.d/redirects.conf\nrewrite ^/shop$ https://old-shop.example.com permanent;\n$ kubectl get cm edge-proxy-conf -o yaml | grep shop\n    rewrite ^/shop$ https://new-shop.example.com permanent;",
+    "pods": "NAME                         READY   STATUS    RESTARTS   AGE   IP            NODE\nedge-proxy-7b6c5d9f8-q4zlk   1/1     Running   0          6d    10.244.1.30   k8s-w01",
+    "rollout": "ConfigMap updated 2h ago; edge-proxy pods not restarted.",
+    "prev": "nginx -s reload executed OK: 'signal process started'."
+   },
+   "key": [
+    "spec",
+    "logs"
+   ],
+   "why": "ConfigMap volumes are updated in place by the kubelet, except when a single key is mounted with subPath: subPath mounts are a one-time copy and never update. The other proxy mounts the whole directory, so it got the change. Reloading nginx just re-reads the old file.",
+   "lesson": "subPath mounts of ConfigMaps/Secrets never receive updates. Mount the whole volume into a directory, or restart the pods after each change.",
+   "topics": [
+    "ConfigMaps",
+    "Volumes"
+   ],
+   "near": {
+    "config_not_reloaded": "This config is a mounted file, which normally updates by itself. What's special about this mount?"
+   }
+  },
+  {
+   "dx": "run_as_nonroot",
+   "from": "Pablo, observability engineer",
+   "subj": "Legacy exporter blocked after we enabled the platform security defaults",
+   "body": "The platform team turned on their security defaults for all namespaces (a mutation policy adds securityContext settings). Our old metrics exporter now never starts. It ran unchanged for three years.",
+   "c": {
+    "describe": "State:          Waiting\n  Reason:       CreateContainerConfigError\nEvents:\n  Type      Reason   Age                From      Message\n  ----      ------   ----                ----      -------\n  Warning   Failed   1m (x40 over 9m)   kubelet   Error: container has runAsNonRoot and image will run as root (pod: \"legacy-exporter-5c8d7f6b9-zt2qk_monitoring(...)\", container: exporter)",
+    "spec": "Live pod securityContext (added by policy): runAsNonRoot: true\n(no runAsUser)\nImage Dockerfile: FROM debian:12-slim ... (no USER instruction)",
+    "pods": "NAME                              READY   STATUS                       RESTARTS   AGE   IP            NODE\nlegacy-exporter-5c8d7f6b9-zt2qk   0/1     CreateContainerConfigError   0          9m    10.244.6.31   k8s-w06",
+    "auth": "ServiceAccount legacy-exporter can get nodes/metrics: yes.",
+    "change": "\"The policy is 'add runAsNonRoot: true if not set'.\""
+   },
+   "key": [
+    "describe",
+    "spec"
+   ],
+   "why": "The new mutation policy sets runAsNonRoot: true. The image has no USER, so it would run as UID 0, and the kubelet refuses to start a root container when runAsNonRoot is set. Only the security setting changed, not the image or its permissions.",
+   "lesson": "'container has runAsNonRoot and image will run as root' → add a numeric USER to the image (or set runAsUser to a non-zero UID). Build images to run as non-root from the start.",
+   "topics": [
+    "Security",
+    "Pods"
+   ],
+   "near": {
+    "pod_security_reject": "The pod was admitted and scheduled; it's the kubelet refusing to start the container."
+   }
+  },
+  {
+   "dx": "pod_security_reject",
+   "from": "Clara, developer",
+   "subj": "Deployment says 0/3 and no pods exist at all",
+   "body": "Our new namespace 'partner-portal' was set up by the platform team on Friday. I applied our usual deployment and it says READY 0/3, UP-TO-DATE 0. There are no pods to describe. Works in our old namespace.",
+   "c": {
+    "events": "LAST SEEN   TYPE      REASON         OBJECT                        MESSAGE\n20s         Warning   FailedCreate   replicaset/portal-6b9d8c7f5   Error creating: pods \"portal-6b9d8c7f5-pk2zr\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"portal\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"portal\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"portal\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"portal\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")",
+    "spec": "$ kubectl get ns partner-portal --show-labels\npartner-portal   Active   3d   pod-security.kubernetes.io/enforce=restricted\nold namespace: pod-security.kubernetes.io/enforce=baseline",
+    "pods": "No resources found in partner-portal namespace.",
+    "top": "Nodes 40% requested.",
+    "auth": "kubectl auth can-i create deployments -n partner-portal → yes"
+   },
+   "key": [
+    "events",
+    "spec"
+   ],
+   "why": "The new namespace enforces the 'restricted' Pod Security Standard. The pod template lacks the required securityContext settings, so the API server rejects every pod the ReplicaSet tries to create, and none appear. The old namespace only enforces 'baseline'.",
+   "lesson": "Deployment with zero pods → check ReplicaSet events for FailedCreate. 'violates PodSecurity \"restricted\"' lists exactly which securityContext fields to set; check the namespace's pod-security labels.",
+   "topics": [
+    "Security",
+    "Admission"
+   ],
+   "near": {
+    "quota_exceeded": "The ReplicaSet is refused too, but the message isn't about a quota. Read which rule it cites."
+   }
+  },
+  {
+   "dx": "webhook_down",
+   "from": "Monitoring (CI deploy failures)",
+   "subj": "No team can deploy anything since 06:00",
+   "body": "Every pipeline in the company fails at kubectl apply since 06:00 with an 'Internal error' from the API server. Already-running apps are fine. The platform team was resizing the system node pool overnight.",
+   "c": {
+    "logs": "Error from server (InternalError): error when creating \"deploy.yaml\": Internal error occurred: failed calling webhook \"validate.kyverno.svc-fail\": failed to call webhook: Post \"https://kyverno-svc.kyverno.svc:443/validate/fail?timeout=10s\": context deadline exceeded",
+    "pods": "kubectl -n kyverno get pods\nNAME                                           READY   STATUS    RESTARTS   AGE   IP       NODE\nkyverno-admission-controller-7f9d8c6b5-2lxqk   0/1     Pending   0          5h    <none>   <none>\nkyverno-admission-controller-7f9d8c6b5-r8mvz   0/1     Pending   0          5h    <none>   <none>",
+    "events": "LAST SEEN   TYPE      REASON             OBJECT                                             MESSAGE\n2m          Warning   FailedScheduling   pod/kyverno-admission-controller-7f9d8c6b5-2lxqk   0/9 nodes are available: 9 node(s) didn't match Pod's node affinity/selector.",
+    "spec": "ValidatingWebhookConfiguration kyverno-resource-validating-webhook-cfg: failurePolicy: Fail, rules: CREATE/UPDATE on all resources",
+    "auth": "kubectl auth can-i create deployments -n team-a --as=ci → yes",
+    "change": "\"Platform: we replaced the system pool; the new nodes are labelled role=platform instead of pool=system.\""
+   },
+   "key": [
+    "logs",
+    "pods",
+    "spec"
+   ],
+   "why": "Kyverno's admission webhook is configured to fail closed (failurePolicy: Fail). Its pods can't be scheduled after the node pool relabel, so the API server can't reach the webhook and rejects every create and update. RBAC is fine; the request dies in admission.",
+   "lesson": "'failed calling webhook ... context deadline exceeded / connection refused' = the admission webhook service is down, and failurePolicy: Fail blocks the API for everyone. Keep webhook pods highly available and exempt their own namespace; check them first when 'everything' is denied.",
+   "topics": [
+    "Admission",
+    "Control plane"
+   ],
+   "near": {
+    "rbac_forbidden": "RBAC allows it (can-i says yes). The request fails later, during admission."
+   }
+  },
+  {
+   "dx": "pid_pressure",
+   "from": "Monitoring (node alerts)",
+   "subj": "Random 'cannot create process' errors on one worker",
+   "body": "Pods on k8s-w07 throw errors saying they can't create new processes. Memory and CPU are fine. New pods are no longer scheduled there. Other workers are healthy.",
+   "c": {
+    "node": "k8s-w07 Conditions: PIDPressure True (KubeletHasInsufficientPID: kubelet has insufficient PID available)\nTaints: node.kubernetes.io/pid-pressure:NoSchedule\n# cat /proc/sys/kernel/pid_max → 32768\n# ps -e --no-headers | wc -l → 32107\n# ps -eo stat,comm | awk '$1 ~ /Z/' | sort | uniq -c | sort -rn | head -1\n  31240 Z    healthcheck.sh",
+    "spec": "Pod legacy-gateway: command [\"/opt/gw/start.sh\"]; exec liveness probe runs healthcheck.sh every 2s; podPidsLimit not set on the kubelet.",
+    "logs": "legacy-gateway: java.lang.OutOfMemoryError: unable to create native thread: possibly out of memory or process/resource limits reached\nother pod on k8s-w07: /bin/sh: fork: Resource temporarily unavailable",
+    "top": "k8s-w07: CPU 22%, memory 41%.",
+    "describe": "legacy-gateway: Restart Count 0, age 19d."
+   },
+   "key": [
+    "node"
+   ],
+   "why": "The legacy-gateway's start script runs as PID 1 and never reaps its children, so every exec health check leaves a zombie. Over 19 days ~31,000 zombies exhausted the node's PIDs. The kubelet reports PIDPressure and other pods can't fork, while CPU and memory are fine.",
+   "lesson": "'fork: Resource temporarily unavailable' with free memory → count processes and zombies (ps). Run a proper init (tini) as PID 1, and set podPidsLimit on the kubelet so one pod can't starve the node.",
+   "topics": [
+    "Nodes",
+    "Processes"
+   ],
+   "near": {
+    "node_memory_pressure": "Memory is at 41%. The Java error mentions threads; which node resource is exhausted?"
+   }
+  },
+  {
+   "dx": "oom_killed",
+   "from": "Andrés, logging platform",
+   "subj": "Log gaps every evening, but the app pods show no app restarts",
+   "body": "Search shows holes in the web shop's logs during evening peaks. The shop itself is up and nobody complained. RESTARTS for the web pods keeps going up though, and nobody can tell me why.",
+   "c": {
+    "pods": "NAME                      READY   STATUS    RESTARTS      AGE   IP            NODE\nwebshop-7d8c9f6b5-2qkxm   2/2     Running   17 (8m ago)   6d    10.244.3.62   k8s-w03",
+    "describe": "Containers:\n  webshop:     State Running, Restart Count 0\n  log-shipper: State Running, Restart Count 17\n    Last State: Terminated, Reason: OOMKilled, Exit Code: 137\n    Limits: memory 64Mi",
+    "logs": "$ kubectl logs webshop-7d8c9f6b5-2qkxm -c log-shipper --previous\n[info] [input:tail] inotify_fs_add(): /var/log/app/access.log\n[warn] [output:es] retrying chunk 1-1733... buffer 58.1MiB\n(ends)",
+    "top": "$ kubectl top pod webshop-7d8c9f6b5-2qkxm --containers\nPOD                       NAME          CPU(cores)   MEMORY(bytes)\nwebshop-7d8c9f6b5-2qkxm   webshop       310m         620Mi\nwebshop-7d8c9f6b5-2qkxm   log-shipper   40m          61Mi",
+    "node": "k8s-w03 MemoryPressure False."
+   },
+   "key": [
+    "describe",
+    "logs"
+   ],
+   "why": "The log-shipper sidecar buffers chunks in memory while the log backend is slow at peak times, hits its 64Mi limit and is OOMKilled. The pod's RESTARTS column sums all containers; the shop container itself never restarted. Logs are lost while the sidecar restarts.",
+   "lesson": "RESTARTS counts every container in the pod: use describe or --containers to see which one. A sidecar needs limits sized for its worst case, e.g. a capped buffer that spills to disk.",
+   "topics": [
+    "Resources",
+    "Sidecars"
+   ],
+   "near": {
+    "app_crash_bug": "The app container has 0 restarts. Which container is actually dying, and how?"
+   }
+  },
+  {
+   "dx": "netpol_default_deny",
+   "from": "Monitoring (Prometheus)",
+   "subj": "TargetDown: all scrape targets in namespace 'warehouse'",
+   "body": "Prometheus lost every target in the warehouse namespace at 11:05, with 'context deadline exceeded'. The warehouse apps themselves report healthy and their users see nothing wrong.",
+   "c": {
+    "logs": "Prometheus targets page:\nhttp://10.244.2.71:9102/metrics  DOWN  Get \"http://10.244.2.71:9102/metrics\": context deadline exceeded\nhttp://10.244.5.18:9102/metrics  DOWN  (same)",
+    "netpol": "Namespace warehouse (applied 11:04 by the warehouse team):\n- name: deny-all\n  spec: {podSelector: {}, policyTypes: [Ingress]}\n- name: allow-from-ingress-nginx\n  spec:\n    podSelector: {}\n    ingress:\n    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]",
+    "dns": "From a debug pod in namespace monitoring:\n$ curl -m 3 http://10.244.2.71:9102/metrics → curl: (28) Connection timed out\nFrom a debug pod in namespace warehouse: same URL → 200",
+    "describe": "warehouse pods Ready, 0 restarts.",
+    "change": "\"We just locked down our namespace like the security guide says. Only the ingress needs to reach us.\""
+   },
+   "key": [
+    "netpol",
+    "dns"
+   ],
+   "why": "The new deny-all policy only re-allows traffic from ingress-nginx. Prometheus runs in the monitoring namespace, so its scrapes are now dropped and time out. User traffic via the ingress still works, which is why nobody else noticed.",
+   "lesson": "When locking a namespace down, list every client: monitoring, ingress, other services. Timeouts from one source namespace only, while others work, point to a NetworkPolicy allow-list that's missing that source.",
+   "topics": [
+    "NetworkPolicy",
+    "Monitoring"
+   ],
+   "near": {
+    "svc_selector_mismatch": "Prometheus scrapes pod IPs directly; no Service is involved. Why are packets from monitoring timing out?"
+   }
+  },
+  {
+   "dx": "insufficient_resources",
+   "from": "Sarah, data science lead",
+   "subj": "Jupyter server with 12 GB won't start, cluster has 40 GB spare",
+   "body": "I asked for a 12 GB notebook server and it's been Pending for 20 minutes. Our Grafana board says the cluster has over 40 GB of memory unallocated. Smaller 4 GB notebooks start instantly.",
+   "c": {
+    "events": "LAST SEEN   TYPE      REASON             OBJECT              MESSAGE\n1m          Warning   FailedScheduling   pod/jupyter-sarah   0/6 nodes are available: 6 Insufficient memory. preemption: 0/6 nodes are available: 6 No preemption victims found for incoming pod.",
+    "node": "kubectl describe nodes | grep -A3 'Allocated resources' (memory requests):\nk8s-w01  allocatable 14.6Gi, requested 7.9Gi  → 6.7Gi free\nk8s-w02  allocatable 14.6Gi, requested 7.1Gi  → 7.5Gi free\nk8s-w03  allocatable 14.6Gi, requested 8.3Gi  → 6.3Gi free\n(k8s-w04..06 similar: 6-8Gi free each; total ~42Gi free)",
+    "spec": "jupyter-sarah: requests memory 12Gi, limits memory 12Gi",
+    "top": "Nodes 35-50% actual memory use.",
+    "change": "\"Notebook profiles came from the old cluster, which had 64 GB nodes.\""
+   },
+   "key": [
+    "events",
+    "node"
+   ],
+   "why": "A pod must fit on one node. Although ~42Gi is free across the cluster, no single node has 12Gi of unrequested memory (each has 6-8Gi free). The 4Gi notebooks fit anywhere, which is why they start.",
+   "lesson": "Cluster-wide free capacity is misleading: the scheduler needs one node with enough free allocatable for the whole pod. Big pods need big nodes (a separate node pool) or the cluster autoscaler with a suitable instance size.",
+   "topics": [
+    "Scheduling",
+    "Resources"
+   ],
+   "near": {
+    "quota_exceeded": "The pod was created and is Pending, so admission allowed it. The scheduler names the problem."
+   }
+  },
+  {
+   "dx": "tls_secret_expired",
+   "from": "Helpdesk (customer complaints)",
+   "subj": "Customers report a security warning on the status page",
+   "body": "Since last night, customers visiting status.example.com get a certificate warning. We use cert-manager everywhere exactly so this never happens. Was the certificate revoked?",
+   "c": {
+    "ingress": "$ kubectl get certificate -n status\nNAME         READY   SECRET       AGE\nstatus-tls   False   status-tls   400d\n$ kubectl describe certificate status-tls | tail -3\n  Not After:   2026-12-05T08:12:44Z\n  Renewal Time: 2026-11-05T08:12:44Z\n  Message: Issuing certificate as Secret was previously issued by ... renewal failed",
+    "events": "LAST SEEN   TYPE      REASON   OBJECT                                   MESSAGE\n4m          Warning   Failed   challenge/status-tls-1-3721946-1912341   Waiting for HTTP-01 challenge propagation: wrong status code '404', expected '200'",
+    "dns": "$ curl -s -o /dev/null -w '%{http_code}' http://status.example.com/.well-known/acme-challenge/test → 404\nThe status page Ingress has annotation nginx.ingress.kubernetes.io/ssl-redirect plus a new 'location /' block (server-snippet) added 6 weeks ago that serves a static maintenance page for every path.",
+    "change": "\"Six weeks ago we added a server-snippet to serve the status page from a ConfigMap. Worked great.\"",
+    "svc": "status page Service endpoints ready."
+   },
+   "key": [
+    "ingress",
+    "events",
+    "dns"
+   ],
+   "why": "cert-manager tried to renew 30 days before expiry, but the HTTP-01 challenge URL is swallowed by the custom server-snippet and returns 404. Every renewal attempt failed silently for a month, and on 5 December the certificate in the secret expired.",
+   "lesson": "cert-manager only helps if renewals succeed: alert on Certificates with READY False and on expiry under ~20 days. HTTP-01 needs /.well-known/acme-challenge/ to reach the solver; custom snippets and redirects often break it.",
+   "topics": [
+    "TLS",
+    "cert-manager"
+   ],
+   "near": {
+    "tls_secret_missing": "The browser shows your own certificate, just out of date. Why didn't the renewal happen?"
+   }
+  },
+  {
+   "dx": "missing_secret_key",
+   "from": "Mateo, messaging team",
+   "subj": "RabbitMQ client pods stuck in ContainerCreating after chart upgrade",
+   "body": "We upgraded our queue-consumer chart to 3.0, which adds mutual TLS to RabbitMQ. All new pods are stuck in ContainerCreating. The certificate secret was created by our usual process before the upgrade.",
+   "c": {
+    "describe": "Events:\n  Type      Reason        Age                  From      Message\n  ----      ------        ----                  ----      -------\n  Warning   FailedMount   30s (x14 over 18m)   kubelet   MountVolume.SetUp failed for volume \"mq-tls\" : references non-existent secret key: ca.crt",
+    "spec": "volumes:\n- name: mq-tls\n  secret:\n    secretName: queue-consumer-tls\n    items:\n    - {key: tls.crt, path: client.crt}\n    - {key: tls.key, path: client.key}\n    - {key: ca.crt,  path: ca.crt}\n\n$ kubectl get secret queue-consumer-tls -o json | jq '.data | keys'\n[\"tls.crt\", \"tls.key\"]",
+    "pods": "NAME                             READY   STATUS              RESTARTS   AGE   IP       NODE\nqueue-consumer-5b9c7d8f6-hx2lw   0/1     ContainerCreating   0          18m   <none>   k8s-w02",
+    "node": "k8s-w02 Ready; other pods start fine there.",
+    "change": "\"Our process is 'kubectl create secret tls', which only takes --cert and --key.\""
+   },
+   "key": [
+    "describe",
+    "spec"
+   ],
+   "why": "The new chart mounts three keys from the TLS secret, including ca.crt. 'kubectl create secret tls' only stores tls.crt and tls.key, so the kubelet can't build the volume and the pod waits in ContainerCreating.",
+   "lesson": "A Secret volume that lists 'items' requires every listed key to exist (unless optional). 'references non-existent secret key' → compare items with 'jq .data|keys'. Add the CA explicitly or have cert-manager write ca.crt.",
+   "topics": [
+    "Secrets",
+    "TLS"
+   ],
+   "near": {
+    "nfs_mount_failed": "It's a mount failure, but of a Secret volume, not a network share. Which key is missing?"
+   }
+  }
+ ]
+}

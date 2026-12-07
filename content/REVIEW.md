@@ -241,3 +241,11 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Varies by product: QLogic ql2xmaxqdepth default 32; MAC learning vs promiscuous/forged transmits; RAID rebuild priority.
 - Veeam-style SAN failover message from memory; `vdf -h` layout approximate.
 - resource_pool_shares renamed "Resource pool shares misconfigured (large pool starved)".
+
+## Kubernetes (turn 3: 30 tickets; all 70 root causes used)
+- pid_pressure: PIDPressure condition text / zombie counting from memory; no pid eviction message quoted.
+- priority_preempted: "Preempted by pod <uid> on node <node>" (recent versions; older wording differs).
+- Reconstructed wording: "references non-existent secret key: ca.crt"; "container has runAsNonRoot and image will run as
+  root (pod: …, container: …)"; Kyverno webhook name/URL; PodSecurity "restricted:latest" violation list; cert-manager challenge message.
+- pod_cidr_overlap: ERP server reachable from an outside jump host (nodes route the overlapping range into the cluster).
+- app_localhost_bind relies on `flask run` binding 127.0.0.1 by default (documented).
