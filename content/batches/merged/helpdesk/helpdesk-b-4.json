@@ -1,0 +1,538 @@
+{
+ "pack": "helpdesk",
+ "new_diagnoses": {},
+ "cases": [
+  {
+   "dx": "dc_unreachable",
+   "subj": "Can't change my password, laptop says it expires today",
+   "body": "Windows keeps warning my password expires today. When I try to change it with Ctrl+Alt+Del it gives an error about not contacting something. I haven't been to the office since the summer. I sign in to the laptop fine.",
+   "c": {
+    "error": "\"The system cannot contact a domain controller to service the authentication request. Please try again later.\"",
+    "remote": "VPN client shows 'Disconnected', auto-connect turned off by the user in July (\"it was slowing my video calls\"). Laptop uses cloud apps directly.",
+    "ad": "Account enabled. pwdLastSet 87 days ago, policy 90 days. Last DC authentication from this laptop: 14 July.",
+    "ipcfg": "Wi-Fi 192.168.0.23, ISP DNS. corp.example SRV records don't resolve.",
+    "clock": "Time correct."
+   },
+   "key": [
+    "error",
+    "remote",
+    "ad"
+   ],
+   "why": "He has been signing in with cached credentials for months. Without the VPN the laptop can't reach a DC, so a password change (which needs a DC) fails. Connect the VPN, then change it, and turn auto-connect back on. Otherwise the laptop will also lose its machine password sync.",
+   "lesson": "Cached credentials let people sign in for months without seeing a DC. Password changes, Group Policy and machine-account renewals still need one.",
+   "topics": [
+    "Active Directory",
+    "VPN",
+    "Remote work"
+   ],
+   "near": {
+    "pw_expired": "It hasn't expired yet, and he's trying to change it. Why can't the change go through?"
+   },
+   "from": "Callum, Regional Sales (remote)"
+  },
+  {
+   "dx": "dc_unreachable",
+   "subj": "New receptionist can't sign in, rest of us are OK-ish",
+   "body": "We had a short power cut at lunchtime. Everything came back on, but the new receptionist can't sign in to her PC and the rest of us can't open the patient-letters folder. The server cupboard is very quiet now.",
+   "c": {
+    "svc": "DC01 (the only server: AD, DNS, file shares) powered off. UPS log: 'Battery test failed' last month; output dropped during the outage at 12:41. DC01 BIOS set to 'stay off' after power loss.",
+    "error": "New user: \"There are currently no logon servers available to service the logon request.\"",
+    "logs": "Workstations: NETLOGON 5719 after 12:45; Group Policy 1129: The processing of Group Policy failed because of lack of network connectivity to a domain controller.",
+    "ping": "Router and internet fine. 192.168.10.5 (DC01): Request timed out.",
+    "others": "\"The tills and card machines work.\""
+   },
+   "key": [
+    "svc",
+    "ping"
+   ],
+   "why": "The single server (which is also the only DC and DNS) went off when the failed UPS battery couldn't cover the power cut, and it's set to stay off when power returns. Existing users sign in with cached credentials; a new user can't. Power it on, replace the UPS battery, and set it to restore power after an outage.",
+   "lesson": "'No logon servers' for everyone at once: check whether the DC is even running. A failed UPS battery only shows up during the power cut it was meant to cover.",
+   "topics": [
+    "Active Directory",
+    "Small business",
+    "Power"
+   ],
+   "near": {
+    "trust_broken": "Trust problems hit one PC at a time. Here no machine can reach any DC."
+   },
+   "from": "Lindsey, Practice Manager (dental clinic)"
+  },
+  {
+   "dx": "blocklisted",
+   "subj": "Newsletter bounces went through the roof",
+   "body": "Our monthly newsletter normally gets a handful of bounces. This month nearly 30% bounced right away. Normal emails from Outlook to the same people go through fine.",
+   "c": {
+    "error": "Sample bounce from the newsletter tool: 550 5.7.1 Client host [198.51.100.140] blocked using b.example-rbl.org; listed for spam emission",
+    "svc": "Newsletter platform account settings: 'Shared IP pool B' (198.51.100.140 used by many customers of the platform). Dedicated IP option not purchased.",
+    "dns": "SPF includes the newsletter platform; DKIM signs as example.com. Both pass in the bounces that include headers.",
+    "res": "Sales and marketing mailboxes within quota.",
+    "chg": "No change to the template or list this month."
+   },
+   "key": [
+    "error",
+    "svc"
+   ],
+   "why": "The newsletter goes out from a shared IP at the email platform. Another customer on that IP sent spam and it got listed, so receivers reject our newsletter too. Outlook mail uses different IPs and isn't affected. Ask the platform to move the account to a clean pool or buy a dedicated IP.",
+   "lesson": "On a shared sending IP you share its reputation. A bounce that names an IP and a blocklist is about that IP, not your domain or content.",
+   "topics": [
+    "Email",
+    "Marketing platforms"
+   ],
+   "near": {
+    "spam_content": "Same template as always, and the bounce names an IP and a list, not a content score."
+   },
+   "from": "Mei, Marketing"
+  },
+  {
+   "dx": "blocklisted",
+   "subj": "Our server's address appears in someone's 'spam source' report",
+   "body": "A partner forwarded a rejection saying our mail server is a spam source. Our users say a lot of their mail to outside companies is bouncing. Nobody here does bulk mailings.",
+   "c": {
+    "error": "550 5.7.1 Message rejected: 203.0.113.30 listed by bl.example-rbl.org (open relay / spam source)",
+    "remote": "From an outside test host:\nMAIL FROM:<test@outside.example>\n250 2.1.0 Sender OK\nRCPT TO:<someone@other.example>\n250 2.1.5 Recipient OK\nAn anonymous outside sender can relay to other outside domains.",
+    "chg": "CHG-4290 (3 weeks ago): New receive connector 'Scanners' created for the MFPs; its permission includes Anonymous with 'ms-Exch-SMTP-Accept-Any-Recipient', remote IP range left at 0.0.0.0-255.255.255.255.",
+    "logs": "Protocol log: tens of thousands of anonymous sessions from many internet IPs relaying to external recipients since last week.",
+    "dns": "SPF/DKIM pass for our own mail."
+   },
+   "key": [
+    "remote",
+    "chg",
+    "error"
+   ],
+   "why": "A receive connector made for the scanners allows anonymous relay from any IP, so spammers found it and relayed through us. That got our public IP blocklisted, and now our own mail is rejected. Limit the connector to the scanner IPs, clear the queue, then request delisting.",
+   "lesson": "An open relay gets found and abused within days, and the blocklisting hits all your mail. Scope anonymous relay connectors to specific internal IPs and test from outside.",
+   "topics": [
+    "Email",
+    "Exchange",
+    "Security"
+   ],
+   "near": {
+    "spf_fail": "Our authentication passes. The bounce names our IP as a spam source."
+   },
+   "from": "Messaging admin"
+  },
+  {
+   "dx": "outlook_addin",
+   "subj": "Outlook keeps saying it had a serious problem and closing",
+   "body": "Since Monday most of the finance team's Outlook shows a message about a 'serious problem' and closes, sometimes several times a day. When it reopens it's fine for a while. Other departments seem OK.",
+   "c": {
+    "error": "\"Outlook experienced a serious problem with the 'ExampleInvoice Capture' add-in. If you have seen this message multiple times, you should disable this add-in and check to see if an update is available.\"",
+    "logs": "Application Error 1000: Faulting application name: OUTLOOK.EXE, Faulting module name: InvCapture64.dll, Exception code: 0xc0000005.",
+    "chg": "CHG-4420 (Mon): Invoice capture add-in v5 deployed to Finance.",
+    "remote": "With the add-in disabled for one user for two days: no crashes.",
+    "res": "OST sizes normal. Office build current."
+   },
+   "key": [
+    "error",
+    "logs",
+    "remote"
+   ],
+   "why": "The invoice capture add-in deployed on Monday crashes inside Outlook. Outlook names it in the warning and the crash event names its DLL, and disabling it stops the crashes. Roll it back for Finance until the vendor fixes it.",
+   "lesson": "When Outlook names an add-in in its crash warning, believe it. Check what was deployed to that department just before it started.",
+   "topics": [
+    "Outlook",
+    "Microsoft 365"
+   ],
+   "near": {
+    "ost_corrupt": "A cache problem wouldn't hit a whole team at once after a deployment. What does the warning name?"
+   },
+   "from": "Finance team (via team lead)"
+  },
+  {
+   "dx": "outlook_addin",
+   "subj": "Typing an email in Outlook lags behind my fingers",
+   "body": "When I write a long email in Outlook, letters appear a second after I type and the cursor jumps. Word is fine and so is everything else. It's driving me mad.",
+   "c": {
+    "remote": "While typing in a compose window: OUTLOOK.EXE CPU 25% (one core). outlook.exe /safe: no lag. Add-ins: 'WriteWell Grammar' (COM) active; with only that disabled, typing is normal.",
+    "res": "16 GB RAM, 45% used. CPU idle when not typing. SSD fine.",
+    "change": "\"I installed a grammar checker a couple of weeks ago, it's great in Word.\"",
+    "logs": "No crashes or hangs logged.",
+    "others": "\"My colleague doesn't have this.\""
+   },
+   "key": [
+    "remote"
+   ],
+   "why": "The grammar add-in re-checks the whole message on every keystroke inside Outlook, using a full CPU core, so typing lags. Safe mode and disabling only that add-in prove it. Turn it off in Outlook (keep it in Word) or update it.",
+   "lesson": "Lag only inside one Office app and gone in /safe points at an add-in. Disable add-ins one by one to find which.",
+   "topics": [
+    "Outlook",
+    "Performance"
+   ],
+   "near": {
+    "memory_leak": "Memory is steady; the CPU spikes only while typing in Outlook. What hooks into the compose window?"
+   },
+   "from": "Abigail, Executive Assistant"
+  },
+  {
+   "dx": "faulty_ram",
+   "subj": "One new PC fails imaging at a different step every time",
+   "body": "Out of a batch of 40 identical desktops, one keeps failing the build. Each attempt dies somewhere different: sometimes applying the image, sometimes installing Office. The other 39 went through first time.",
+   "c": {
+    "logs": "Task sequence failures on this PC: 'Failed to apply image: 0x80070570' (attempt 1), 'Office setup: hash mismatch on downloaded file' (attempt 2), 'Unexpected restart during driver install' (attempt 3).",
+    "remote": "MemTest86 from USB: pass 1 'Test 6 [Moving inversions, 64 bit pattern]' errors at addresses all within one DIMM. Swapping that DIMM with a module from a spare unit: build completes first time.",
+    "res": "SSD SMART clean. Disk self-test passed.",
+    "ping": "Same switch and deployment server as the other 39, all fine.",
+    "chg": "Same image, same task sequence for all 40."
+   },
+   "key": [
+    "remote",
+    "logs"
+   ],
+   "why": "A defective memory module corrupts data in flight, so file checks fail at random points (0x80070570 is 'file or directory is corrupted'). The rest of the batch and the network are fine, and swapping the DIMM fixes it. Return the module under warranty.",
+   "lesson": "Random, non-repeating failures on one machine of an identical batch point at that machine's hardware. Memory is the usual suspect when data checks (hashes, CRC) fail.",
+   "topics": [
+    "Hardware",
+    "Deployment"
+   ],
+   "near": {
+    "failed_disk": "The disk tests clean. The corruption happens before data ever reaches it."
+   },
+   "from": "Deployment engineer"
+  },
+  {
+   "dx": "memory_leak",
+   "subj": "MySQL on rpt01 got killed again overnight",
+   "body": "The reporting database on rpt01 died at 03:12 for the second night. systemd restarted it. Is MySQL eating all the memory? We didn't change its config.",
+   "c": {
+    "logs": "dmesg: Out of memory: Killed process 1432 (mysqld) total-vm:9800000kB, anon-rss:6100000kB ...\nEarlier lines: oom-kill:... task=mysqld ... oom_score_adj=0",
+    "res": "16 GB RAM. ps sorted by RSS at 02:30: report-worker 8.9 GB, mysqld 6.1 GB (innodb_buffer_pool_size 6G, its normal size).",
+    "remote": "Graph of report-worker RSS: starts at 200 MB after a restart and grows about 400 MB per hour, never drops. It was restarted on deploy each day until deploys moved to weekly.",
+    "chg": "Deploy schedule for report-worker changed from daily to weekly last week.",
+    "svc": "mysqld running again after automatic restart."
+   },
+   "key": [
+    "res",
+    "remote"
+   ],
+   "why": "report-worker leaks memory steadily. While it was restarted daily it never got big; with weekly deploys it grows until the kernel runs out of memory. The OOM killer picks the biggest single process (mysqld), which is the victim, not the cause.",
+   "lesson": "The process the OOM killer kills isn't necessarily the one leaking. Look at which process's memory keeps growing over time.",
+   "topics": [
+    "Linux",
+    "MySQL",
+    "Performance"
+   ],
+   "near": {
+    "db_blocking": "The database isn't blocked; it gets killed because the server runs out of memory. Who's growing?"
+   },
+   "from": "Database on-call"
+  },
+  {
+   "dx": "memory_leak",
+   "subj": "ETL box paging itself to death by Thursday",
+   "body": "Our Windows ETL server is fine on Monday and basically unusable by Thursday: RDP takes minutes, jobs run 5x slower. Rebooting at the weekend fixes it. CPU never looks high.",
+   "c": {
+    "res": "Thu 14:00: RAM 31.4 of 32 GB, hard faults 3,000/s. python.exe (ETL scheduler, PID 6120) private bytes 24 GB. Other processes normal.",
+    "remote": "Perfmon log for python.exe private bytes: 400 MB Monday 08:00, rising by about 300 MB after every hourly batch, never falling.",
+    "chg": "ETL code change 3 weeks ago: added an in-memory cache of processed file names and their contents 'to avoid re-reading'.",
+    "logs": "Resource-Exhaustion-Detector 2004 on Wed and Thu naming python.exe as top consumer.",
+    "svc": "Database and file share targets healthy."
+   },
+   "key": [
+    "res",
+    "remote"
+   ],
+   "why": "The new cache keeps every processed file's contents in the scheduler's memory and never evicts them. Private bytes grow each batch until the server runs out of RAM and pages heavily, which is why everything gets slow while CPU stays low. Bound or remove the cache.",
+   "lesson": "Low CPU, slow everything, and high hard faults means memory pressure. Grow-per-batch memory in one process points at a cache or list without a size limit.",
+   "topics": [
+    "Windows Server",
+    "Python",
+    "Performance"
+   ],
+   "near": {
+    "hdb_pagefile": "A bigger page file just moves the slowness around. One process is growing forever."
+   },
+   "from": "Data engineering"
+  },
+  {
+   "dx": "startup_apps",
+   "subj": "Every morning my PC opens twenty things before I can work",
+   "body": "When I sign in, Excel opens about eight spreadsheets, some of them ask about updating links, plus Outlook, Teams and a couple of other programs. It's 10 minutes before I can do anything. My PA set some of it up to save time.",
+   "c": {
+    "remote": "shell:startup contains shortcuts to 9 Excel workbooks (several with external links to other workbooks on the finance share), plus Teams, Outlook, Power BI Desktop, a reporting tool and a PDF suite. Task Manager Startup: 13 enabled.",
+    "res": "After everything has loaded: CPU 5%, RAM 11 of 16 GB. SSD 50% free.",
+    "logs": "Diagnostics-Performance 100: Boot Duration 198,000 ms.",
+    "ping": "File share responds in 1 ms.",
+    "ad": "GPOs and logon script same as the rest of finance, finishing in a few seconds."
+   },
+   "key": [
+    "remote",
+    "res"
+   ],
+   "why": "Nine workbooks with external links, Power BI and several apps all launch from the Startup folder at sign-in, each loading data at the same time. Once loaded the PC is fine. Trim the Startup folder and open the heavy workbooks on demand.",
+   "lesson": "Check the user's Startup folder (shell:startup) as well as Task Manager. Files and shortcuts there run at every sign-in too.",
+   "topics": [
+    "Windows",
+    "Excel",
+    "Performance"
+   ],
+   "near": {
+    "hdb_gpo_logon": "Policy and scripts finish in seconds. What runs after the desktop appears?"
+   },
+   "from": "Gordon, Finance Director"
+  },
+  {
+   "dx": "mfa_old_phone",
+   "subj": "My son keeps getting my work sign-in requests",
+   "body": "Weird one. When I sign in to Outlook on my laptop, the approval request shows up on the old iPad I gave my son, not on my phone. He just presses deny. My phone gets nothing.",
+   "c": {
+    "ad": "Authentication methods: Microsoft Authenticator on 'iPad (8th gen)', registered 2023, set as default sign-in method. No entry for her current phone.",
+    "logs": "Entra sign-in log: 'MFA denied; user declined the authentication' several times today. Device: iPad (8th gen).",
+    "remote": "Her phone has Authenticator installed but only for a personal account.",
+    "change": "\"I gave him the iPad in the summer, I didn't reset it.\"",
+    "others": "\"Nobody else has mentioned it.\""
+   },
+   "key": [
+    "ad",
+    "logs"
+   ],
+   "why": "Her only Authenticator registration is on the old iPad she handed down, so approval requests go there. The 'denied' results are her son tapping deny, not an attack on her account. Remove the iPad method, register her phone, and wipe the work account off the iPad.",
+   "lesson": "Before handing on or selling a device, remove its MFA registration. 'User declined' in the sign-in log can just mean the wrong person has the device.",
+   "topics": [
+    "Entra ID",
+    "MFA"
+   ],
+   "near": {
+    "hdb_mfa_fatigue": "The prompts match her own sign-ins; they just go to the wrong device. Check where they're registered."
+   },
+   "from": "Erin, Design"
+  },
+  {
+   "dx": "spf_fail",
+   "subj": "Emails from our new brand name all bounce or go to junk",
+   "body": "We launched the new company name this week. Staff now send from @newbrand.example. Lots of customers say they got nothing, and the rest found it in junk. The old address still works fine.",
+   "c": {
+    "dns": "TXT newbrand.example: \"v=spf1 -all\" (placed by the registrar when the domain was parked). TXT _dmarc.newbrand.example: \"v=DMARC1; p=reject\". No DKIM selector published.",
+    "error": "Bounce: 550 5.7.26 Unauthenticated email from newbrand.example is not accepted due to domain's DMARC policy.",
+    "chg": "CHG-4430: newbrand.example added as accepted domain in Microsoft 365 and set as primary SMTP address. DNS 'to be finished later'.",
+    "res": "Mailboxes fine.",
+    "others": "\"Internal emails between us arrive fine.\""
+   },
+   "key": [
+    "dns",
+    "error"
+   ],
+   "why": "The new domain still has the registrar's parked-domain record 'v=spf1 -all', which says no server may send for it, plus DMARC p=reject. Every external message fails SPF and has no DKIM, so it's rejected or junked. Publish the proper SPF and DKIM records before using a domain for mail.",
+   "lesson": "'v=spf1 -all' means 'this domain sends no mail'. Set up SPF, DKIM and then DMARC for a new domain before people send from it.",
+   "topics": [
+    "Email",
+    "DNS",
+    "SPF/DMARC"
+   ],
+   "near": {
+    "recipient_typo": "Recipients are correct, the same people get mail from the old address. What does the new domain's DNS say?"
+   },
+   "from": "Comms team"
+  },
+  {
+   "dx": "subnet_overlap",
+   "subj": "Remote desktop to my office PC connects to the wrong computer",
+   "body": "I connect the VPN and open Remote Desktop to my office PC like always. Today it asked for a password for some other computer and showed a certificate warning with a name I don't recognise. I'm working from my sister's place this week.",
+   "c": {
+    "error": "\"The identity of the remote computer cannot be verified... Name in the certificate from the remote computer: LOUNGE-PC\"",
+    "ipcfg": "Wi-Fi: 10.1.1.42/24, gateway 10.1.1.1 (sister's network). VPN: 10.250.3.12, route 10.1.0.0/16 via tunnel.",
+    "remote": "His office PC THEO-DT is 10.1.1.25. route print: 10.1.1.0/24 On-link via Wi-Fi wins over 10.1.0.0/16 via VPN. arp -a: 10.1.1.25 is a local device (her desktop).",
+    "dns": "theo-dt.corp.example -> 10.1.1.25. Correct.",
+    "others": "\"Last week from my flat it worked fine.\""
+   },
+   "key": [
+    "ipcfg",
+    "remote",
+    "error"
+   ],
+   "why": "His sister's network uses 10.1.1.0/24, which overlaps the office range. The office PC's address is local there, so RDP went to a desktop on her network instead of through the VPN. The certificate warning saved him from typing his password into the wrong machine.",
+   "lesson": "An unexpected certificate name on RDP or HTTPS is a warning to stop. Over VPN, check whether the target IP is inside the local network's subnet.",
+   "topics": [
+    "VPN",
+    "Remote Desktop",
+    "Routing"
+   ],
+   "near": {
+    "mitm": "Nobody intercepted anything: his own laptop sent the traffic to a local machine. Compare the address ranges."
+   },
+   "from": "Theo, Accountant (remote)"
+  },
+  {
+   "dx": "printer_driver",
+   "subj": "Colour printer only gives me black and white",
+   "body": "I print the brochure proofs to the colour printer by the kitchen and they come out grey. The colour option isn't even in the print dialog. Jo prints colour on the same printer.",
+   "c": {
+    "remote": "Sasha's queue for 'COLOR-K1' uses driver 'Example M450 PCL6' (the mono model of the same series). Jo's queue: 'Example C450 PCL6'. Both point at 10.5.2.40.",
+    "change": "\"IT reinstalled my laptop last month, I added the printer myself by IP and picked the closest name in the list.\"",
+    "ad": "Member of Print-Colour group (colour allowed).",
+    "svc": "Printer toner levels OK for all colours, colour test page fine.",
+    "ping": "10.5.2.40 replies."
+   },
+   "key": [
+    "remote"
+   ],
+   "why": "The queue on her laptop uses the driver for the mono model, so the PC only offers greyscale and sends black-and-white jobs. Her permissions and the printer are fine. Install the queue with the C450 (colour) driver, ideally from the print server.",
+   "lesson": "If a feature (colour, duplex, trays) is missing from the print dialog, check the driver model before checking the printer or the person's permissions.",
+   "topics": [
+    "Printing"
+   ],
+   "near": {
+    "group_missing": "She's in the colour group. The option is missing from the dialog itself, before any permissions apply."
+   },
+   "from": "Sasha, Marketing"
+  },
+  {
+   "dx": "spooler",
+   "subj": "Tills stopped printing receipts mid-afternoon",
+   "body": "Both tills stopped printing receipts at about 3pm. Sales still go through. The back-office PC that the tills print through has been on for weeks. Turning the receipt printers off and on didn't help.",
+   "c": {
+    "svc": "BACKOFFICE-PC: Print Spooler 'Running' but not responding; Printers & scanners page hangs; Get-Printer times out. spoolsv.exe 0% CPU.",
+    "remote": "Restart-Service Spooler -Force: the service restarts in 20 s, 37 queued receipts print immediately.",
+    "logs": "PrintService Admin: errors for job 4411 on 'Receipt-Till2' at 14:58, nothing after that.",
+    "ping": "Receipt printers 192.168.50.21/.22 reply.",
+    "res": "Uptime 41 days. Disk, CPU and RAM normal."
+   },
+   "key": [
+    "svc",
+    "remote"
+   ],
+   "why": "The Print Spooler on the back-office PC hung after a failed job and stopped processing anything, while still showing 'Running'. The printers were fine. Restarting the spooler released the queue at once. Schedule a check, look at job 4411's driver, and patch/reboot the PC.",
+   "lesson": "A spooler can hang while its status still says 'Running'. If printer pages and Get-Printer hang too, restart the spooler before touching the printers.",
+   "topics": [
+    "Printing",
+    "Retail"
+   ],
+   "near": {
+    "printer_firmware": "Power-cycling the printers didn't help, and they reply. The queue on the PC isn't moving."
+   },
+   "from": "Store manager, Riverside shop"
+  },
+  {
+   "dx": "ransomware",
+   "subj": "All VMs on esx02 and esx03 down, datastore looks strange",
+   "body": "At 04:00 monitoring went red for every VM on two hosts. vCenter shows them as inaccessible. The datastore browser shows the VM folders but the file names look wrong.",
+   "c": {
+    "remote": "Datastore DS-PROD01: *.vmdk and *.vmx files renamed with extra extension '.lk7'. Each VM folder has HOW_TO_RESTORE.txt. Host console welcome message (/etc/motd) replaced with a ransom text.",
+    "logs": "esx02/esx03 auth logs: SSH service enabled at 02:51 by root, login from 10.0.5.44 (ADMIN-JUMP01). ADMIN-JUMP01 shows an RDP login from an unknown external IP the day before.",
+    "res": "Storage array healthy, no disk errors. Datastore 64% used.",
+    "chg": "No maintenance scheduled.",
+    "svc": "esx01 (separate root password, SSH lockdown mode) unaffected."
+   },
+   "key": [
+    "remote",
+    "logs"
+   ],
+   "why": "An attacker who got into the admin jump host used root credentials to enable SSH on two ESXi hosts and ran ransomware against the datastore, renaming and encrypting the VM disk files. The storage hardware is fine. Isolate the hosts and jump box, and restore VMs from offline or immutable backups.",
+   "lesson": "Ransomware groups target hypervisors directly: one host compromise takes out every VM on it. Use lockdown mode, keep SSH off, use unique root passwords, and keep backups out of reach of the same admin credentials.",
+   "topics": [
+    "Security",
+    "VMware",
+    "Incident response"
+   ],
+   "near": {
+    "raid_degraded": "The array is healthy. Someone logged in to the hosts and rewrote the files."
+   },
+   "from": "Virtualisation on-call"
+  },
+  {
+   "dx": "ransomware",
+   "subj": "FSRM blocked a user from writing files on the HR share",
+   "body": "Automated alert: File Server Resource Manager blocked user CORP\\dpatel from saving files on \\\\files02\\hr. Alert repeated 1,800 times in 3 minutes. Then the user's access was removed by the response script.",
+   "c": {
+    "logs": "FSRM file screen 'Known ransom extensions': attempts to save *.docx.vx3, *.pdf.vx3 and HOW_DECRYPT.txt by CORP\\dpatel from LT-0733. Response script ran: deny share access for that user.",
+    "remote": "LT-0733: Documents folder already full of *.vx3 files and HOW_DECRYPT.txt. Process 'winupdhlp.exe' from %APPDATA% started 10:22.",
+    "change": "\"I opened a link in a CV someone emailed for the vacancy.\"",
+    "svc": "files02\\hr: about 40 files renamed before the block; snapshots from 09:00 available.",
+    "ad": "dpatel account normal, not locked."
+   },
+   "key": [
+    "logs",
+    "remote"
+   ],
+   "why": "Ransomware on LT-0733 encrypted the user's local files and started on the HR share; the FSRM file screen caught the known extension pattern and the response script cut the user off after about 40 files. Isolate the laptop, restore those 40 files from the 09:00 snapshot, and rebuild the laptop.",
+   "lesson": "File screens and canary files on servers can stop ransomware spreading. A burst of blocked writes with odd extensions from one user = isolate that user's machine immediately.",
+   "topics": [
+    "Security",
+    "File servers",
+    "Incident response"
+   ],
+   "near": {
+    "share_perms": "The access removal was the automatic response, not the problem. Why was the user writing renamed files?"
+   },
+   "from": "Storage alert (FSRM)"
+  },
+  {
+   "dx": "inode",
+   "subj": "Tab completion broken on app05, cron jobs failing too",
+   "body": "When I press Tab in bash on app05 I get an error about here-documents. A few cron jobs mailed errors overnight. Disk usage is 52% on the monitoring graph. Weird.",
+   "c": {
+    "error": "bash: cannot create temp file for here-document: No space left on device",
+    "res": "$ df -h /tmp\n/dev/mapper/vg-tmp  4.0G  2.1G  1.9G  52% /tmp\n$ df -i /tmp\n/dev/mapper/vg-tmp  262144 262144 0 100% /tmp",
+    "remote": "/tmp/thumbcache holds 261,900 small files created by the image resizing job; it writes one temp file per request and never deletes them.",
+    "logs": "cron mail: 'mktemp: failed to create file via template /tmp/tmp.XXXXXXXXXX: No space left on device'.",
+    "svc": "Application processes running."
+   },
+   "key": [
+    "res",
+    "error"
+   ],
+   "why": "The image job filled the small /tmp filesystem with hundreds of thousands of tiny files, using every inode. Anything that needs a temp file (bash here-documents, mktemp, cron jobs) fails, though half the bytes are free. Clean /tmp/thumbcache and fix the job to delete its temp files.",
+   "lesson": "If temp-file creation fails with 'No space left', check df -i on /tmp. A small separate /tmp has few inodes and fills fast with tiny files.",
+   "topics": [
+    "Linux"
+   ],
+   "near": {
+    "runaway_log": "No large file is growing; bytes are only half used. Count the files."
+   },
+   "from": "Ops engineer"
+  },
+  {
+   "dx": "ssh_hostkey",
+   "subj": "Bank SFTP transfer failing since the weekend",
+   "body": "Our scheduled WinSCP upload of the payment file to the bank fails since Saturday. The bank says they moved to new servers at the weekend and sent a notice we probably ignored.",
+   "c": {
+    "error": "WinSCP log: \"Host key does not match the configured key 'ssh-ed25519 255 SHA256:Xq3...'!\" Connection closed.",
+    "remote": "Bank notice email (Thursday): 'SFTP platform migration on Saturday. New server fingerprint: ssh-ed25519 255 SHA256:Lk9...'. The fingerprint offered now matches the notice.",
+    "ad": "Service account for the job enabled; bank credentials not changed.",
+    "ping": "sftp.bank.example resolves to a new address; TCP 22 connects (Test-NetConnection: True).",
+    "logs": "Job history: last success Friday."
+   },
+   "key": [
+    "error",
+    "remote"
+   ],
+   "why": "The bank's new SFTP servers present a new identity, and the script pins the old one with -hostkey, so WinSCP refuses to connect. The new fingerprint matches what the bank announced in advance. Update the pinned value in the script.",
+   "lesson": "Scripts that pin a server's SSH fingerprint break, safely, when the server moves. Update the pin only after checking the new value against a source you trust, like the provider's own notice.",
+   "topics": [
+    "SSH",
+    "SFTP",
+    "Automation"
+   ],
+   "near": {
+    "firewall_rule": "TCP 22 connects fine. The client rejects the server's identity after connecting."
+   },
+   "from": "Mark, Integration Team"
+  },
+  {
+   "dx": "ssh_hostkey",
+   "subj": "Jump server warning comes and goes",
+   "body": "About half the time when I SSH to jump.corp.example I get the big scary 'someone could be eavesdropping' message, the other half it just works. I haven't touched my laptop's setup.",
+   "c": {
+    "dns": "jump.corp.example -> 10.60.0.11 and 10.60.0.12 (round robin / load balancer pool of jump01 and jump02).",
+    "chg": "CHG-4425: jump02 reinstalled on the new OS release last week. jump01 unchanged.",
+    "remote": "ssh -v: when it works, server is jump01; when it fails, jump02 with 'Offending ED25519 key in ~/.ssh/known_hosts:3'. jump02's console fingerprint matches what is now offered.",
+    "error": "\"WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! ... Host key verification failed.\"",
+    "logs": "No unusual logins on either jump server."
+   },
+   "key": [
+    "dns",
+    "chg",
+    "remote"
+   ],
+   "why": "The pool name points at two servers. Only jump02 was reinstalled and now has new SSH keys, so the warning appears only when she lands on jump02. Verify and update known_hosts, and give servers in a pool the same host keys (or use SSH host certificates).",
+   "lesson": "An intermittent SSH identity warning usually means one name, several servers. Servers behind a shared name need matching host keys or a host CA.",
+   "topics": [
+    "SSH",
+    "Load balancing"
+   ],
+   "near": {
+    "mitm": "The warning only appears on one known, reinstalled pool member, and its fingerprint checks out. Check how many servers that name points to."
+   },
+   "from": "Priyanka, Data Scientist"
+  }
+ ]
+}

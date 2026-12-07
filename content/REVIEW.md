@@ -319,3 +319,12 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - npm ENOSPC and df -i output approximate (df headers omitted).
 - SPF permerror: 8 includes expanding to 13 lookups via nesting (consistent; maybe show record explicitly).
 - Invented product names: ExampleSign, CRMConnect, ExampleClassify, PrintTrackAgent.
+
+## Helpdesk (helpdesk-b, final file: 20 tickets)
+- "The system cannot contact a domain controller to service the authentication request..." (believed real).
+- Outlook "experienced a serious problem with the '...' add-in" dialog approximate.
+- 0x80070570 meaning correct; surrounding task-sequence log lines invented.
+- WinSCP "Host key does not match the configured key" approximate; fingerprints placeholders.
+- Exchange open relay: ms-Exch-SMTP-Accept-Any-Recipient (believed accurate).
+- FSRM ransomware: no event ID; auto "deny share access" is a common script, not built-in.
+- ESXi ransomware chain generic; df/dmesg outputs trimmed; blocklist names fictional.
