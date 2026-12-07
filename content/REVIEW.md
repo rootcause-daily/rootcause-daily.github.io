@@ -218,3 +218,14 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - No event IDs given: DNS scavenging cycle, dhcp_unauthorized "not authorized to service clients", FSRM quota event.
 - dfsr_staging: 4202/4204 (fairly confident); 32-largest-files staging guidance.
 - ca_cert_expired: issued certs truncated at CA expiry (Microsoft CA default).
+
+## SOC Analyst (turn 3: 30 tickets, 33% benign)
+- tor_proxy ticket also accepts unapproved_software (kept: same fault). Change to "near" if you prefer.
+- vssadmin `delete shadows /for=D: /oldest /quiet` and `create shadow`; NTDS copy from GLOBALROOT shadow path + reg save.
+- Remote WMI output to \\127.0.0.1\ADMIN$\__<timestamp> (tool signature; timestamp invented).
+- Entra logs: AiTM interactive sign-in from relay IP (layout simplified); "MFA requirement satisfied by claim in the token"
+  paraphrased; legacy IMAP4 with CA "Not applied". 4771 0x18 (confident).
+- Infostealer: Chrome "Login Data", "Local State", "Network\Cookies" + DPAPI (paths change between versions).
+- Fake-captcha Win+R case tagged T1218.005 Mshta only (sub-technique for paste-to-run unsure).
+- Earlier-step-visible cases (browser_cred_theft, token_theft_replay [shakiest], legacy_auth_abuse, persistence_run_key)
+  answer the alerted activity with "near" hints.
