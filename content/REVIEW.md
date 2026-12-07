@@ -186,3 +186,13 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Eviction messages follow kubelet format; numbers invented.
 - "cri plugin not initialized" caused by calico-node DaemonSet nodeSelector (plausible but uncommon).
 - ndots ticket timings simplified (1.4 s NXDOMAIN from a slow corporate search domain).
+
+## Cloud: Azure & AWS (founder turn 2: 30 tickets)
+- perm_boundary AccessDenied tail "because no permissions boundary allows the sqs:CreateQueue action" (assumed).
+- iam_condition: newer S3 AccessDenied format and CloudTrail vpcEndpointId from memory (behaviour solid).
+- Azure SQL error 47073 text abridged; StorageBlobLogs StatusText IpAuthorizationError (fairly sure).
+- pe_no_record: Key Vault "Public network access is disabled…" / ForbiddenByConnection from memory.
+- kv_firewall: App Service Standard→Premium v3 changes outbound IPs for some moves, not all.
+- vpc_dns_attrs: Terraform module v4→v5 trigger invented (DNS attribute requirement documented).
+- spot_evicted BidEvictedEvent layout, SNAT detector wording/~128 ports, SkuNotAvailable message: approximate.
+- reservation_expired: Cost Explorer usage types simplified. Real S3 ranges in NAT-cost ticket replaced with documentation ranges.

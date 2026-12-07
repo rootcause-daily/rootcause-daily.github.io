@@ -60,6 +60,6 @@
   "title": "Cloud: Azure & AWS",
   "blurb": "AuthorizationFailed, AccessDenied and the 429 that ate your deploy. IAM, RBAC, VNets, VPCs, private endpoints, quotas and the bill nobody expected.",
   "file": "cloud.json",
-  "cases": 15
+  "cases": 45
  }
 ]

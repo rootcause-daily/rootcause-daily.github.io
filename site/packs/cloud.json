@@ -494,7 +494,8 @@
     "hybrid dns",
     "on-premises",
     "conditional forward",
-    "dns"
+    "dns",
+    "hosted zone"
    ]
   },
   "dangling_dns": {
@@ -506,7 +507,8 @@
     "subdomain takeover",
     "stale record",
     "deleted",
-    "dns"
+    "dns",
+    "public hosted zone"
    ]
   },
   "lambda_timeout": {
@@ -892,7 +894,8 @@
     "429",
     "TooManyRequests",
     "throttling",
-    "hot partition"
+    "hot partition",
+    "request rate is large"
    ]
   },
   "ip_quota": {
@@ -1592,6 +1595,1008 @@
    ],
    "near": {
     "iam_action_missing": "Her identity policy is AdministratorAccess. Look at which layer the error says denied it."
+   }
+  },
+  {
+   "id": "cl-0016",
+   "dx": "dynamodb_throughput",
+   "from": "Checkout on-call",
+   "subj": "Orders failing to save during the flash sale",
+   "body": "Flash sale started 10:00. About a third of 'place order' requests return a 500 since then. The API Lambdas look healthy and scaled out fine. Last year's sale was smaller and went fine.",
+   "c": {
+    "error": "ProvisionedThroughputExceededException: The level of configured provisioned throughput for the table was exceeded. Consider increasing your provisioning level with the UpdateTable API.",
+    "config": "$ aws dynamodb describe-table --table-name orders --query 'Table.[BillingModeSummary.BillingMode,ProvisionedThroughput]'\n[\"PROVISIONED\", {\"ReadCapacityUnits\": 200, \"WriteCapacityUnits\": 100}]\n$ aws application-autoscaling describe-scalable-targets --service-namespace dynamodb\n{ \"ScalableTargets\": [] }",
+    "metrics": "Table orders, 09:30-10:30:\nConsumedWriteCapacityUnits: ~35/s before 10:00, then pinned at ~100/s\nWriteThrottleEvents: 0 before 10:00, 2,100-2,600 per minute after\nLambda checkout-api: ConcurrentExecutions 240, Throttles 0",
+    "health": "AWS Health: no DynamoDB issues in eu-west-1.",
+    "others": "\"Browsing and cart (reads) are fine. Only writes to orders fail.\""
+   },
+   "key": [
+    "error",
+    "metrics",
+    "config"
+   ],
+   "why": "The orders table is in provisioned mode with 100 WCU and no auto scaling. Sale traffic needs more writes per second than that, so DynamoDB throttles the excess writes with ProvisionedThroughputExceededException once burst capacity is used up.",
+   "lesson": "With provisioned capacity, consumed capacity pinned at the provisioned line plus throttle events means you are hitting your own ceiling. Use auto scaling or on-demand mode for spiky tables, and pre-warm before known events.",
+   "topics": [
+    "Amazon DynamoDB",
+    "Capacity planning"
+   ],
+   "near": {
+    "lambda_concurrency": "The API functions scaled out with zero throttles. The errors come from the table."
+   }
+  },
+  {
+   "id": "cl-0017",
+   "dx": "r53_zone_not_assoc",
+   "from": "Elif, Analytics platform",
+   "subj": "New analytics VPC can't find any internal.corp.example names",
+   "body": "We stood up vpc-analytics this week and peered it with prod. IPs work: I can connect to the warehouse by its 10.x address. But warehouse.internal.corp.example doesn't resolve from the new VPC, so none of our connection strings work.",
+   "c": {
+    "dns": "From an instance in vpc-analytics:\n$ dig warehouse.internal.corp.example\n;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 40211\n;; SERVER: 10.70.0.2#53\n\nFrom an instance in vpc-prod:\nwarehouse.internal.corp.example. 300 IN A 10.20.14.31",
+    "config": "$ aws route53 get-hosted-zone --id Z0123456789ABCDEFGHIJ --query 'VPCs'\n[ {\"VPCRegion\": \"eu-west-1\", \"VPCId\": \"vpc-0prod1111aaaa2222\"} ]\n$ aws ec2 describe-vpc-attribute --vpc-id vpc-0analytics33334444 --attribute enableDnsSupport  -> true\n$ aws ec2 describe-vpc-attribute --vpc-id vpc-0analytics33334444 --attribute enableDnsHostnames -> true",
+    "routes": "vpc-analytics route table: 10.70.0.0/16 local, 10.20.0.0/16 -> pcx-0a1b2c3d4e5f6a7b8. Peering active.",
+    "nsg": "Warehouse SG allows 5439 from 10.70.0.0/16. A test connection by IP succeeds.",
+    "change": "\"vpc-analytics was created from the new Terraform module on Monday.\""
+   },
+   "key": [
+    "dns",
+    "config"
+   ],
+   "why": "The private hosted zone internal.corp.example is associated only with vpc-prod. The Route 53 Resolver in vpc-analytics doesn't know about it and answers from public DNS, where the name doesn't exist. Peering doesn't share private hosted zones.",
+   "lesson": "Private hosted zones are visible only to the VPCs explicitly associated with them, and peering or a TGW doesn't change that. When IPs work and names don't, check the zone's VPC associations first.",
+   "topics": [
+    "Route 53",
+    "VPC DNS"
+   ],
+   "near": {
+    "vpc_dns_attrs": "Both DNS attributes are true in vpc-analytics.",
+    "vpc_route_missing": "Connections by IP work, so routing over the peering is fine."
+   }
+  },
+  {
+   "id": "cl-0018",
+   "dx": "sas_expired",
+   "from": "Account manager (on behalf of a partner)",
+   "subj": "Supplier says our upload link is broken again",
+   "body": "Our supplier uploads monthly stock files using the link we emailed them. This month it just gives them an XML error page. They didn't change anything. Last month it was fine. Can we send a new link or fix the old one?",
+   "c": {
+    "error": "<Error><Code>AuthenticationFailed</Code><Message>Server failed to authenticate the request. Make sure the value of Authorization header is formed correctly including the signature.</Message><AuthenticationErrorDetail>Signature not valid in the specified time frame: Start [Sat, 01 Nov 2026 00:00:00 GMT] - Expiry [Sun, 30 Nov 2026 23:59:00 GMT] - Current [Mon, 07 Dec 2026 09:14:22 GMT]</AuthenticationErrorDetail></Error>",
+    "config": "Link parameters: sv=2022-11-02&sr=c&sp=cw&st=2026-11-01T00:00:00Z&se=2026-11-30T23:59:00Z&spr=https&sig=(redacted)\nStored access policies on container 'supplier-in': none.",
+    "nsg": "stsupplyprod networking: enabled from all networks.",
+    "activity": "No key rotation on stsupplyprod in the last 90 days.",
+    "change": "\"Someone in purchasing generates a new link at the start of each month. She's been on leave since 28 November.\""
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "The SAS URL was valid only for November (se=2026-11-30). After that the service rejects it with AuthenticationFailed; the detail spells out the start, expiry and current time. The account key wasn't rotated and the network is open, so nothing else is wrong.",
+   "lesson": "A SAS is a bearer token with a built-in expiry: read se= and st= first. Use a stored access policy or a user delegation SAS from an automated process instead of hand-made monthly links, and keep expiries short but owned.",
+   "topics": [
+    "Azure Storage",
+    "SAS"
+   ],
+   "near": {
+    "storage_firewall": "The account accepts all networks and the error is AuthenticationFailed with a time-frame detail."
+   }
+  },
+  {
+   "id": "cl-0019",
+   "dx": "iam_condition",
+   "from": "Nightly export job (alert)",
+   "subj": "Export job lost access to the reports bucket overnight",
+   "body": "export-worker on EC2 has pulled from s3://acme-reports every night for a year. Last night every GetObject came back AccessDenied. The role, bucket and code are unchanged. The network team did some 'cost optimization' in that VPC yesterday.",
+   "c": {
+    "error": "An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::123456789012:assumed-role/export-worker-role/i-0abc12de34f567890 is not authorized to perform: s3:GetObject on resource: \"arn:aws:s3:::acme-reports/daily/2026-12-06.parquet\" because no identity-based policy allows the s3:GetObject action",
+    "iam": "export-worker-role policy:\n{ \"Effect\": \"Allow\",\n  \"Action\": [\"s3:GetObject\", \"s3:ListBucket\"],\n  \"Resource\": [\"arn:aws:s3:::acme-reports\", \"arn:aws:s3:::acme-reports/*\"],\n  \"Condition\": {\"IpAddress\": {\"aws:SourceIp\": \"198.51.100.20/32\"}} }",
+    "routes": "rtb-private-a (export-worker's subnet):\nDestination                        Target\n10.30.0.0/16                       local\n0.0.0.0/0                          nat-0f1e2d3c4b5a69788 (EIP 198.51.100.20)\npl-6da54004 (com.amazonaws.eu-west-1.s3)   vpce-0a9b8c7d6e5f4a3b2   (added 2026-12-06 16:40)",
+    "activity": "CloudTrail data event GetObject: sourceIPAddress 10.30.11.27, vpcEndpointId vpce-0a9b8c7d6e5f4a3b2, errorCode AccessDenied",
+    "respol": "Bucket policy on acme-reports: only a DenyInsecureTransport statement (aws:SecureTransport false). Requests use HTTPS."
+   },
+   "key": [
+    "iam",
+    "routes",
+    "activity"
+   ],
+   "why": "The role only allows S3 when the request comes from the NAT gateway's public IP. The new S3 gateway endpoint sends traffic privately, so S3 sees the private source 10.30.11.27 via the endpoint and the aws:SourceIp condition no longer matches. The Allow doesn't apply, which leaves an implicit deny.",
+   "lesson": "aws:SourceIp only works for public source IPs. Traffic through a VPC endpoint carries private addresses, so use aws:SourceVpce or aws:SourceVpc instead. When an unchanged policy suddenly denies, check whether its conditions still hold.",
+   "topics": [
+    "AWS IAM conditions",
+    "VPC endpoints"
+   ],
+   "near": {
+    "iam_action_missing": "s3:GetObject is in the policy. Read the Condition block, and how the request now reaches S3."
+   }
+  },
+  {
+   "id": "cl-0020",
+   "dx": "sku_unavailable",
+   "from": "ML platform team",
+   "subj": "Can't create the A100 training VM, and it's not the quota",
+   "body": "We got a quota increase for NCads A100 v4 last week (48 vCPUs, approved). Deployment still fails in West Europe. Support portal says quota is fine. What else is there?",
+   "c": {
+    "error": "(SkuNotAvailable) The requested VM size for resource 'Following SKUs have failed for Capacity Restrictions: Standard_NC24ads_A100_v4' is currently not available in location 'westeurope'. Please try another size or deploy to a different location or zones. See https://aka.ms/azureskunotavailable for details.",
+    "quota": "$ az vm list-usage -l westeurope -o table | grep -i A100\nStandard NCADS_A100_v4 Family vCPUs     0     48",
+    "config": "$ az vm list-skus -l westeurope --size Standard_NC24ads_A100_v4 --all -o table\nResourceType     Locations   Name                       Zones   Restrictions\nvirtualMachines  westeurope  Standard_NC24ads_A100_v4   1,2,3   NotAvailableForSubscription, type: Location, locations: westeurope\n$ az vm list-skus -l northeurope --size Standard_NC24ads_A100_v4 -o table\nvirtualMachines  northeurope Standard_NC24ads_A100_v4   1,2,3   None",
+    "policy": "Azure Policy 'allowed-vm-skus' includes Standard_NC24ads_A100_v4. Compliant.",
+    "health": "Service Health: no incidents in West Europe."
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "Quota and SKU availability are separate checks. The quota is approved, but this subscription has a restriction on that size in West Europe (NotAvailableForSubscription), so ARM rejects the deployment with SkuNotAvailable. The size is unrestricted in North Europe.",
+   "lesson": "Before deploying scarce sizes, run az vm list-skus (or Get-AzComputeResourceSku) for the region and zone: restrictions show up there, not on the quota page. SkuNotAvailable means pick another region, zone or size, or ask support to lift the restriction.",
+   "topics": [
+    "Azure VMs",
+    "Capacity"
+   ],
+   "near": {
+    "vcpu_quota": "The family quota is 48 with zero used. This error is about availability, not quota."
+   }
+  },
+  {
+   "id": "cl-0021",
+   "dx": "no_instance_profile",
+   "from": "Raj, Ops",
+   "subj": "Backup cron on the rebuilt bastion can't copy to S3",
+   "body": "We rebuilt bastion-02 from the golden AMI after the disk scare. The nightly script that copies audit logs to S3 now fails right away. It's the exact same script and the AMI has the AWS CLI. Worked for two years on the old box.",
+   "c": {
+    "error": "upload failed: /var/log/audit/audit.log.1 to s3://acme-audit-archive/bastion-02/audit.log.1 Unable to locate credentials. You can configure credentials by running \"aws configure\".",
+    "config": "$ aws ec2 describe-instances --instance-ids i-0new2bastion0002 --query 'Reservations[].Instances[].IamInstanceProfile'\n[]\nOld instance i-0old1bastion0001 (terminated): IamInstanceProfile arn:aws:iam::123456789012:instance-profile/bastion-audit-upload",
+    "metrics": "On bastion-02:\n$ TOKEN=$(curl -s -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')\n$ curl -s -o /dev/null -w '%{http_code}\\n' -H \"X-aws-ec2-metadata-token: $TOKEN\" http://169.254.169.254/latest/meta-data/iam/security-credentials/\n404",
+    "respol": "acme-audit-archive bucket policy allows PutObject for role bastion-audit-upload. Unchanged.",
+    "nsg": "bastion-02 security group outbound: 443 to 0.0.0.0/0. The subnet routes 0.0.0.0/0 to a NAT gateway."
+   },
+   "key": [
+    "error",
+    "config",
+    "metrics"
+   ],
+   "why": "The replacement instance was launched without the instance profile, so the instance metadata service has no role credentials to hand out (404 on security-credentials) and the CLI finds no credentials anywhere. The AMI copies the software, not the IAM role attachment.",
+   "lesson": "'Unable to locate credentials' means the SDK found no credentials at all, which is different from AccessDenied. On EC2, check the instance profile and IMDS before you check policies. Never fix it by putting access keys on the box.",
+   "topics": [
+    "EC2 instance profiles",
+    "IMDS"
+   ],
+   "near": {
+    "bucket_policy_deny": "A bucket policy problem would return AccessDenied. Here the request is never even signed."
+   }
+  },
+  {
+   "id": "cl-0022",
+   "dx": "resource_lock",
+   "from": "Release pipeline",
+   "subj": "Prod release fails at 'fetch storage connection string' step",
+   "body": "Stage 'configure-app' fails on prod only. It fetches the storage account key to build the connection string for the legacy app. Test and acceptance pass. The service principal is Contributor on prod, nothing changed there.",
+   "c": {
+    "error": "ERROR: (ScopeLocked) The scope '/subscriptions/1f0e3b6a-2c4d-4e5f-8a9b-0c1d2e3f4a5b/resourceGroups/rg-data-prod/providers/Microsoft.Storage/storageAccounts/stdataprod' cannot perform write operation because following scope(s) are locked: '/subscriptions/1f0e3b6a-2c4d-4e5f-8a9b-0c1d2e3f4a5b/resourceGroups/rg-data-prod'. Please remove the lock and try again.\nCommand: az storage account keys list -g rg-data-prod -n stdataprod",
+    "policy": "$ az lock list -g rg-data-prod -o table\nName               Level     Notes\nlock-audit-freeze  ReadOnly  Requested by audit, 2026-12-01",
+    "iam": "sp-release-prod: Contributor on rg-data-prod.",
+    "activity": "2026-12-01 15:02  Microsoft.Authorization/locks/write  Succeeded  Caller: admin.hb@corp.example\nSince then: Microsoft.Storage/storageAccounts/listKeys/action  Failed  ScopeLocked (x14)",
+    "others": "\"Test and acceptance resource groups have no locks.\""
+   },
+   "key": [
+    "error",
+    "policy"
+   ],
+   "why": "A ReadOnly lock on the resource group blocks every control-plane POST/PUT/DELETE, including listKeys, because it is a POST action that could expose write access. The pipeline's Contributor role is irrelevant: locks apply regardless of RBAC.",
+   "lesson": "ReadOnly locks break more than you'd expect (listKeys, some 'read-like' POST actions, scaling). ScopeLocked names the locked scope. Prefer CanNotDelete for protection, and move apps off account keys to identities.",
+   "topics": [
+    "Azure resource locks",
+    "Governance"
+   ],
+   "near": {
+    "rbac_missing": "The error is ScopeLocked, not AuthorizationFailed. Contributor isn't enough to get past a lock."
+   }
+  },
+  {
+   "id": "cl-0023",
+   "dx": "iam_action_missing",
+   "from": "GitLab runner",
+   "subj": "Checkout service deploy stage fails after pipeline refactor",
+   "body": "We dropped CodeDeploy and now the deploy job calls the ECS API directly. Image builds and pushes OK, task definition registers OK, then the last step dies. Same role as before.",
+   "c": {
+    "error": "An error occurred (AccessDeniedException) when calling the UpdateService operation: User: arn:aws:sts::123456789012:assumed-role/ci-deploy/gl-run-8812 is not authorized to perform: ecs:UpdateService on resource: arn:aws:ecs:eu-west-1:123456789012:service/prod-cluster/checkout because no identity-based policy allows the ecs:UpdateService action",
+    "iam": "ci-deploy policy 'deploy-checkout':\n{ \"Effect\": \"Allow\",\n  \"Action\": [\"ecr:GetAuthorizationToken\", \"ecr:BatchCheckLayerAvailability\", \"ecr:PutImage\", \"ecr:InitiateLayerUpload\", \"ecr:UploadLayerPart\", \"ecr:CompleteLayerUpload\",\n             \"ecs:RegisterTaskDefinition\", \"ecs:DescribeServices\", \"codedeploy:CreateDeployment\", \"codedeploy:GetDeployment\"],\n  \"Resource\": \"*\" }",
+    "effperm": "IAM policy simulator, role ci-deploy:\necs:RegisterTaskDefinition  allowed\necs:DescribeServices        allowed\necs:UpdateService           implicitDeny (no matching statements)",
+    "policy": "SCPs on the Prod OU: region restriction (eu-west-1, eu-central-1) and deny leaving the organization. Neither matches this call.",
+    "change": "\"Merge request !412 replaced the CodeDeploy step with aws ecs update-service --force-new-deployment.\""
+   },
+   "key": [
+    "error",
+    "effperm"
+   ],
+   "why": "The role was built for the CodeDeploy flow and never allowed ecs:UpdateService. The pipeline now calls that action directly, and with no Allow anywhere the request is implicitly denied.",
+   "lesson": "'no identity-based policy allows' = implicit deny: add the missing action (scoped to the resource) to the role. Any new API call in a pipeline needs its own permission, even if the end result is 'the same deploy'.",
+   "topics": [
+    "AWS IAM",
+    "Amazon ECS"
+   ],
+   "near": {
+    "scp_deny": "An SCP denial says 'explicit deny in a service control policy'. This one says no identity-based policy allows it."
+   }
+  },
+  {
+   "id": "cl-0024",
+   "dx": "lambda_concurrency",
+   "from": "Carlos, Media pipeline",
+   "subj": "Batch re-encode job: most invocations rejected with Rate Exceeded",
+   "body": "We kicked off a backfill that invokes the transcode-fn Lambda for 40,000 old files, 200 at a time. About 95% of calls fail immediately. The account limit is 1,000 so 200 should be nothing.",
+   "c": {
+    "error": "botocore.errorfactory.TooManyRequestsException: An error occurred (TooManyRequestsException) when calling the Invoke operation (reached max retries: 4): Rate Exceeded.\nReason: ReservedFunctionConcurrentInvocationLimitExceeded",
+    "config": "$ aws lambda get-function-concurrency --function-name transcode-fn\n{ \"ReservedConcurrentExecutions\": 10 }",
+    "metrics": "transcode-fn, last hour: ConcurrentExecutions max 10 (flat line), Throttles 37,420, Duration p50 41 s, Errors 0.\nAccount: ConcurrentExecutions max 64 of 1,000.",
+    "change": "\"In September the DB team asked us to cap the function at 10 so it wouldn't open too many database connections.\"",
+    "quota": "Service Quotas, Lambda: Concurrent executions 1,000 (applied). Usage 64."
+   },
+   "key": [
+    "error",
+    "config",
+    "metrics"
+   ],
+   "why": "The function has reserved concurrency set to 10, which is both a guarantee and a hard cap. A synchronous fan-out of 200 parallel calls exceeds the cap, so Lambda throttles the rest with TooManyRequestsException (ReservedFunctionConcurrentInvocationLimitExceeded), even though the account limit is far away.",
+   "lesson": "Lambda throttles at the lowest applicable limit: the function's reserved concurrency, then the account's unreserved pool. The Reason field tells you which. For bulk work, queue it (SQS with maximum concurrency) instead of hammering synchronous invokes.",
+   "topics": [
+    "AWS Lambda",
+    "Concurrency"
+   ],
+   "near": {
+    "api_throttling": "This is the function's own concurrency cap, not the control-plane API rate. The Reason field names it."
+   }
+  },
+  {
+   "id": "cl-0025",
+   "dx": "perm_boundary",
+   "from": "Kim, Developer (sandbox account)",
+   "subj": "PowerUser in the sandbox but SQS says I'm not allowed",
+   "body": "I'm prototyping a queue-based worker in the dev sandbox. Lambda, S3 and EC2 all work. Creating an SQS queue fails with 'not authorized'. My role literally has PowerUserAccess. Is SQS disabled in this region or something?",
+   "c": {
+    "error": "An error occurred (AccessDenied) when calling the CreateQueue operation: User: arn:aws:sts::123456789012:assumed-role/dev-sandbox/kim is not authorized to perform: sqs:CreateQueue on resource: arn:aws:sqs:eu-west-1:123456789012:kim-worker-test because no permissions boundary allows the sqs:CreateQueue action",
+    "iam": "Role dev-sandbox:\n  Attached policies: arn:aws:iam::aws:policy/PowerUserAccess\n  PermissionsBoundary: arn:aws:iam::123456789012:policy/sandbox-boundary",
+    "respol": "Policy sandbox-boundary (v3):\n{ \"Effect\": \"Allow\",\n  \"Action\": [\"ec2:*\", \"s3:*\", \"lambda:*\", \"logs:*\", \"cloudwatch:*\", \"dynamodb:*\", \"iam:PassRole\"],\n  \"Resource\": \"*\" }",
+    "policy": "SCPs on the Sandbox OU: deny regions other than eu-west-1, deny ec2 instance types larger than xlarge.",
+    "health": "AWS Health: no SQS issues in eu-west-1."
+   },
+   "key": [
+    "error",
+    "iam",
+    "respol"
+   ],
+   "why": "A permissions boundary sets the maximum permissions of the role: an action is allowed only if both the identity policy and the boundary allow it. PowerUserAccess allows SQS, but the sandbox boundary doesn't list sqs:*, so every SQS call is denied.",
+   "lesson": "Effective permissions = identity policy AND boundary (AND SCPs). If an admin-looking role is refused one whole service, look for a boundary; the AccessDenied text names the layer ('no permissions boundary allows').",
+   "topics": [
+    "AWS IAM",
+    "Permissions boundaries"
+   ],
+   "near": {
+    "iam_action_missing": "PowerUserAccess does allow sqs:*. Something else is capping what the role can do.",
+    "scp_deny": "The SCPs only restrict regions and instance sizes, and the error names a different policy type."
+   }
+  },
+  {
+   "id": "cl-0026",
+   "dx": "custom_dns_no_forward",
+   "from": "Nadia, BI team",
+   "subj": "Reporting VM gets 'Deny Public Network Access' from the SQL database",
+   "body": "Our new reporting VM can't connect to sql-finance-prod. The DBA says the server only accepts private endpoint connections and that the private DNS zone is linked to our VNet. He showed me the link. So why does SQL think I'm coming from the internet?",
+   "c": {
+    "error": "Cannot open server 'sql-finance-prod' requested by the login. Reason: An instance-specific error occurred while establishing a connection to SQL Server. Connection was denied since Deny Public Network Access is set to Yes. To connect to this server, use the Private Endpoint from inside your virtual network. (Error 47073)",
+    "dns": "From vm-report01:\n> nslookup sql-finance-prod.database.windows.net\nServer:  dc01.corp.example\nAddress:  10.50.0.4\nName:    cr7.westeurope1-a.control.database.windows.net\nAddress:  203.0.113.88\nAliases:  sql-finance-prod.database.windows.net\n          sql-finance-prod.privatelink.database.windows.net",
+    "config": "vnet-bi: dhcpOptions.dnsServers = [10.50.0.4, 10.50.0.5] (domain controllers in vnet-identity).\nPrivate DNS zone privatelink.database.windows.net: links to vnet-bi, vnet-identity. A record sql-finance-prod -> 10.61.3.4.\ndc01 DNS forwarders: 192.0.2.53, 192.0.2.54 (ISP resolvers). No conditional forwarders.",
+    "nsg": "nsg-snet-report: outbound 1433 to VirtualNetwork allowed. Private endpoint pe-sql-finance (10.61.3.4) Approved.",
+    "others": "\"VMs in vnet-apps, which use Azure-provided DNS, connect fine.\""
+   },
+   "key": [
+    "dns",
+    "config"
+   ],
+   "why": "vnet-bi uses the domain controllers as its DNS servers, so the VNet link on the private zone is never used. The DCs forward everything to the ISP resolvers, which return the public CNAME chain, so the client connects to the public endpoint and SQL refuses it.",
+   "lesson": "A private DNS zone link only helps clients that query Azure DNS (168.63.129.16). With custom DNS servers, add conditional forwarders for the privatelink zones (or the public zone) to 168.63.129.16 or a Private Resolver from a DNS server inside Azure.",
+   "topics": [
+    "Azure Private Link",
+    "Hybrid DNS"
+   ],
+   "near": {
+    "pe_zone_not_linked": "The zone is linked to vnet-bi. Look at which DNS server the VM actually asks.",
+    "sql_firewall": "The server refuses all public connections by design. The question is why this client uses the public endpoint."
+   }
+  },
+  {
+   "id": "cl-0027",
+   "dx": "rbac_wrong_scope",
+   "from": "Dr. Yuki Tanaka, Data science",
+   "subj": "I can list the raw files but the curated ones say not authorized",
+   "body": "IT gave me read access to the data lake last week. az storage blob list works on the 'raw' container but 'curated' fails, and that's the one I actually need for the model. My colleague Ben can read both.",
+   "c": {
+    "error": "ErrorCode: AuthorizationPermissionMismatch\nThis request is not authorized to perform this operation using this permission.\nRequestId: 8f2c...  Status: 403",
+    "iam": {
+     "table": {
+      "columns": [
+       "Principal",
+       "Role",
+       "Scope"
+      ],
+      "rows": [
+       [
+        "yuki.t@corp.example",
+        "Storage Blob Data Reader",
+        ".../storageAccounts/stlakeprod/blobServices/default/containers/raw"
+       ],
+       [
+        "yuki.t@corp.example",
+        "Reader",
+        ".../resourceGroups/rg-datalake"
+       ],
+       [
+        "ben.o@corp.example",
+        "Storage Blob Data Reader",
+        ".../storageAccounts/stlakeprod"
+       ]
+      ]
+     },
+     "note": "az role assignment list --all, filtered to stlakeprod."
+    },
+    "nsg": "stlakeprod networking: selected networks; office egress 198.51.100.0/24 allowed. Yuki's requests to 'raw' from the same laptop succeed.",
+    "change": "\"The access request said 'read access to the raw zone first, curated later'. Whoever did it took that literally.\"",
+    "config": "Containers on stlakeprod: raw, curated, sandbox. No container-level access policies or public access."
+   },
+   "key": [
+    "error",
+    "iam"
+   ],
+   "why": "Yuki's data role is assigned at the scope of the 'raw' container only, so it does not cover 'curated'. Ben has the same role at the storage account scope, which is inherited by every container. Her Reader role on the resource group is control-plane only and grants no blob data access.",
+   "lesson": "Azure RBAC is inherited downward only: an assignment on one container does not reach its sibling. Check the scope column, not just the role name. AuthorizationPermissionMismatch means the identity got in but its roles don't allow this data operation.",
+   "topics": [
+    "Azure RBAC",
+    "Azure Storage"
+   ],
+   "accept": [],
+   "near": {
+    "storage_firewall": "Network rules would give AuthorizationFailure, and her requests to 'raw' from the same laptop work."
+   }
+  },
+  {
+   "id": "cl-0028",
+   "dx": "nacl_deny",
+   "from": "Patch automation",
+   "subj": "dnf updates hang on every server in the private app subnets",
+   "body": "Monthly patching: all hosts in the app subnets time out downloading packages. Hosts in the web subnets patch fine through the same NAT gateway. The security team did a 'least privilege' review of subnet rules last week.",
+   "c": {
+    "nsg": {
+     "table": {
+      "columns": [
+       "Rule #",
+       "Direction",
+       "Protocol",
+       "Port range",
+       "Source/Dest",
+       "Action"
+      ],
+      "rows": [
+       [
+        "100",
+        "Inbound",
+        "TCP",
+        "22",
+        "10.0.0.0/8",
+        "ALLOW"
+       ],
+       [
+        "110",
+        "Inbound",
+        "TCP",
+        "443",
+        "10.30.0.0/16",
+        "ALLOW"
+       ],
+       [
+        "*",
+        "Inbound",
+        "All",
+        "All",
+        "0.0.0.0/0",
+        "DENY"
+       ],
+       [
+        "100",
+        "Outbound",
+        "All",
+        "All",
+        "0.0.0.0/0",
+        "ALLOW"
+       ],
+       [
+        "*",
+        "Outbound",
+        "All",
+        "All",
+        "0.0.0.0/0",
+        "DENY"
+       ]
+      ]
+     },
+     "note": "Network ACL acl-app (subnet-app-a, subnet-app-b). Instance security groups: outbound all, inbound 443 from the ALB SG."
+    },
+    "metrics": "VPC flow logs, eni of app-07:\n2 123456789012 eni-07a1b2c3d4e5f6a70 10.30.21.17 203.0.113.50 49822 443 6 5 380 1733480410 1733480470 ACCEPT OK\n2 123456789012 eni-07a1b2c3d4e5f6a70 203.0.113.50 10.30.21.17 443 49822 6 4 240 1733480410 1733480470 REJECT OK",
+    "routes": "rtb-app: 10.30.0.0/16 local, 0.0.0.0/0 -> nat-0c1d2e3f4a5b6c7d8. Same as the web subnets.",
+    "change": "\"Ticket SEC-2231: replaced the default NACL on the app subnets with acl-app, 'only allow what the app needs'.\"",
+    "error": "Curl error (28): Timeout was reached for https://mirror.corp.example/... [Operation too slow. Less than 1000 bytes/sec transferred the last 30 seconds]"
+   },
+   "key": [
+    "nsg",
+    "metrics"
+   ],
+   "why": "NACLs are stateless. The requests leave fine, but the replies come back from port 443 to the client's ephemeral port (49822), and the new inbound NACL has no rule for 1024-65535, so the replies are rejected at the subnet edge. Security groups don't hit this because they are stateful.",
+   "lesson": "For every outbound flow through a NACL, also allow the return traffic inbound on ephemeral ports (1024-65535), and the reverse for inbound services. Flow logs with ACCEPT out and REJECT on the reply are the NACL signature.",
+   "topics": [
+    "Network ACLs",
+    "VPC flow logs"
+   ],
+   "near": {
+    "no_nat_gateway": "The route to the NAT gateway is there and the request leaves. It's the reply that is rejected.",
+    "sg_missing_rule": "Security groups are stateful, so replies to outbound connections are always allowed back in."
+   }
+  },
+  {
+   "id": "cl-0029",
+   "dx": "mi_not_enabled",
+   "from": "Leo, Integrations",
+   "subj": "invoice-sync function can't get a token after we rebuilt it from Bicep",
+   "body": "We moved func-invoice-sync into proper infrastructure-as-code: deleted the click-ops version and redeployed from Bicep with the same name and code. Now it fails on startup when connecting to the Service Bus. The role assignment is still there, I checked.",
+   "c": {
+    "error": "Azure.Identity.CredentialUnavailableException: DefaultAzureCredential failed to retrieve a token from the included credentials.\n- EnvironmentCredential authentication unavailable. Environment variables are not fully configured.\n- WorkloadIdentityCredential authentication unavailable.\n- ManagedIdentityCredential authentication unavailable. No Managed Identity endpoint found.",
+    "config": "$ az functionapp identity show -g rg-integrations -n func-invoice-sync\n(empty: no identity)\nBicep resource 'func-invoice-sync': no 'identity' block.",
+    "iam": {
+     "table": {
+      "columns": [
+       "Principal",
+       "Type",
+       "Role",
+       "Scope"
+      ],
+      "rows": [
+       [
+        "Identity not found (5e6f7a8b-...)",
+        "Unknown",
+        "Azure Service Bus Data Sender",
+        "sb-billing-prod"
+       ],
+       [
+        "Identity not found (5e6f7a8b-...)",
+        "Unknown",
+        "Key Vault Secrets User",
+        "kv-integrations"
+       ]
+      ]
+     },
+     "note": "Role assignments on the target resources. The principal ID belonged to the old function's system-assigned identity."
+    },
+    "nsg": "sb-billing-prod networking: public access enabled, no IP filter.",
+    "change": "\"Tuesday: old function app deleted, new one deployed from main.bicep.\""
+   },
+   "key": [
+    "error",
+    "config",
+    "iam"
+   ],
+   "why": "The new function app has no managed identity, because the Bicep template has no identity block, so there's no token endpoint for DefaultAzureCredential. The role assignments that still show up belonged to the deleted app's system-assigned identity, which was deleted along with the app (hence 'Identity not found').",
+   "lesson": "A system-assigned identity lives and dies with its resource: recreate the resource and you get a new principal that needs new role assignments. 'No Managed Identity endpoint found' means identity is off, not a permission problem.",
+   "topics": [
+    "Managed identities",
+    "Azure Functions"
+   ],
+   "near": {
+    "rbac_missing": "The token request fails before any role is checked. Does the app have an identity at all?"
+   }
+  },
+  {
+   "id": "cl-0030",
+   "dx": "storage_firewall",
+   "from": "Sofia, Platform",
+   "subj": "Container job gets 403 writing to storage, my laptop doesn't",
+   "body": "New nightly job runs as an Azure Container Instance with a managed identity that has Storage Blob Data Contributor on stjobsprod. From my laptop with my own login the same upload works. From the container: 403. I even gave the identity Owner to test, still 403.",
+   "c": {
+    "error": "Status: 403 (This request is not authorized to perform this operation.)\nErrorCode: AuthorizationFailure",
+    "config": "$ az storage account show -n stjobsprod --query networkRuleSet\n{ \"defaultAction\": \"Deny\",\n  \"bypass\": \"AzureServices\",\n  \"ipRules\": [ {\"ipAddressOrRange\": \"198.51.100.0/24\", \"action\": \"Allow\"} ],\n  \"virtualNetworkRules\": [ {\"id\": \".../virtualNetworks/vnet-app/subnets/snet-app\"} ] }\naci-nightly-job: no VNet integration (public IP 203.0.113.77).",
+    "metrics": "StorageBlobLogs | where AccountName == 'stjobsprod' and StatusCode == 403\nTimeGenerated         OperationName  CallerIpAddress     StatusText            AuthenticationType\n2026-12-06 02:00:14   PutBlob        203.0.113.77:51022  IpAuthorizationError  OAuth",
+    "iam": "aci-nightly-job identity: Storage Blob Data Contributor on stjobsprod (and a temporary Owner on the resource group).",
+    "others": "\"The office (198.51.100.0/24) and VMs in snet-app can upload. Only the container fails.\""
+   },
+   "key": [
+    "config",
+    "metrics"
+   ],
+   "why": "The storage account only accepts traffic from the office range and snet-app. The container instance reaches storage from a public IP that is neither, so the firewall rejects it (IpAuthorizationError) before RBAC is evaluated. That is why adding roles changed nothing.",
+   "lesson": "Storage 403 AuthorizationFailure = network rules said no; AuthorizationPermissionMismatch = RBAC said no. Check the caller's real source IP or subnet against networkRuleSet, and put workloads in an allowed subnet or use a private endpoint.",
+   "topics": [
+    "Azure Storage",
+    "Network rules"
+   ],
+   "near": {
+    "rbac_missing": "Even Owner didn't help, and the logs say IpAuthorizationError. This is the network layer."
+   }
+  },
+  {
+   "id": "cl-0031",
+   "dx": "azure_policy_deny",
+   "from": "Ines, Marketing web team",
+   "subj": "I'm Owner on the subscription and still can't create a storage account",
+   "body": "I want a storage account in East US for the US campaign site so it's close to the visitors. The deployment fails instantly, but I'm literally Owner. Is the portal broken?",
+   "c": {
+    "error": "{\"code\": \"InvalidTemplateDeployment\", \"details\": [{\"code\": \"RequestDisallowedByPolicy\", \"message\": \"Resource 'stcampaignus01' was disallowed by policy. Reasons: 'Resources must be deployed to an approved EU region.'. See error details for policy resource IDs.\", \"target\": \"stcampaignus01\", \"additionalInfo\": [{\"type\": \"PolicyViolation\", \"info\": {\"policyAssignmentName\": \"allowed-locations\", \"policyAssignmentScope\": \"/providers/Microsoft.Management/managementGroups/mg-corp\", \"policyDefinitionDisplayName\": \"Allowed locations\"}}]}]}",
+    "policy": "$ az policy assignment show --name allowed-locations --scope /providers/Microsoft.Management/managementGroups/mg-corp --query \"{effect:parameters.effect, locations:parameters.listOfAllowedLocations.value}\"\n{ \"locations\": [\"westeurope\", \"northeurope\", \"swedencentral\"] }\nDefinition: Allowed locations (built-in), effect Deny. Exemptions: none for this subscription.",
+    "iam": "ines.m@corp.example: Owner on subscription sub-marketing (assigned via PIM, active).",
+    "quota": "Storage accounts in East US for this subscription: 0 of 250.",
+    "activity": "Microsoft.Storage/storageAccounts/write  Failed  RequestDisallowedByPolicy  Caller: ines.m@corp.example"
+   },
+   "key": [
+    "error",
+    "policy"
+   ],
+   "why": "An 'Allowed locations' policy with the Deny effect is assigned at the corp management group and inherited by her subscription. ARM evaluates policy on every create request, so the East US deployment is rejected regardless of her Owner role.",
+   "lesson": "RBAC answers 'may this person do it?', Azure Policy answers 'may this be done at all?'. Owners are not exempt. RequestDisallowedByPolicy names the assignment and scope; get an exemption or change the design.",
+   "topics": [
+    "Azure Policy",
+    "Governance"
+   ],
+   "near": {
+    "rbac_missing": "She is Owner and the error is RequestDisallowedByPolicy, not AuthorizationFailed."
+   }
+  },
+  {
+   "id": "cl-0032",
+   "dx": "snat_exhaustion",
+   "from": "Bookings API team",
+   "subj": "Random timeouts calling the payment provider at peak hours",
+   "body": "Our API on App Service calls the payment provider's HTTPS API. At lunchtime and in the evening about 5% of calls time out after 21 seconds; the rest are fast. The provider swears they see nothing on their side. Off-peak it's perfect.",
+   "c": {
+    "error": "System.Net.Http.HttpRequestException: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond. (pay.provider.example:443)\n ---> System.Net.Sockets.SocketException (10060)",
+    "metrics": "App Service 'Diagnose and solve problems' > SNAT Port Exhaustion: 'SNAT port allocation failures detected on 3 of 3 instances during 12:00-13:30 and 18:30-20:00'.\nOutbound connections per instance to 198.51.100.25:443 peak ~128 established + many in TIME_WAIT. CPU 35%.",
+    "config": "Code review, PaymentClient.cs:\nusing (var client = new HttpClient()) { var resp = await client.PostAsync(url, body); ... }   // new HttpClient per request\nNo VNet integration / NAT gateway on the app.",
+    "nsg": "No NSG applies (no VNet integration). Provider allowlist includes all of the app's outbound IPs.",
+    "health": "Service Health: no App Service incidents in the region."
+   },
+   "key": [
+    "metrics",
+    "config"
+   ],
+   "why": "Each request creates a new HttpClient and therefore a new outbound connection to the same destination. At peak, the instances run out of the limited SNAT ports available for that destination, so new connection attempts wait and time out. Off-peak there are enough free ports.",
+   "lesson": "Outbound connections from PaaS share a limited pool of SNAT ports per destination: reuse connections (a single HttpClient / IHttpClientFactory, keep-alive, pooling). For high volume, add a NAT gateway. Intermittent connect timeouts only at peak load point at SNAT, not at the remote side.",
+   "topics": [
+    "Azure App Service",
+    "Outbound connectivity"
+   ],
+   "near": {
+    "plan_saturated": "CPU is at 35%. The failures are connection attempts, not slow processing."
+   }
+  },
+  {
+   "id": "cl-0033",
+   "dx": "reservation_expired",
+   "from": "Hannah, FinOps",
+   "subj": "Compute spend jumped on 1 December with identical usage",
+   "body": "Our daily EC2 compute spend went from about $410 to $640 overnight on the 1st. Instance count and types are the same, I checked. Did AWS raise prices?",
+   "c": {
+    "cost": {
+     "table": {
+      "columns": [
+       "Usage type / purchase option",
+       "30 Nov",
+       "1 Dec"
+      ],
+      "rows": [
+       [
+        "EUW1-BoxUsage:m6i.2xlarge (On Demand)",
+        "$0",
+        "$227"
+       ],
+       [
+        "EUW1-HeavyUsage:m6i.2xlarge (Reserved)",
+        "$146",
+        "$0"
+       ],
+       [
+        "EUW1-BoxUsage:c6i.xlarge (On Demand)",
+        "$118",
+        "$119"
+       ],
+       [
+        "Savings Plans covered usage",
+        "$146",
+        "$147"
+       ]
+      ]
+     },
+     "note": "Cost Explorer, daily, grouped by usage type and purchase option."
+    },
+    "config": "$ aws ec2 describe-reserved-instances --filters Name=state,Values=retired --query 'ReservedInstances[].[InstanceType,InstanceCount,End]'\n[[\"m6i.2xlarge\", 20, \"2026-11-30T23:59:59Z\"]]\nNo active reservations for m6i.2xlarge.",
+    "metrics": "EC2 running instances: 20 x m6i.2xlarge, 12 x c6i.xlarge, unchanged for 60 days.",
+    "change": "\"The 1-year RI renewal reminder went to the old FinOps shared mailbox, which nobody reads since the reorg.\"",
+    "health": "No price change announcements for EC2 in eu-west-1."
+   },
+   "key": [
+    "cost",
+    "config"
+   ],
+   "why": "A one-year reservation for 20 m6i.2xlarge instances expired on 30 November. The same instances kept running but are now billed at on-demand rates, which shows up as reserved usage disappearing and on-demand BoxUsage appearing on the same day.",
+   "lesson": "Commitments expire silently. Track reservation and Savings Plan end dates and coverage reports. A cost step change on a month boundary with unchanged usage is usually a discount ending, not a price change.",
+   "topics": [
+    "AWS cost",
+    "Reserved Instances"
+   ],
+   "near": {
+    "nonprod_left_running": "Instance count and types are unchanged. The price per hour changed, not the hours."
+   }
+  },
+  {
+   "id": "cl-0034",
+   "dx": "spot_evicted",
+   "from": "Genomics research group",
+   "subj": "Long alignment jobs keep dying at random hours",
+   "body": "Our 6-8 hour alignment runs on the worker fleet just stop partway, maybe one in four, and the worker is gone when we look. No errors in our application logs, the last line is just normal progress. Short jobs almost never fail.",
+   "c": {
+    "activity": "CloudTrail: eventName BidEvictedEvent, eventSource ec2.amazonaws.com, userIdentity type AWSService, serviceEventDetails {\"instanceIdSet\": [\"i-0a7b8c9d0e1f2a3b4\"]}, eventTime 2026-12-05T14:22:07Z",
+    "config": "$ aws ec2 describe-instances --instance-ids i-0a7b8c9d0e1f2a3b4 --query 'Reservations[].Instances[].[InstanceLifecycle,State.Name,StateReason.Message]'\n[[\"spot\", \"terminated\", \"Server.SpotInstanceTermination: Spot instance termination\"]]\nASG genomics-workers: MixedInstancesPolicy OnDemandPercentageAboveBaseCapacity 0, instance types [r6i.4xlarge], one AZ.",
+    "metrics": "EventBridge rule 'spot-warnings' (added for this ticket): 'EC2 Spot Instance Interruption Warning' events: 7 in the last 3 days, 2 minutes before each job death.",
+    "health": "AWS Health: no EC2 issues in eu-west-1.",
+    "change": "\"In November we switched the workers to 100% Spot to cut costs.\""
+   },
+   "key": [
+    "activity",
+    "config"
+   ],
+   "why": "The workers are Spot instances. When EC2 needs the capacity back it sends a two-minute warning and terminates them (BidEvictedEvent, Server.SpotInstanceTermination). Long, non-checkpointed jobs on a single instance type in one AZ are the ones most likely to be hit.",
+   "lesson": "Spot capacity can be reclaimed at any time with two minutes' notice: checkpoint long jobs, handle the interruption warning, and diversify instance types and AZs (or keep an on-demand base). An instance that vanishes without an application error is a classic Spot interruption.",
+   "topics": [
+    "EC2 Spot",
+    "Batch computing"
+   ],
+   "near": {
+    "fn_out_of_memory": "There is no OOM in the logs; the instance is terminated by EC2 itself."
+   }
+  },
+  {
+   "id": "cl-0035",
+   "dx": "pe_no_record",
+   "from": "Payments platform",
+   "subj": "Key Vault behind private endpoint refuses our app: 'not via an approved private link'",
+   "body": "We added a private endpoint for kv-payments-prod with a script yesterday and turned off public access. The endpoint shows Approved and the privatelink zone is linked to our VNet, same as for our other vaults. But the app is now refused. The other vaults work.",
+   "c": {
+    "error": "Status: 403 (Forbidden)\nErrorCode: Forbidden\nMessage: Public network access is disabled and request is not from a trusted service nor via an approved private link.\nInnerError: {\"code\": \"ForbiddenByConnection\"}",
+    "dns": "From vm-pay01 (vnet-payments):\n$ nslookup kv-payments-prod.vault.azure.net\nName:    azkms-prod-weu-b.westeurope.cloudapp.azure.com\nAddress: 203.0.113.120\nAliases: kv-payments-prod.vault.azure.net\n         kv-payments-prod.privatelink.vaultcore.azure.net\n         data-prod-weu.vaultcore.azure.net\n\n$ nslookup kv-orders-prod.vault.azure.net  ->  10.12.5.6 (kv-orders-prod.privatelink.vaultcore.azure.net)",
+    "config": "$ az network private-dns record-set a list -g rg-dns -z privatelink.vaultcore.azure.net --query \"[].name\"\n[\"kv-orders-prod\", \"kv-shared-prod\"]\n$ az network private-endpoint dns-zone-group list -g rg-payments --endpoint-name pe-kv-payments\n[]\nPrivate endpoint pe-kv-payments: NIC IP 10.12.5.9, connection state Approved.\nZone privatelink.vaultcore.azure.net links: vnet-payments, vnet-orders, vnet-hub.",
+    "iam": "App identity has Key Vault Secrets User on kv-payments-prod.",
+    "change": "\"The script was az network private-endpoint create ... and nothing else. The portal wizard did the other vaults.\""
+   },
+   "key": [
+    "dns",
+    "config"
+   ],
+   "why": "The private endpoint exists, but no A record for kv-payments-prod was ever created in the privatelink zone, because the script didn't add a DNS zone group, which is what the portal does for you. The name falls through to public DNS and the vault, with public access disabled, rejects the request as not coming over Private Link.",
+   "lesson": "A private endpoint needs three parts: the endpoint, a private DNS zone linked to the client's VNet, and an A record in that zone (best managed by a DNS zone group). If one vault works and its neighbour doesn't, compare the records in the zone.",
+   "topics": [
+    "Azure Private Link",
+    "Azure Key Vault"
+   ],
+   "near": {
+    "pe_zone_not_linked": "The zone is linked to vnet-payments and the other vaults resolve privately. What's missing inside the zone?",
+    "kv_firewall": "Inner error ForbiddenByConnection: the vault rejects public traffic. The question is why this name resolves publicly."
+   }
+  },
+  {
+   "id": "cl-0036",
+   "dx": "slot_setting_swap",
+   "from": "Customer support lead",
+   "subj": "Customers see test orders and their real orders are missing",
+   "body": "Since about 11:00 the customer portal shows weird orders like 'TEST ORDER PLEASE IGNORE' and real customers say their order history is empty. The dev team did a release at 10:55 with the usual staging-to-production button, same as always.",
+   "c": {
+    "config": "$ az webapp config connection-string list -g rg-portal -n app-portal --slot staging -o table\nName      Type       SlotSetting   Value\nOrdersDb  SQLAzure   False         Server=tcp:sql-portal.database.windows.net;Database=orders-staging;...\n$ az webapp config connection-string list -g rg-portal -n app-portal -o table\nName      Type       SlotSetting   Value\nOrdersDb  SQLAzure   False         Server=tcp:sql-portal.database.windows.net;Database=orders-staging;...",
+    "activity": "10:55  Microsoft.Web/sites/slots/slotsswap/action  Succeeded  Caller: devops-sp\n10:41  Microsoft.Web/sites/slots/config/write (staging connection strings)  Succeeded  Caller: dev.lena@corp.example",
+    "change": "\"Lena recreated the staging slot's settings by hand this morning after messing them up. Previously the DB connection string was ticked as 'Deployment slot setting'.\"",
+    "metrics": "orders-prod DB: zero connections since 10:55. orders-staging DB: connections jumped from 2 to 140.",
+    "others": "\"Only the portal. The mobile API (separate app) shows the right orders.\""
+   },
+   "key": [
+    "config",
+    "activity",
+    "metrics"
+   ],
+   "why": "Settings not marked as deployment slot settings move with the app during a swap. When the staging connection string was recreated without the 'slot setting' flag, the swap carried the staging database string into production, so the live site now reads and writes the staging database.",
+   "lesson": "Anything environment-specific (database strings, keys, feature flags) must be a sticky slot setting, or it travels with the code on swap. After a swap, verify production settings rather than assuming they stayed put.",
+   "topics": [
+    "Azure App Service",
+    "Deployment slots"
+   ],
+   "near": {
+    "sql_firewall": "The app connects to a database successfully, just the wrong one."
+   }
+  },
+  {
+   "id": "cl-0037",
+   "dx": "peering_not_transitive",
+   "from": "Omar, Integration team",
+   "subj": "ERP VNet can't reach the reporting VNet",
+   "body": "Both vnet-erp and vnet-reporting are peered to vnet-core and both can reach the shared services in it. But the ERP export job can't connect to the reporting database in the other VNet. The architects said the star design means everything can talk through the middle.",
+   "c": {
+    "routes": "$ az network nic show-effective-route-table -n vm-erp01-nic -g rg-erp -o table\nSource    State   Address Prefix   Next Hop Type\nDefault   Active  10.61.0.0/16     VnetLocal\nDefault   Active  10.60.0.0/16     VNetPeering\nDefault   Active  0.0.0.0/0        Internet\n(no route for 10.62.0.0/16 (vnet-reporting))",
+    "config": "Peerings: vnet-erp <-> vnet-hub (Connected), vnet-reporting <-> vnet-hub (Connected). No vnet-erp <-> vnet-reporting peering. No route tables on the spoke subnets. Hub has Azure Firewall fw-hub (10.60.1.4) but no spoke UDRs point to it.",
+    "nsg": "nsg-snet-erp: outbound to 10.62.0.0/16 TCP 1433 allowed. nsg-snet-reporting: inbound from 10.61.0.0/16 TCP 1433 allowed.",
+    "error": "Test-NetConnection 10.62.2.10 -Port 1433\nTcpTestSucceeded : False\nWARNING: TCP connect to 10.62.2.10:1433 failed",
+    "others": "\"Both spokes can reach the hub's DNS and jump servers.\""
+   },
+   "key": [
+    "routes",
+    "config"
+   ],
+   "why": "VNet peering is not transitive: being peered to the same hub doesn't connect two spokes. vm-erp01 has no route to 10.62.0.0/16 at all, so the traffic falls into the default internet route and goes nowhere. Spoke-to-spoke traffic needs UDRs via the hub firewall/NVA, Virtual WAN, or a direct peering.",
+   "lesson": "Peering only connects the two VNets in the pair. Hub-and-spoke designs need explicit routing through the hub (UDR to a firewall/NVA, or Azure Virtual Network Manager / Virtual WAN). Check effective routes for the destination prefix before you blame NSGs.",
+   "topics": [
+    "Azure VNet peering",
+    "Hub-and-spoke"
+   ],
+   "near": {
+    "nsg_deny": "Both NSGs allow the flow. The source NIC has no route to the destination at all.",
+    "udr_wrong_hop": "There are no route tables on the spokes: the problem is a missing route, not a wrong next hop."
+   }
+  },
+  {
+   "id": "cl-0038",
+   "dx": "nat_processing_cost",
+   "from": "Hannah, FinOps",
+   "subj": "Why is 'EC2-Other' bigger than our actual servers now?",
+   "body": "Since the data lake ingestion went live in October, one line on the AWS invoice tripled. The data team says their jobs only talk to S3 in the same region, which should be free. Is AWS overcharging us?",
+   "c": {
+    "cost": {
+     "table": {
+      "columns": [
+       "Usage type",
+       "Sep",
+       "Oct",
+       "Nov"
+      ],
+      "rows": [
+       [
+        "EUW1-NatGateway-Bytes",
+        "$390",
+        "$4,210",
+        "$6,880"
+       ],
+       [
+        "EUW1-NatGateway-Hours",
+        "$99",
+        "$99",
+        "$99"
+       ],
+       [
+        "EUW1-DataTransfer-Out-Bytes",
+        "$140",
+        "$150",
+        "$145"
+       ],
+       [
+        "EUW1-EBS:VolumeUsage.gp3",
+        "$1,020",
+        "$1,040",
+        "$1,030"
+       ]
+      ]
+     },
+     "note": "Cost Explorer, service EC2-Other, grouped by usage type."
+    },
+    "routes": "rtb-ingest-private (EMR and ingestion subnets):\nDestination     Target\n10.40.0.0/16    local\n0.0.0.0/0       nat-0b1c2d3e4f5a6b7c8\n(no pl-... prefix list routes; no VPC endpoints in vpc-ingest)",
+    "metrics": "VPC flow logs via nat-0b1c2d3e4f5a6b7c8, top destinations in November: 198.51.100.x / 203.0.113.x ranges in com.amazonaws.eu-west-1.s3 prefix list = 96% of bytes (~140 TB).",
+    "change": "\"October: new EMR ingestion cluster in vpc-ingest, private subnets only, reading and writing about 4-5 TB a day to S3.\"",
+    "others": "\"vpc-prod has the same NAT setup but its bill didn't move.\""
+   },
+   "key": [
+    "cost",
+    "routes",
+    "metrics"
+   ],
+   "why": "The ingestion cluster reaches S3 through the NAT gateway because vpc-ingest has no S3 gateway endpoint. S3 transfer in the same region is free, but every gigabyte through a NAT gateway is billed as NAT data processing, so 140 TB of S3 traffic became NatGateway-Bytes.",
+   "lesson": "Give private subnets an S3 (and DynamoDB) gateway endpoint: it's free and takes bulk AWS traffic off the NAT gateway. When NatGateway-Bytes spikes, flow logs grouped by destination tell you which service the bytes go to.",
+   "topics": [
+    "AWS cost",
+    "VPC endpoints"
+   ],
+   "near": {
+    "data_transfer_cost": "Data transfer out is flat. The new charge is NAT gateway processing of traffic that never leaves the region."
+   }
+  },
+  {
+   "id": "cl-0039",
+   "dx": "bucket_policy_deny",
+   "from": "Daniel, Data engineering",
+   "subj": "New Python uploader gets AccessDenied, the old shell script works",
+   "body": "I rewrote our nightly shell upload in Python (boto3 upload_file). Same IAM role, same bucket, same keys prefix. The Python version gets AccessDenied on every file; if I run the old aws s3 cp script right after, it works.",
+   "c": {
+    "error": "boto3.exceptions.S3UploadFailedError: Failed to upload exports/2026-12-06.csv to acme-secure-exports/exports/2026-12-06.csv: An error occurred (AccessDenied) when calling the PutObject operation: User: arn:aws:sts::123456789012:assumed-role/export-uploader/i-0f1e2d3c4b5a69788 is not authorized to perform: s3:PutObject on resource: \"arn:aws:s3:::acme-secure-exports/exports/2026-12-06.csv\" with an explicit deny in a resource-based policy",
+    "respol": "Bucket policy acme-secure-exports:\n{ \"Sid\": \"DenyNonKmsUploads\", \"Effect\": \"Deny\", \"Principal\": \"*\",\n  \"Action\": \"s3:PutObject\", \"Resource\": \"arn:aws:s3:::acme-secure-exports/*\",\n  \"Condition\": {\"StringNotEquals\": {\"s3:x-amz-server-side-encryption\": \"aws:kms\"}} }",
+    "config": "Old script: aws s3 cp \"$f\" s3://acme-secure-exports/exports/ --sse aws:kms\nNew script: s3.upload_file(path, 'acme-secure-exports', key)   # no ExtraArgs",
+    "iam": "export-uploader: Allow s3:PutObject on acme-secure-exports/exports/*, kms:GenerateDataKey on the bucket key. Unchanged.",
+    "policy": "No SCP statements mention S3."
+   },
+   "key": [
+    "error",
+    "respol",
+    "config"
+   ],
+   "why": "The bucket policy explicitly denies any PutObject that doesn't send the x-amz-server-side-encryption: aws:kms header. The old script sets it with --sse aws:kms; the new upload_file call doesn't, so the condition matches and the explicit deny wins over the role's Allow.",
+   "lesson": "'explicit deny in a resource-based policy' = read the bucket (or key) policy's Deny statements and their conditions, then compare what the failing and working clients actually send. An explicit deny always beats an allow.",
+   "topics": [
+    "Amazon S3",
+    "Bucket policies"
+   ],
+   "near": {
+    "iam_action_missing": "The role allows PutObject, and the error says explicit deny in a resource-based policy.",
+    "kms_key_policy": "The request never reaches KMS: it is denied for not asking for KMS encryption."
+   }
+  },
+  {
+   "id": "cl-0040",
+   "dx": "log_ingestion_cost",
+   "from": "Finance controller",
+   "subj": "Azure Monitor line on the December forecast is 5x normal",
+   "body": "Cost alert: one Azure Monitor meter is forecast at 5 times its usual monthly amount. Nobody added new servers or apps as far as I know. Can someone explain before I have to explain it to the CFO?",
+   "c": {
+    "cost": "Cost analysis, grouped by meter, last 30 days:\nAnalytics Logs Data Ingestion   1,920 GB   (previous month: 380 GB)\nVirtual Machines                   unchanged\nStorage                            unchanged",
+    "metrics": "Usage | where TimeGenerated > ago(30d) | where IsBillable | summarize GB = sum(Quantity) / 1000 by DataType | top 3 by GB\nDataType           GB\nAppTraces          1,486\nContainerLogV2       241\nPerf                 105\n\nAppTraces volume per day: ~4 GB until 2026-11-14, ~63 GB/day since.",
+    "change": "\"On 14 November, during the checkout incident, we set the log level to Debug on checkout-api so we could see more. I think it's still on.\"",
+    "config": "checkout-api app settings: Logging__LogLevel__Default = Debug; Application Insights sampling disabled.",
+    "others": "\"VM count and AKS node count are the same as last month.\""
+   },
+   "key": [
+    "metrics",
+    "change",
+    "config"
+   ],
+   "why": "Debug logging enabled during an incident was never switched back. With sampling off, checkout-api now sends about 15 times more trace data into the workspace, and Log Analytics bills per GB ingested.",
+   "lesson": "Log ingestion is billed by volume. When the bill jumps, run the Usage table by DataType (or CloudWatch IncomingBytes by log group) to find the source. Make temporary debug logging expire, and use sampling or table plans for noisy sources.",
+   "topics": [
+    "Azure Monitor",
+    "FinOps"
+   ],
+   "near": {
+    "nonprod_left_running": "Infrastructure is unchanged. The growth is in data ingested, not resources running."
+   }
+  },
+  {
+   "id": "cl-0041",
+   "dx": "lambda_timeout",
+   "from": "Marketing ops",
+   "subj": "Thumbnails missing for the new campaign photos",
+   "body": "Product pages show grey boxes instead of thumbnails for everything we uploaded this week. Older products are fine. The photographer switched to a new camera if that matters. Uploads themselves work: the originals are in the bucket.",
+   "c": {
+    "error": "REPORT RequestId: 3e1a... Duration: 3000.00 ms Billed Duration: 3000 ms Memory Size: 1024 MB Max Memory Used: 412 MB Status: timeout\n2026-12-05T09:12:44.118Z 3e1a... Task timed out after 3.00 seconds",
+    "config": "$ aws lambda get-function-configuration --function-name make-thumbnail --query '[Timeout,MemorySize,VpcConfig.SubnetIds]'\n[3, 1024, []]",
+    "metrics": "make-thumbnail Duration: p50 0.9 s for October uploads (12 MP, ~4 MB). This week's uploads (45 MP, ~28 MB): every invocation hits 3000 ms. Errors = invocations for those files. Throttles 0.",
+    "change": "\"New camera on Monday. Higher resolution files.\"",
+    "iam": "make-thumbnail role: s3:GetObject on product-originals/*, s3:PutObject on product-thumbs/*. Requests for small test images succeed end to end."
+   },
+   "key": [
+    "error",
+    "config",
+    "metrics"
+   ],
+   "why": "The function still has the 3-second default timeout. Bigger photos take longer to download and resize than that, so Lambda kills each invocation at 3.00 s. Memory use is well under the limit and the function isn't in a VPC, so it is not an OOM or a network problem.",
+   "lesson": "Set the timeout from measured duration with headroom; never leave the 3 s default for work that grows with input size. 'Status: timeout' with memory to spare and small inputs succeeding points at the timeout, not the code or the network.",
+   "topics": [
+    "AWS Lambda"
+   ],
+   "near": {
+    "fn_out_of_memory": "Max memory used is 412 of 1024 MB. The report line says timeout.",
+    "no_nat_gateway": "The function has no VPC config and small images work end to end."
+   }
+  },
+  {
+   "id": "cl-0042",
+   "dx": "kv_firewall",
+   "from": "Web team",
+   "subj": "Site down after the App Service upgrade: can't load secrets at startup",
+   "body": "Friday afternoon we moved the plan from Standard S2 to Premium v3 for better performance. Since then web-portal crashes on startup because Key Vault references can't resolve. The managed identity and its role haven't been touched.",
+   "c": {
+    "error": "Key Vault reference status: AccessToKeyVaultDenied\nApp log: Azure.RequestFailedException: Client address is not authorized and caller is not a trusted service.\nClient address: 203.0.113.61\nCaller: appid=4f5a6b7c-...;oid=9d0e1f2a-...\nVault: kv-portal-prod;location=westeurope\nStatus: 403 (Forbidden)  ErrorCode: Forbidden  InnerError: ForbiddenByFirewall",
+    "config": "$ az keyvault show -n kv-portal-prod --query properties.networkAcls\n{ \"defaultAction\": \"Deny\", \"bypass\": \"AzureServices\",\n  \"ipRules\": [ {\"value\": \"203.0.113.10/32\"}, {\"value\": \"203.0.113.11/32\"}, {\"value\": \"203.0.113.12/32\"} ],\n  \"virtualNetworkRules\": [] }\n$ az webapp show -n web-portal -g rg-portal --query outboundIpAddresses\n\"203.0.113.61,203.0.113.62,203.0.113.63\"",
+    "iam": "web-portal system-assigned identity: Key Vault Secrets User on kv-portal-prod. Vault uses the RBAC permission model.",
+    "change": "\"Plan rg-portal/asp-portal scaled up S2 -> P1v3 on Friday 15:20.\"",
+    "health": "Service Health: no Key Vault or App Service incidents in West Europe."
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "The vault only allows three public IPs, which were the app's old outbound addresses. Moving to the Premium v3 tier put the app on different infrastructure with new outbound IPs, so the vault firewall now rejects it (ForbiddenByFirewall) even though the identity is authorized.",
+   "lesson": "IP allowlists for PaaS-to-PaaS traffic are fragile: App Service outbound IPs can change when you change tier. Prefer VNet integration with a private endpoint or service endpoint. ForbiddenByFirewall shows the client address the vault actually saw.",
+   "topics": [
+    "Azure Key Vault",
+    "App Service networking"
+   ],
+   "near": {
+    "kv_rbac_vs_policy": "The inner error is ForbiddenByFirewall, and the role assignment is intact.",
+    "mi_not_enabled": "The error shows the caller's appid and oid, so the identity signed in fine."
+   }
+  },
+  {
+   "id": "cl-0043",
+   "dx": "ec2_status_check",
+   "from": "Monitoring (CloudWatch alarm)",
+   "subj": "ALARM: files-01 not responding after maintenance reboot",
+   "body": "files-01 didn't come back after last night's patch window. SSH times out, SSM shows it as offline. The team moved it from t2.large to t3.large during the same window to save money.",
+   "c": {
+    "metrics": "StatusCheckFailed_System: 0\nStatusCheckFailed_Instance: 1 since 01:12\n$ aws ec2 describe-instance-status --instance-ids i-0f11e5aa22bb33cc4 --query 'InstanceStatuses[0].[SystemStatus.Status,InstanceStatus.Details[0]]'\n[\"ok\", {\"Name\": \"reachability\", \"Status\": \"failed\"}]",
+    "error": "aws ec2 get-console-output --latest (tail):\n[  OK  ] Reached target Local File Systems (Pre).\n[ TIME ] Timed out waiting for device dev-xvdf.device.\n[DEPEND] Dependency failed for /data.\n[DEPEND] Dependency failed for Local File Systems.\nYou are in emergency mode. After logging in, type \"journalctl -xb\" to view system logs...",
+    "config": "/etc/fstab (from the snapshot of the root volume):\nUUID=3b1c... /      xfs  defaults        0 0\n/dev/xvdf    /data  xfs  defaults        0 2\nt3 instances are Nitro: EBS volumes appear as /dev/nvme0n1, /dev/nvme1n1.",
+    "nsg": "sg-files: 22 from 10.0.0.0/8, 445 from 10.0.0.0/8. Unchanged.",
+    "health": "AWS Health: no scheduled events or hardware issues for i-0f11e5aa22bb33cc4."
+   },
+   "key": [
+    "metrics",
+    "error",
+    "config"
+   ],
+   "why": "The system status check passes (AWS hardware is fine) but the instance check fails: the guest OS is stuck in emergency mode. On the Nitro-based t3 the data volume shows up as an NVMe device, so the hard-coded /dev/xvdf in fstab never appears and the mount without 'nofail' blocks boot.",
+   "lesson": "System status check failed = AWS's side (stop/start moves the host); instance status check failed = your OS (boot, fstab, kernel, network config). Use the console output or screenshot, and mount by UUID with nofail.",
+   "topics": [
+    "Amazon EC2",
+    "Linux boot"
+   ],
+   "near": {
+    "sg_missing_rule": "The security group is unchanged and the instance isn't even booted far enough to answer."
+   }
+  },
+  {
+   "id": "cl-0044",
+   "dx": "vpc_dns_attrs",
+   "from": "SRE on-call",
+   "subj": "Internal names stopped resolving in prod right after a Terraform apply",
+   "body": "After this morning's infra apply (just a VPC module version bump, 'no functional change'), services in vpc-prod can't resolve *.internal.corp.example any more. Public names resolve fine. The hosted zone wasn't touched.",
+   "c": {
+    "dns": "From app-04 in vpc-prod:\n$ dig +short api.internal.corp.example\n(no answer)\n$ dig api.internal.corp.example | grep status\n;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 5512\n$ dig +short www.example.com\n192.0.2.80",
+    "config": "$ aws route53 get-hosted-zone --id Z0123456789ABCDEFGHIJ --query VPCs\n[ {\"VPCRegion\": \"eu-west-1\", \"VPCId\": \"vpc-0prod1111aaaa2222\"} ]\n$ aws ec2 describe-vpc-attribute --vpc-id vpc-0prod1111aaaa2222 --attribute enableDnsHostnames\n{ \"EnableDnsHostnames\": {\"Value\": false} }",
+    "activity": "CloudTrail 08:41: eventName ModifyVpcAttribute, requestParameters {\"vpcId\": \"vpc-0prod1111aaaa2222\", \"enableDnsHostnames\": {\"value\": false}}, userIdentity assumed-role/terraform-apply",
+    "change": "\"VPC module bumped from v4 to v5. The plan showed 'enable_dns_hostnames: true -> false' but we thought it was cosmetic.\"",
+    "nsg": "Security groups and NACLs unchanged. Connections by IP between services work."
+   },
+   "key": [
+    "config",
+    "activity"
+   ],
+   "why": "The module upgrade changed the default and Terraform set enableDnsHostnames to false on vpc-prod. Private hosted zones only resolve in a VPC where both enableDnsSupport and enableDnsHostnames are true, so the zone is still associated but no longer answers.",
+   "lesson": "Private hosted zones (and interface endpoint private DNS) need both VPC DNS attributes enabled. Read Terraform plans for attribute flips on shared network resources: 'cosmetic' default changes can take out name resolution.",
+   "topics": [
+    "Route 53",
+    "Terraform"
+   ],
+   "near": {
+    "r53_zone_not_assoc": "The zone is still associated with vpc-prod. Look at what the apply changed on the VPC itself."
+   }
+  },
+  {
+   "id": "cl-0045",
+   "dx": "cosmos_ru_429",
+   "from": "Mobile app backend",
+   "subj": "Leaderboard endpoint returns errors every evening",
+   "body": "Between 19:00 and 22:00 the game leaderboard API returns errors to about 30% of players. Daytime it's fine. We added a 'friends ranking' feature last sprint. The App Service instances are barely working.",
+   "c": {
+    "error": "Microsoft.Azure.Cosmos.CosmosException : Response status code does not indicate success: TooManyRequests (429); Substatus: 3200; ActivityId: 1c2d...; Reason: (Message: Request rate is large. More Request Units may be needed, so no changes were made. Please retry this request later.)",
+    "metrics": "Cosmos DB account cosmos-game, container 'scores':\nNormalized RU Consumption: 100% from 19:05 to 21:50\nTotal Requests by status code: 429 = 31% in that window\nRU per 'friends ranking' query: ~2,900 RU (cross-partition, partition key /playerId)",
+    "config": "Container 'scores': provisioned throughput 4,000 RU/s manual (autoscale off). Partition key /playerId.",
+    "change": "\"Sprint 48 shipped the friends ranking: a query over all friends' scores with ORDER BY score DESC.\"",
+    "quota": "Account throughput limit and storage far from any limit; RU/s is what we provisioned."
+   },
+   "key": [
+    "error",
+    "metrics"
+   ],
+   "why": "Each friends-ranking call is an expensive cross-partition query (~2,900 RU). At evening peak those queries use up the container's 4,000 RU/s, and Cosmos DB rejects further requests with 429 (substatus 3200) until the next second's budget.",
+   "lesson": "Cosmos DB 429 with substatus 3200 means you spent your provisioned RU/s. Look at RU per request, not just request count: fix expensive queries (partition key, indexing), then size throughput or use autoscale. Clients should honour the retry-after header.",
+   "topics": [
+    "Azure Cosmos DB",
+    "Throughput"
+   ],
+   "near": {
+    "plan_saturated": "The app instances are idle. The 429 comes from the database's RU budget."
    }
   }
  ]
