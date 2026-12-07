@@ -46,7 +46,7 @@
   "title": "Virtualization & Storage",
   "blurb": "Clusters that won't cluster. vSphere and Hyper-V hosts, SAN paths, datastores, snapshots and the backup that ran all night.",
   "file": "virtualization.json",
-  "cases": 45
+  "cases": 75
  },
  {
   "id": "kubernetes",

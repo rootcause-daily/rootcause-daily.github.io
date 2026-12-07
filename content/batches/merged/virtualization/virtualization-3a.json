@@ -1,0 +1,396 @@
+{
+ "pack": "virtualization",
+ "cases": [
+  {
+   "dx": "power_policy",
+   "from": "Trading desk support",
+   "subj": "Price feed latency spikes on the new hosts only",
+   "body": "Our market-data handlers moved to the new ESXi hosts esx51-54 last week and tail latency doubled, even though the hosts are mostly idle. On the old hosts the same VMs were fine.",
+   "c": {
+    "perf": "esxtop CPU view, esx52 header:\n  PCPU USED(%): 21 18 24 19 ... AVG: 20\n  PCPU UTIL(%): 37 33 41 35 ... AVG: 36\n  (USED well below UTIL: cores running below nominal frequency)\nFEED01: %RDY 0.8 per vCPU, %CSTP 0.0, %MLMTD 0.0",
+    "events": "esx52 > Configure > Hardware > Power Management:\n  Technology: ACPI P-states, ACPI C-states\n  Active policy: Balanced\nOld hosts esx31-36: BIOS power profile 'Maximum Performance' (ESXi shows 'Not supported').",
+    "change": "\"New hosts deployed with the vendor's default BIOS settings.\"",
+    "vmcfg": "FEED01: 4 vCPU, 8 GB, no limits; Latency Sensitivity: Normal.",
+    "array": "Datastore latency under 1 ms."
+   },
+   "key": [
+    "perf",
+    "events"
+   ],
+   "why": "The new hosts let ESXi manage power with the Balanced policy, so idle-ish cores drop into deep C-states and lower P-states. PCPU USED much lower than UTIL shows the cores running below nominal clock, and each wake-up adds latency. There's no contention (ready, co-stop and limits are all near zero). Set the BIOS/ESXi policy to High Performance for latency-sensitive workloads.",
+   "lesson": "Latency-sensitive VMs slower on idle hosts: check host power management. In esxtop, PCPU %USED well below %UTIL means the cores are clocked down.",
+   "topics": [
+    "vSphere",
+    "CPU scheduling"
+   ],
+   "near": {
+    "cpu_overcommit": "Ready time is under 1%. The hosts are idle, so what is slowing the cores?"
+   }
+  },
+  {
+   "dx": "numa_misaligned",
+   "from": "Olga, Analytics",
+   "subj": "Big analytics VM slower than the smaller one it replaced",
+   "body": "We replaced ANALYTICS01 (12 vCPU) with ANALYTICS02 (20 vCPU, 384 GB) on the same host model. Memory-heavy queries are about 30% slower on the bigger VM. The host is not busy.",
+   "c": {
+    "vmcfg": "ANALYTICS02: 20 vCPU (20 sockets x 1 core), 384 GB. CPU Hot Plug: Enabled. Memory Hot Plug: Enabled.\nHost: 2 sockets x 16 cores, 2 x 384 GB (one NUMA node per socket).",
+    "perf": "esxtop memory view (NUMA fields), esx18:\n  NAME          NHN   NMIG  NRMEM(MB)  NLMEM(MB)  N%L\n  ANALYTICS02   0,1     14     176640     216576    55\n  ANALYTICS01     0      0          0      98304   100\n%RDY 1.2 per vCPU, %CSTP 0.3.",
+    "guestlog": "Inside ANALYTICS02: numactl --hardware -> available: 1 nodes (0). node 0 size: 386048 MB.",
+    "change": "\"Built from the 'flexible' template so we could add CPUs later without downtime.\"",
+    "array": "Storage latency normal; the queries are in-memory."
+   },
+   "key": [
+    "vmcfg",
+    "guestlog",
+    "perf"
+   ],
+   "why": "With CPU Hot Add enabled, ESXi doesn't expose a virtual NUMA topology, so the 20-vCPU guest thinks it has one flat memory node. The VM spans both physical sockets and only 55% of its memory accesses are local (N%L); the rest cross the socket interconnect. Disable CPU hot add so vNUMA is presented, and size the VM sensibly against the host's NUMA nodes.",
+   "lesson": "For VMs wider than one NUMA node, the guest must see vNUMA. CPU Hot Add disables vNUMA; low N%L in esxtop shows memory being accessed remotely.",
+   "topics": [
+    "vSphere",
+    "NUMA"
+   ],
+   "near": {
+    "wide_vm_costop": "Co-stop is near zero. Look at where the memory lives."
+   }
+  },
+  {
+   "dx": "resource_pool_shares",
+   "from": "Production app owner",
+   "subj": "Production VMs lose to test VMs whenever the cluster is busy",
+   "body": "When cluster CL-SHARED gets busy, our production VMs crawl but the handful of test VMs stay snappy. Isn't production supposed to come first? We put it in its own pool for exactly that reason.",
+   "c": {
+    "cluster": "Resource pools on CL-SHARED (both created by 'New Resource Pool' defaults):\n  Production  CPU shares: Normal (4000)  VMs: 64 (180 vCPU)\n  Test        CPU shares: Normal (4000)  VMs: 6  (12 vCPU)\nNo reservations or limits on either pool.",
+    "perf": "esxtop during busy period (per vCPU): PRD VMs %RDY 12-18%, Test VMs %RDY 1-2%. Cluster CPU 92% used.",
+    "vmcfg": "PRD-APP14: 4 vCPU, no limit, shares Normal.",
+    "change": "\"We created the Production and Test pools last quarter to 'organise things'.\"",
+    "array": "No storage latency issues."
+   },
+   "key": [
+    "cluster",
+    "perf"
+   ],
+   "why": "Shares are divided between sibling pools first, then among the VMs inside. Both pools have equal shares, so under contention the 6 test VMs split half the CPU entitlement while 64 production VMs split the other half. Production per-VM priority ends up far lower than test. Use folders for organisation, or set pool shares in proportion to their contents.",
+   "lesson": "Resource pools aren't folders. Shares are relative between siblings, so a big pool with the same share value as a small one gives each of its VMs less. Recheck pool shares as VM counts change.",
+   "topics": [
+    "vSphere",
+    "Resource management"
+   ],
+   "near": {
+    "cpu_overcommit": "The cluster is busy, but why do test VMs win and production lose?"
+   }
+  },
+  {
+   "dx": "guest_app_cpu",
+   "from": "Hyper-V admin",
+   "subj": "Print server pegged at 100%, adding vCPUs didn't help",
+   "body": "PRINT02 on HV05 sits at 100% CPU since Monday's driver rollout. I bumped it from 2 to 4 vCPUs and it's still pegged. Is the host starving it?",
+   "c": {
+    "perf": "HV05 perfmon: Hyper-V Hypervisor Logical Processor(_Total)\\% Total Run Time 28%.\nHyper-V Hypervisor Virtual Processor(PRINT02:Hv VP 0..3)\\% Guest Run Time 97-99% each.",
+    "vmcfg": "PS> Get-VMProcessor -VMName PRINT02 | fl Count, Maximum, Reserve\nCount   : 4\nMaximum : 100\nReserve : 0",
+    "guestlog": "Task Manager on PRINT02: PrintIsolationHost.exe 96% CPU (4 instances), started Monday 09:14. System log: Event 372 PrintService: 'The document ... failed to print' repeating every few seconds for the same queue.",
+    "change": "\"New universal print driver v5.2 rolled out to all queues Monday morning.\"",
+    "scope": "\"Other VMs on HV05 are fine.\""
+   },
+   "key": [
+    "guestlog",
+    "perf",
+    "vmcfg"
+   ],
+   "why": "The host is 72% idle and the VM has no CPU cap, so Hyper-V is giving PRINT02 all the CPU it asks for. The CPU is being burned by print driver isolation processes stuck retrying jobs since the new driver went in. More vCPUs just gave them more to burn. Roll back or fix the print driver and clear the stuck jobs.",
+   "lesson": "If a VM is busy inside and the host is idle with no limits, the problem is inside the guest. Find the process in the guest before resizing the VM.",
+   "topics": [
+    "Hyper-V",
+    "Windows"
+   ],
+   "near": {
+    "cpu_limit": "Maximum is 100% here. The VM is getting the CPU, so who is using it?"
+   }
+  },
+  {
+   "dx": "mem_reservation",
+   "from": "Finance IT",
+   "subj": "New budgeting VM refuses to power on",
+   "body": "BUDGET03 was just deployed from the finance template and won't power on. The host it's on has over 200 GB free. The template worked fine for BUDGET01 and 02.",
+   "c": {
+    "events": "Power On BUDGET03 failed:\n  The available Memory resources in the parent resource pool are insufficient for the operation.",
+    "cluster": "Resource pool 'Finance': Memory reservation 96 GB, Expandable reservation: off, Limit: unlimited.\n  Reserved by running VMs: 64 GB (BUDGET01 32 GB, BUDGET02 32 GB) + 8 GB (FIN-DB) + overhead.\nHA admission control: enabled, current failover capacity 41% (target 25%).",
+    "vmcfg": "BUDGET03: 32 GB RAM, Memory reservation 32 GB (from template).",
+    "change": "\"Pool was created by the finance chargeback project with a fixed 96 GB.\"",
+    "perf": "Host and cluster memory under 50% consumed."
+   },
+   "key": [
+    "events",
+    "cluster",
+    "vmcfg"
+   ],
+   "why": "The Finance pool has a fixed 96 GB reservation and can't borrow from its parent. Running VMs have already claimed over 72 GB of it, so BUDGET03's 32 GB reservation can't be satisfied and the power-on fails, regardless of free host memory. HA admission control has plenty of headroom, so it isn't the blocker. Enlarge the pool reservation, enable expandable reservation, or lower the VM reservation.",
+   "lesson": "'Insufficient resources in the parent resource pool' is about reservations against a pool, not free RAM. Compare the pool's reservation with what its VMs have reserved.",
+   "topics": [
+    "vSphere",
+    "Resource management"
+   ],
+   "near": {
+    "admission_control": "HA failover capacity is fine. Which object's reservation is exhausted?"
+   }
+  },
+  {
+   "dx": "guest_mem_leak",
+   "from": "Service desk",
+   "subj": "Reporting server needs a reboot every Friday",
+   "body": "Every Thursday or Friday REPORT07 (Hyper-V) becomes unusable and we reboot it, then it's fine for a week. Can we just give it more memory?",
+   "c": {
+    "guestlog": "REPORT07 System log, Resource-Exhaustion-Detector Event 2004:\n  Windows successfully diagnosed a low virtual memory condition. The following programs consumed the most virtual memory: ReportSvc.exe (4120) consumed 14812344320 bytes, sqlwriter.exe (2208) consumed 41234432 bytes...\nPerfmon: Process(ReportSvc)\\Private Bytes rises ~1.9 GB per day from restart, never falls, even overnight with no reports running.",
+    "vmcfg": "REPORT07: static memory 16 GB (Dynamic Memory off), 4 virtual processors.",
+    "perf": "Host HV09: 140 GB free, no memory pressure. Get-VM REPORT07: MemoryAssigned 16 GB, Status Operating normally.",
+    "change": "\"Reporting product upgraded to 9.4 in September; the weekly reboots started soon after.\"",
+    "scope": "\"Only REPORT07; it's the only server running ReportSvc.\""
+   },
+   "key": [
+    "guestlog"
+   ],
+   "why": "One process's private memory grows steadily, ~1.9 GB a day, even when idle, until the guest runs out of memory around day 7. The host has plenty free and the VM has fixed memory with no ceiling below what's configured. It's an application leak (likely in the 9.4 upgrade). More RAM only stretches the interval; report it to the vendor and schedule a service restart meanwhile.",
+   "lesson": "Memory that only ever rises, even when idle, and resets on restart is a leak. Find the process with Private Bytes / Event 2004 before adding RAM to the VM.",
+   "topics": [
+    "Hyper-V",
+    "Windows"
+   ],
+   "near": {
+    "dynamic_memory": "Dynamic Memory is off and the VM has its full allocation. Who is consuming it?"
+   }
+  },
+  {
+   "dx": "iscsi_port_binding",
+   "from": "Storage team",
+   "subj": "iSCSI array shows half the expected sessions from esx70-72",
+   "body": "Our array dashboard shows only 2 sessions per volume from the new hosts esx70-72 instead of 4 like the rest of the cluster, and all their traffic lands on one array NIC per controller. The hosts don't report any errors.",
+   "c": {
+    "paths": "[root@esx70:~] esxcli iscsi networkportal list\n(no output)\nesxcli storage core path list -d naa.6589cfc0000004a1...: 2 paths (vmhba64:C0:T0:L3, vmhba64:C0:T1:L3), both active.\nesx61 (older host): 4 paths per device, vmhba64:C0..C1:T0..T1.",
+    "vnet": "esx70 vSwitch3 'iSCSI': vmk2 10.40.8.70 (active: vmnic4, unused: vmnic5), vmk3 10.40.8.170 (active: vmnic5, unused: vmnic4). Same subnet as the array portals 10.40.8.20/21.",
+    "array": "Sessions from esx70: initiator iqn...esx70 via 10.40.8.70 only. Ports eth2/eth3 on each controller: eth2 busy, eth3 idle for these hosts.",
+    "change": "\"New hosts built by the partner; networking done, iSCSI adapter enabled and targets added.\"",
+    "vmkping": "vmkping -I vmk2 and -I vmk3 to both portals: OK (MTU 9000 tested with -d -s 8972)."
+   },
+   "key": [
+    "paths",
+    "array"
+   ],
+   "why": "The vmkernel ports are set up correctly (one active uplink each, same subnet as the portals), but they were never bound to the software iSCSI adapter. Without port binding ESXi uses a single route out, so each host makes only one session per portal through vmk2 and vmk3 is never used. Bind vmk2 and vmk3 under the adapter's Network Port Binding and rescan.",
+   "lesson": "With software iSCSI and multiple vmkernel ports in the same subnet as the targets, bind each vmk to the iSCSI adapter. 'esxcli iscsi networkportal list' empty plus fewer paths than expected is the sign.",
+   "topics": [
+    "vSphere",
+    "iSCSI"
+   ],
+   "near": {
+    "iscsi_mtu_mismatch": "Jumbo frames test fine end to end. Why is vmk3 never used?"
+   }
+  },
+  {
+   "dx": "queue_depth",
+   "from": "Ken, VMware admin",
+   "subj": "High guest latency but the array swears it's at 0.5 ms",
+   "body": "After the host driver update, VMs on esx33 report 15-20 ms disk latency under load. The array team shows 0.5 ms service times for the same LUNs. Someone is lying.",
+   "c": {
+    "perf": "esxtop disk device view, esx33, under load:\n  DEVICE            DQLEN ACTV QUED %USD  DAVG/cmd KAVG/cmd QAVG/cmd GAVG/cmd\n  naa.6006016...a21    32   32   94  100      0.6     15.9     15.7     16.5\n(esx34, same LUN, old driver: DQLEN 128, QUED 0, GAVG 0.9)",
+    "change": "\"Updated the FC HBA driver on esx33 to the latest async driver; module parameters weren't carried over.\"",
+    "events": "esxcli system module parameters list -m qlnativefc | grep qdepth: ql2xmaxqdepth  int  (empty)   Maximum queue depth (default 32 on this driver).",
+    "array": "Array: LUN service time 0.5 ms, front-end port queues low, controllers 30% busy.",
+    "paths": "4 paths, Round Robin, all active."
+   },
+   "key": [
+    "perf",
+    "change"
+   ],
+   "why": "DAVG (device/array time) is 0.6 ms, but KAVG/QAVG are ~16 ms: I/Os are waiting in ESXi's queue because the device queue depth is 32 and it's 100% used with 94 commands queued. The driver update dropped the custom queue depth back to its default of 32. Reapply the HBA queue depth module parameter (per the array vendor's guidance) and reboot.",
+   "lesson": "GAVG = KAVG + DAVG. High DAVG points at the array; high KAVG/QAVG with a full DQLEN points at host-side queuing. Check queue depth settings after driver updates.",
+   "topics": [
+    "vSphere",
+    "Storage performance"
+   ],
+   "near": {
+    "noisy_neighbor": "The array is fast; the wait is inside the host. What is limiting the queue?"
+   }
+  },
+  {
+   "dx": "nfs_export_perms",
+   "from": "Ali, Infrastructure",
+   "subj": "New NAS datastore mounts but nothing can be created on it",
+   "body": "I mounted the new NFS datastore NAS-DS2 on all hosts. It shows up with 10 TB free and I can browse it, but deploying a VM or making a folder fails every time.",
+   "c": {
+    "events": "Create folder in datastore browser: 'Cannot complete file creation operation.'\nvmkernel.log: NFS: ... Unable to create file 'testvm' on NAS-DS2: Permission denied",
+    "datastore": "NAS export /export/vmds2: clients 10.50.0.0/24 (rw, sync, root_squash)\n(Existing datastore NAS-DS1 export: rw, sync, no_root_squash, clients esx hosts only)",
+    "change": "\"I created the new export from the NAS wizard defaults.\"",
+    "vmkping": "vmkping -I vmk4 10.50.0.20: OK. NFS v3 mount succeeded on all hosts.",
+    "paths": "Datastore NAS-DS2: Accessible, Mounted on 8 hosts."
+   },
+   "key": [
+    "datastore",
+    "events"
+   ],
+   "why": "ESXi accesses NFS as root. With root_squash the NAS maps root to an anonymous user, which can read the export but can't create files, so the datastore mounts and browses fine while every write fails with permission denied. Export it with no_root_squash, limited to the ESXi hosts' vmkernel IPs.",
+   "lesson": "An NFS datastore that mounts but refuses writes: check the export's root squashing and client list. ESXi needs root access (no_root_squash) restricted to its vmkernel addresses.",
+   "topics": [
+    "vSphere",
+    "NFS"
+   ],
+   "near": {
+    "apd": "The datastore is reachable and browsable. Why can't root write to it?"
+   }
+  },
+  {
+   "dx": "unmap_not_reclaiming",
+   "from": "Storage capacity report",
+   "subj": "Array volume 95% full but vCenter says 40% used",
+   "body": "Monthly capacity review: volume VOL-VS-07 (datastore DS-VS-07) is at 95% on the array, yet vCenter shows the datastore only 40% used. We removed a lot of old VMs from it in October. Do we really need to buy disks?",
+   "c": {
+    "datastore": "DS-VS-07: VMFS6, capacity 8 TB, free 4.8 TB.\n[root@esx12:~] esxcli storage vmfs reclaim config get -l DS-VS-07\n   Reclaim Granularity: 1048576 Bytes\n   Reclaim Priority: none",
+    "array": "VOL-VS-07: thin, provisioned 8 TB, written 7.6 TB. Pool 71% used.\nOther volumes (reclaim priority 'low' on their datastores): written closely tracks VMFS used.",
+    "change": "\"A consultant set reclaim priority to none on some datastores in 2025 during a performance case.\"",
+    "snap": "No snapshots on DS-VS-07.",
+    "events": "No thin-provisioning threshold events yet."
+   },
+   "key": [
+    "datastore",
+    "array"
+   ],
+   "why": "When VMs are deleted, VMFS frees the blocks but the array only gets them back when ESXi sends UNMAP. Automatic space reclamation on this datastore is set to 'none', so the array still counts 7.6 TB as written. Set reclaim priority back to low (or run a manual unmap) and the array usage will fall towards VMFS usage.",
+   "lesson": "Thin array volume much fuller than the datastore: check UNMAP. 'esxcli storage vmfs reclaim config get' shows whether VMFS6 is sending space back to the array.",
+   "topics": [
+    "vSphere",
+    "Storage"
+   ],
+   "near": {
+    "orphaned_files": "VMFS itself shows plenty free. Why doesn't the array know?"
+   }
+  },
+  {
+   "dx": "vswp_space",
+   "from": "Datacentre manager",
+   "subj": "After the power cut, half the VMs on DS-GOLD-01 won't start",
+   "body": "Utility power failed overnight and the UPS ran out. Hosts are back but about 20 VMs on one datastore fail to start. The datastore shows 60 GB free and the VMs' disks are all there.",
+   "c": {
+    "events": "Power On APP-41 failed:\n  Could not power on virtual machine: Failed to extend swap file from 0 KB to 33554432 KB.",
+    "datastore": "DS-GOLD-01: 6 TB, free 60 GB. Before the outage: 60 GB free + ~1.1 TB of .vswp files from running VMs (deleted at power-off).\nVMs on DS-GOLD-01: 38, total configured RAM 1.2 TB, memory reservations 0.",
+    "vmcfg": "APP-41: 32 GB RAM, reservation 0 MB. Swap file location: 'Virtual machine directory'.",
+    "change": "\"Someone moved 900 GB of ISOs onto DS-GOLD-01 last week while the VMs were running.\"",
+    "snap": "No snapshots."
+   },
+   "key": [
+    "events",
+    "datastore"
+   ],
+   "why": "Each VM creates a .vswp file the size of its RAM minus its reservation when it powers on. While the VMs were running those files already existed; after the power cut they were gone, and the ISO copy had used the space, so there isn't room to recreate them. The first VMs to boot took what was left. Free space (move the ISOs), set reservations, or place swap files on another datastore.",
+   "lesson": "Budget datastore space for .vswp files: configured RAM minus reservation, per powered-on VM. 'Failed to extend swap file' at power-on means the datastore can't hold them.",
+   "topics": [
+    "vSphere",
+    "Storage"
+   ],
+   "near": {
+    "datastore_full": "The datastore is nearly full, but what exactly needs space at power-on?"
+   }
+  },
+  {
+   "dx": "orphaned_files",
+   "from": "Hyper-V admin",
+   "subj": "CSV usage doesn't add up to the VMs on it",
+   "body": "Volume1 on HVCL2 is 91% full. When I add up the disk sizes of all VMs in Failover Cluster Manager I get about 3 TB, but 7.6 TB is used. No checkpoints anywhere. Where is the rest?",
+   "c": {
+    "datastore": "C:\\ClusterStorage\\Volume1: 8.4 TB, used 7.6 TB.\nPS> Get-VM -ComputerName (Get-ClusterNode) | Get-VMHardDiskDrive | Get-VHD | Measure-Object FileSize -Sum -> 3.08 TB\nFolders with VHDX files but no matching VM: TESTSQL01 (1.2 TB), OLDCRM (900 GB), W2016-TPL (60 GB), BUILD-OLD01..04 (2.1 TB).",
+    "snap": "Get-VMSnapshot on all VMs: none. No .avhdx files anywhere on Volume1.",
+    "change": "\"We decommissioned a batch of old VMs in the spring. I removed them in Hyper-V Manager.\"",
+    "cluster": "CSV Volume1 Online, Direct on all nodes.",
+    "backup": "Backups of current VMs fine; repository 50% used."
+   },
+   "key": [
+    "datastore",
+    "change"
+   ],
+   "why": "Deleting a VM in Hyper-V Manager removes its configuration but leaves its VHDX files on disk. About 4.5 TB on Volume1 belongs to VMs that no longer exist, and there are no checkpoints or merges to explain the difference. Confirm nothing references them, back up if unsure, then delete the folders.",
+   "lesson": "Removing a VM in Hyper-V doesn't delete its virtual disks (and unregistering in vSphere doesn't either). Compare space used by registered VMs with what's on the volume to find orphaned disks.",
+   "topics": [
+    "Hyper-V",
+    "Storage"
+   ],
+   "near": {
+    "avhdx_merge_stuck": "There are no .avhdx files. What is in those other folders?"
+   }
+  },
+  {
+   "dx": "raid_rebuild",
+   "from": "Hyper-V cluster monitoring",
+   "subj": "All VMs on HVCL5 slow since 04:00, reads and writes",
+   "body": "Latency alerts for every CSV on HVCL5 since about 04:00. Both read and write latency are up roughly 6x. Nothing was scheduled overnight.",
+   "c": {
+    "array": "SAN-D status:\n  Controllers A/B: Online, cache OK, batteries OK\n  Disk group DG1 (RAID 6, 24 x 1.8 TB 10k): Degraded - drive 2.14 FAILED 03:58\n  Rebuild to hot spare 2.24: 23% complete, est. 11 h remaining, rebuild priority: High\n  Volume latency: read 11 ms, write 14 ms (baseline 2 ms)",
+    "perf": "HV01-HV04 PhysicalDisk(CSV*): Avg. Disk sec/Read 0.010-0.012, sec/Write 0.013-0.015, IOPS unchanged from yesterday.",
+    "cluster": "All CSVs Online, StateInfo Direct on all nodes.",
+    "paths": "MPIO: all paths Active.",
+    "change": "\"Nothing on our side.\""
+   },
+   "key": [
+    "array"
+   ],
+   "why": "A drive in the only disk group failed at 03:58 and the array is rebuilding onto a spare at high priority. Rebuild reads every surviving disk and competes with host I/O, so latency rose for every volume, reads and writes alike, with the same IOPS. Cache, paths and CSVs are healthy. Lower rebuild priority during business hours if the array allows it, and replace the failed drive.",
+   "lesson": "Sudden array-wide latency with no change in load: look for a degraded RAID group or rebuild. A rebuild is the most stressful time for the remaining drives, so avoid extra load until it finishes.",
+   "topics": [
+    "Hyper-V",
+    "SAN"
+   ],
+   "near": {
+    "cache_battery": "Cache and batteries are healthy and reads are slow too. What is the disk group doing?"
+   }
+  },
+  {
+   "dx": "vswitch_security_policy",
+   "from": "Training lab team",
+   "subj": "Lab ESXi-in-a-VM hosts can't reach anything outside themselves",
+   "body": "We built ESXi-inside-VMs for the training lab. The virtual ESXi hosts can ping each other's management IPs, but guests running inside them can't reach the gateway or each other across the lab hosts.",
+   "c": {
+    "vnet": "Port group 'Lab-Trunk' on vSwitch5 (outer host esx90):\n  VLAN ID: 4095\n  Security: Promiscuous mode Reject, MAC address changes Reject, Forged transmits Reject",
+    "events": "Outer host: no errors. Nested VM inner-web01 MAC 00:50:56:6a:11:02 never appears in the outer vSwitch MAC table; only the nested ESXi vNIC MACs do.",
+    "change": "\"Copied the port group settings from production for consistency.\"",
+    "vmkping": "From nested ESXi vmk0: ping gateway OK. From inner-web01: ARP for gateway gets no reply.",
+    "guestlog": "inner-web01: IP 10.99.0.51/24, gateway 10.99.0.1, link up."
+   },
+   "key": [
+    "vnet",
+    "events"
+   ],
+   "why": "Inner VMs send frames with their own MAC addresses through the nested ESXi's vNIC. The outer port group rejects forged transmits (source MAC not the vNIC's) and isn't promiscuous, so inner VMs' traffic is dropped in both directions while the nested hosts' own management traffic works. Enable MAC learning (distributed switch) or promiscuous mode and forged transmits on the lab port group only.",
+   "lesson": "Nested hypervisors, appliances with virtual MACs and some clustering software need the port group security policy (or MAC learning) relaxed. When only 'inner' MACs fail, check promiscuous / forged transmits / MAC changes.",
+   "topics": [
+    "vSphere",
+    "Networking"
+   ],
+   "near": {
+    "vlan_mismatch": "The nested hosts themselves talk fine on the same trunk. Whose frames are being dropped?"
+   }
+  },
+  {
+   "dx": "mac_conflict",
+   "from": "Network team",
+   "subj": "Two web VMs keep knocking each other offline",
+   "body": "WEB21 and WEB34 (different Hyper-V hosts) take turns being unreachable for a few minutes at a time. Our switch shows their address moving between two ports. They have different IPs.",
+   "c": {
+    "vnet": "PS> Get-VMNetworkAdapter WEB21 -ComputerName HV11 | ft VMName, MacAddress, DynamicMacAddressEnabled\nWEB21  00155D0A0B03  True\nPS> Get-VMNetworkAdapter WEB34 -ComputerName HV12 | ft ...\nWEB34  00155D0A0B03  True\nPS> Get-VMHost HV11,HV12 | ft Name, MacAddressMinimum, MacAddressMaximum\nHV11  00155D0A0B00  00155D0A0BFF\nHV12  00155D0A0B00  00155D0A0BFF",
+    "events": "Switch log: MAC 0015.5d0a.0b03 moved from Gi1/0/21 (HV11) to Gi1/0/34 (HV12) ... and back, every few minutes.",
+    "change": "\"HV12 was deployed from a disk image of HV11 last month.\"",
+    "guestlog": "WEB21 System log: no IP conflict events (different IPs). Intermittent TCP resets in IIS logs.",
+    "scope": "\"Also seen with two other VM pairs on HV11/HV12.\""
+   },
+   "key": [
+    "vnet",
+    "change"
+   ],
+   "why": "HV12 was cloned from HV11's image and kept the same dynamic MAC address pool, so both hosts hand out identical MACs. WEB21 and WEB34 got 00155D0A0B03; the physical switch keeps moving that MAC between ports and delivers traffic to whichever VM spoke last. Give each host a unique MAC range and reassign the affected VMs' MACs.",
+   "lesson": "Two hosts with the same MAC pool (cloned images, copied settings) produce duplicate VM MACs. Different IPs don't help: switches forward by MAC. Check Get-VMHost MacAddressMinimum/Maximum on every host.",
+   "topics": [
+    "Hyper-V",
+    "Networking"
+   ],
+   "near": {
+    "nic_teaming_wrong": "This MAC moves between two different hosts, not two NICs of one host."
+   }
+  }
+ ]
+}

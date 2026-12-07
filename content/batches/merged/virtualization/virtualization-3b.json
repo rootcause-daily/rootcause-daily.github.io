@@ -1,0 +1,400 @@
+{
+ "pack": "virtualization",
+ "cases": [
+  {
+   "dx": "drs_manual",
+   "from": "Capacity dashboard",
+   "subj": "esx03 at 96% CPU while its neighbours idle",
+   "body": "Cluster CL-WEB: esx03 has been above 90% CPU for two days and its VMs are slow, while esx01, esx02 and esx04 sit around 30%. Isn't the cluster supposed to balance itself?",
+   "c": {
+    "cluster": "CL-WEB > vSphere DRS: Automation level 'Manual'. 23 recommendations pending (oldest 2026-11-03), all 'Migrate VM to balance CPU load' off esx03.\nVM/Host rules: none.",
+    "change": "\"Set DRS to manual during the vendor's support case in early November so VMs would stay put. Never set it back.\"",
+    "perf": "esx03: PCPU UTIL 96%, VMs %RDY 9-14% per vCPU. esx01/02/04: 28-35%.",
+    "vmkping": "vMotion network tests between all hosts: OK.",
+    "events": "No HA or host alarms other than 'Host CPU usage' on esx03."
+   },
+   "key": [
+    "cluster",
+    "change"
+   ],
+   "why": "DRS is in Manual mode, so it only makes recommendations and waits for someone to apply them. They have piled up for a month while load drifted onto esx03. There are no rules blocking moves and vMotion works. Apply the recommendations and set DRS back to Fully Automated.",
+   "lesson": "An unbalanced DRS cluster with no rules in the way: check the automation level and the pending recommendations list. Temporary 'manual' settings need a ticket to set them back.",
+   "topics": [
+    "vSphere",
+    "DRS"
+   ],
+   "near": {
+    "cpu_overcommit": "esx03 is overloaded, but the cluster has spare capacity. Why isn't it being used?"
+   }
+  },
+  {
+   "dx": "host_disconnected",
+   "from": "Morning checks",
+   "subj": "esx19 greyed out in the console, VMs seem fine",
+   "body": "esx19 has shown a grey warning state in the management console since 05:40 and its VMs are greyed out too, but the apps on them still work. HA hasn't restarted anything. Can I just reboot the host?",
+   "c": {
+    "events": "SSH to esx19:\n[root@esx19:~] /etc/init.d/hostd status\nhostd is not running.\n[root@esx19:~] vdf -h | grep -A1 Ramdisk\nRamdisk                   Size      Used Available Use% Mounted on\nroot                       32M       32M        0B 100% --\nhostd.log (last lines): ... write failed: No space left on device",
+    "change": "\"A monitoring agent's debug logging was enabled on several hosts last week; esx19 has no persistent scratch location configured.\"",
+    "cluster": "HA: esx19 still exchanging heartbeats over the datastores and network (agent fdm running). No isolation, no restarts.",
+    "vmkping": "esx19 vmk0 reachable from vCenter; ports 443/902 open.",
+    "scope": "\"Only esx19. Its VMs answer users normally.\""
+   },
+   "key": [
+    "events"
+   ],
+   "why": "The host's management agent hostd has stopped because the root ramdisk is full (logs piling up with no persistent scratch). vCenter talks to the host through hostd/vpxa, so it shows Not responding, but the hypervisor and VMs keep running and HA's own agent still sees the host. Free the space, set a persistent scratch location, and restart the management agents. Don't reboot the host with running VMs.",
+   "lesson": "'Not responding' with healthy VMs is usually the management plane, not the host. Check hostd/vpxa and ramdisk space (vdf -h) before rebooting anything.",
+   "topics": [
+    "vSphere",
+    "ESXi"
+   ],
+   "near": {
+    "ha_isolation": "HA still sees the host and nothing restarted. Which service stopped?"
+   }
+  },
+  {
+   "dx": "vnic_e1000",
+   "from": "VoIP team",
+   "subj": "Call recording server loses audio during busy hours",
+   "body": "REC01 (call recorder) loses chunks of recordings between 10:00 and 12:00 when call volume peaks. The recorder vendor says the VM is 'losing traffic'. CPU and memory look fine.",
+   "c": {
+    "perf": "esxtop network view (esx08), 10:40:\n  PORT-ID   USED-BY  TEAM-PNIC DNAME     PKTRX/s  MbRX/s  %DRPRX\n  33554471  REC01    vmnic2    vSwitch1   61240    412.8    4.71\n  33554480  WEB07    vmnic2    vSwitch1    9120     88.1    0.00\nREC01 %USED 140 (4 vCPU), %RDY 1.1.",
+    "vmcfg": "REC01: Network adapter 1 type E1000 (from the 2019 P2V). 4 vCPU, 16 GB.",
+    "guestlog": "Inside REC01: NIC 'Intel(R) PRO/1000 MT Network Connection', receive buffers 256 (max). netstat -e: Discards (received) 1,284,551.",
+    "vnet": "Uplink vmnic2: 10 GbE, 8% used, no errors.",
+    "change": "\"Nothing, but call volume grew 40% this year.\""
+   },
+   "key": [
+    "perf",
+    "vmcfg"
+   ],
+   "why": "The VM's emulated E1000 adapter can't keep up with ~60,000 small RTP packets per second; its receive ring overflows and the host drops packets (%DRPRX 4.7%) while the physical uplink is nearly idle. Replace it with a VMXNET3 adapter (paravirtual, larger rings, interrupt coalescing) and tune ring sizes in the guest.",
+   "lesson": "Drops at the VM port with an idle uplink point at the virtual NIC. Use VMXNET3 for anything network-heavy; E1000 is for installation compatibility, not production load.",
+   "topics": [
+    "vSphere",
+    "Networking"
+   ],
+   "near": {
+    "nic_teaming_wrong": "The uplink is clean. Where in esxtop are the drops counted?"
+   }
+  },
+  {
+   "dx": "vss_writer_fail",
+   "from": "Messaging team",
+   "subj": "Exchange VM backup skipped every night since the CU",
+   "body": "The vSphere backup of MBX02 fails each night with a snapshot error since we installed the Exchange cumulative update. MBX01 has the same CU and backs up fine. Logs are piling up on MBX02 because they never get truncated.",
+   "c": {
+    "backup": "Job EXCH-Nightly: MBX02: Error: An error occurred while taking a snapshot: Failed to quiesce the virtual machine.\nMBX01: Success, application-aware processing OK, logs truncated.",
+    "guestlog": "MBX02:\nC:\\> vssadmin list writers\nWriter name: 'Microsoft Exchange Writer'\n   State: [9] Failed\n   Last error: Timed out\nApplication log: MSExchangeRepl 2034: The Microsoft Exchange Replication service VSS Writer failed with error 80070015 when processing the backup.",
+    "tools": "VMware Tools 12.x running; VSS support component installed. Other writers [1] Stable.",
+    "change": "\"Exchange CU applied to both on Saturday. MBX02 hasn't been rebooted since; MBX01 was.\"",
+    "datastore": "Datastore 52% used; log volume inside MBX02 at 81% and rising."
+   },
+   "key": [
+    "guestlog",
+    "backup"
+   ],
+   "why": "VMware Tools and its VSS component are fine; the Exchange VSS writer inside MBX02 is stuck in a failed state (timed out at freeze) after the CU without a reboot. Quiescing needs every writer to respond, so the snapshot fails and logs never truncate. Reboot MBX02 (or restart the replication service) and confirm all writers are Stable.",
+   "lesson": "'Failed to quiesce' is usually a guest VSS problem, not a VMware one. Run 'vssadmin list writers' in the guest and fix whichever writer isn't Stable.",
+   "topics": [
+    "vSphere",
+    "Backup",
+    "Exchange"
+   ],
+   "near": {
+    "tools_outdated": "Tools and its VSS component are fine here. Which writer failed?"
+   }
+  },
+  {
+   "dx": "snap_chain_growth",
+   "from": "Gina, Web hosting",
+   "subj": "CMS VM getting slower every single day",
+   "body": "Our CMS VM CMS-WEB04 gets a bit slower every single day. Page loads were 300 ms at the start of November and are now over a second. Nothing has changed in the CMS.",
+   "c": {
+    "snap": "Snapshot manager CMS-WEB04:\n  Nightly-2026-11-01\n   Nightly-2026-11-02\n    ...\n     Nightly-2026-11-27\n      You are here\n(27 snapshots in one chain)",
+    "events": "vCenter scheduled task 'CMS nightly snapshot' (created by contractor j.doe, 2026-10-31): Take snapshot, daily 01:00, no deletion step.",
+    "perf": "CMS-WEB04 GAVG read 9.4 ms (other VMs on the same datastore 1.1 ms). Host CPU and memory normal.",
+    "datastore": "DS-WEB-02: 68% used, growing ~25 GB/day.",
+    "backup": "Backup job runs nightly at 02:00, succeeds."
+   },
+   "key": [
+    "snap",
+    "events"
+   ],
+   "why": "A scheduled task takes a snapshot every night and never deletes one, so the VM now runs on a 27-level delta chain. Every read may have to walk the chain to find the newest copy of a block, so disk latency (and page loads) gets worse with each day's snapshot. Delete the task and remove the snapshots (Delete All, during a quiet period).",
+   "lesson": "Snapshot chains slow reads as they get deeper, and vSphere has a hard limit of 32 levels. Never schedule snapshots without a matching deletion, and alarm on snapshot age and count.",
+   "topics": [
+    "vSphere",
+    "Snapshots"
+   ],
+   "near": {
+    "noisy_neighbor": "Other VMs on the datastore are fast. What is special about this VM's disks?"
+   }
+  },
+  {
+   "dx": "apd",
+   "from": "Lab infrastructure",
+   "subj": "All VMs on the NAS datastore froze for four minutes",
+   "body": "At 13:12 every VM stored on NAS-DS1 froze for about four minutes, then carried on. VMs on the block datastores weren't affected. The NAS admins were doing 'a quick controller update'.",
+   "c": {
+    "events": "vmkernel.log esx05:\n13:12:04Z NFS: 337: Lost connection to the server 10.60.0.20 mount point /vol/vmds1, mounted as 5a1b2c3d-9e8f7a6b-0000-000000000000 (\"NAS-DS1\")\n13:12:04Z StorageApdHandler: 1066: Device or filesystem with identifier [5a1b2c3d-9e8f7a6b] has entered the All Paths Down state.\n13:16:21Z NFS: 346: Restored connection to the server 10.60.0.20 mount point /vol/vmds1, mounted as 5a1b2c3d-9e8f7a6b-0000-000000000000 (\"NAS-DS1\")\n13:16:21Z StorageApdHandler: 1153: Device or filesystem with identifier [5a1b2c3d-9e8f7a6b] has exited the All Paths Down state.",
+    "array": "NAS event log: 13:11:58 takeover of node-A by node-B started; LIF 10.60.0.20 migrated 13:16:15 (slow, port VLAN missing on node-B, fixed by hand).",
+    "vmkping": "vmkping -I vmk4 10.60.0.20 now: OK, 0.3 ms.",
+    "datastore": "NAS-DS1 accessible again, 47% used.",
+    "scope": "\"Only NAS-DS1 VMs, on all 6 hosts.\""
+   },
+   "key": [
+    "events",
+    "array"
+   ],
+   "why": "During the NAS controller takeover the NFS server address was unreachable for over four minutes (its network interface couldn't move because the VLAN was missing on the partner). ESXi lost the NFS connection and put the datastore into All Paths Down, holding I/O until it came back, so VMs froze and then resumed. Fix the partner's network config so failovers complete in seconds.",
+   "lesson": "APD applies to NFS datastores too. A storage failover should finish well within the APD window; test that the partner controller really has the same network config.",
+   "topics": [
+    "vSphere",
+    "NFS"
+   ],
+   "near": {
+    "nfs_export_perms": "The export worked before and after. What happened to the connection itself?"
+   }
+  },
+  {
+   "dx": "cpu_limit",
+   "from": "Dev team lead",
+   "subj": "Dev environment unbearably slow since the new financial year",
+   "body": "All our dev VMs got slow at the same time at the start of the month: builds take three times longer. The hosts look half idle in the dashboards. We didn't change anything.",
+   "c": {
+    "perf": "esxtop (CPU view), DEV-BUILD02: %USED 98, %RDY 4.1, %MLMTD 61.8, %CSTP 0.2 (4 vCPU)\nDEV-API01: %MLMTD 38.0. Hosts: PCPU UTIL 45%.",
+    "cluster": "Resource pool 'Development' (cluster CL-DEV): CPU limit 12000 MHz (was unlimited), Memory unlimited. 26 VMs, 74 vCPUs.",
+    "change": "\"Chargeback project applied pool limits matching each department's budget on the 1st.\"",
+    "vmcfg": "DEV-BUILD02: 4 vCPU, no VM-level limit, shares Normal.",
+    "array": "No storage latency."
+   },
+   "key": [
+    "perf",
+    "cluster"
+   ],
+   "why": "The VMs themselves have no limits, but their parent resource pool was capped at 12 GHz for chargeback. Together the dev VMs want far more, so ESXi holds them back: %MLMTD (time not run because of a limit) is 38-62% while the hosts are half idle. Raise or remove the pool limit; use shares or reservations for fairness instead.",
+   "lesson": "%MLMTD above zero means a limit is throttling the VM. If the VM has none, look up the resource pool tree.",
+   "topics": [
+    "vSphere",
+    "Resource management"
+   ],
+   "near": {
+    "resource_pool_shares": "Shares only matter under contention, and the hosts are half idle. What does %MLMTD say?"
+   }
+  },
+  {
+   "dx": "transport_mode",
+   "from": "Backup admin",
+   "subj": "Physical backup server suddenly slow after array migration",
+   "body": "Our physical backup box BKP-PHYS01 used to pull VM backups straight off the storage at 700 MB/s. Since the VMs moved to the new array last weekend, jobs run at about 90 MB/s and the network team says the backup traffic is all going over the management LAN.",
+   "c": {
+    "backup": "Job PROD-SAN:\n  Using backup proxy BKP-PHYS01 for disk Hard disk 1 [nbd]\n  Unable to establish direct connection to the shared storage (SAN). Please ensure that proxy has access to the required LUNs, failing over to network mode...",
+    "array": "New array ARR-NEW host groups: ESX-PROD (esx01-esx12). BKP-PHYS01 initiators: not zoned, not in any host group.\nOld array: BKP-PHYS01 had read-only access to all VMFS LUNs.",
+    "change": "\"Storage vMotion to the new array completed Sunday. Migration plan only covered the ESXi hosts.\"",
+    "guestlog": "BKP-PHYS01 Disk Management: only the old array's LUNs (offline, SAN policy OfflineShared), none from ARR-NEW.",
+    "vnet": "ESXi management vmk0 uplinks 10 GbE but shared with vMotion; NBD traffic capped by vmkernel."
+   },
+   "key": [
+    "backup",
+    "array"
+   ],
+   "why": "Direct SAN transport needs the proxy to see the VMFS LUNs. The new array's volumes were presented only to the ESXi hosts, so the physical proxy can't read them directly and falls back to NBD over the hosts' management network. Zone the proxy and add it to a read-only host group (keeping its SAN policy offline), and SAN mode will return.",
+   "lesson": "When a backup suddenly says '[nbd]', check what the preferred transport needs: hot-add needs datastore access from the proxy VM's host, SAN mode needs the LUNs presented to the proxy. Storage migrations often forget the backup proxy.",
+   "topics": [
+    "vSphere",
+    "Backup",
+    "SAN"
+   ],
+   "near": {
+    "fc_zoning": "The ESXi hosts see their LUNs fine. Which machine is missing access here?"
+   }
+  },
+  {
+   "dx": "cpu_overcommit",
+   "from": "RDS users (via service desk)",
+   "subj": "Remote desktops laggy every afternoon",
+   "body": "Users on the Hyper-V hosted remote desktop farm say typing lags and screens stutter from about 13:00 to 17:00. Mornings are fine. The RDS servers themselves show modest CPU in Task Manager.",
+   "c": {
+    "perf": "HV21 perfmon 14:30:\n  Hyper-V Hypervisor Logical Processor(_Total)\\% Total Run Time 97%\n  Hyper-V Hypervisor Virtual Processor(RDSH*)\\CPU Wait Time Per Dispatch: 145,000-210,000 (100 ns units; baseline 10:00 = 9,000)\n  Virtual processors: 176 on 32 logical processors (5.5:1)",
+    "change": "\"Training's video transcoding VMs (16 vCPU each) were moved to HV21 last month, scheduled to run from 13:00.\"",
+    "vmcfg": "RDSH VMs: 8 virtual processors each, Maximum 100, Reserve 0, RelativeWeight 100. Transcode VMs: RelativeWeight 100.",
+    "guestlog": "RDSH05 Task Manager: CPU 45%, but System\\Processor Queue Length 18-30.",
+    "array": "CSV latency 1-2 ms all afternoon."
+   },
+   "key": [
+    "perf",
+    "change"
+   ],
+   "why": "From 13:00 the transcoding VMs push the host's logical processors to ~97% busy with 5.5 virtual processors per core, so the RDS VMs' virtual processors wait 15-20 ms each time they need to run. Inside the guests that looks like modest CPU use with a long queue. Move the transcoding VMs or schedule them overnight, and keep the VP:LP ratio sensible for interactive workloads.",
+   "lesson": "On Hyper-V, 'CPU Wait Time Per Dispatch' is the counter that shows VMs waiting for a physical core, like %RDY on vSphere. Guest CPU % alone doesn't show contention on the host.",
+   "topics": [
+    "Hyper-V",
+    "CPU scheduling",
+    "RDS"
+   ],
+   "near": {
+    "guest_app_cpu": "Guest CPU is modest while the host is maxed out. Who is taking the cores?"
+   }
+  },
+  {
+   "dx": "single_path_down",
+   "from": "Server monitoring",
+   "subj": "iScsiPrt errors on HV31 every few minutes",
+   "body": "Event log alert on HV31: repeated iScsiPrt events since Saturday. VMs on HV31 are fine and no one has complained. Is it safe to ignore until the next maintenance window?",
+   "c": {
+    "events": "HV31 System log (repeating):\n  iScsiPrt Event 20: Connection to the target was lost. The initiator will attempt to retry the connection.\n  iScsiPrt Event 1: Initiator failed to connect to the target. Target IP address and TCP Port number are given in dump data.",
+    "paths": "PS> Get-IscsiSession | ft InitiatorPortalAddress, TargetNodeAddress, IsConnected\n10.40.9.31  iqn.2010-06.example:arr2.vol-hv  True\n10.40.9.31  iqn.2010-06.example:arr2.vol-hv  True\n10.40.10.31 iqn.2010-06.example:arr2.vol-hv  False\n10.40.10.31 iqn.2010-06.example:arr2.vol-hv  False\nPS> Get-NetAdapter iSCSI-B : Status Disconnected (Media disconnected)",
+    "change": "\"Cabling clean-up in rack 4 on Saturday.\"",
+    "cluster": "All CSVs Online, StateInfo Direct on all nodes.",
+    "perf": "CSV latency normal on HV31."
+   },
+   "key": [
+    "paths",
+    "events"
+   ],
+   "why": "HV31's second iSCSI NIC (subnet B) has no link since the cabling work, so both sessions through it are down while the two via iSCSI-A carry all the I/O. Nothing is broken for users, but HV31 is one cable or switch failure away from losing its storage. Fix the cable/port promptly.",
+   "lesson": "Repeating iSCSI connection-lost events with VMs still running usually means one path is gone. Count connected sessions per initiator NIC and restore redundancy before it matters.",
+   "topics": [
+    "Hyper-V",
+    "iSCSI"
+   ],
+   "near": {
+    "iscsi_mtu_mismatch": "Half the sessions are fine. What state is the iSCSI-B adapter in?"
+   }
+  },
+  {
+   "dx": "wrong_psp",
+   "from": "Mark, Hyper-V admin",
+   "subj": "Only one SAN port busy for the whole Hyper-V cluster",
+   "body": "The array team says one front-end port on controller A runs near 100% while the other seven ports idle, all traffic coming from our Hyper-V nodes. VM disk latency gets bad at peak. Each node has two HBAs and four paths per LUN.",
+   "c": {
+    "paths": "HV41> mpclaim -s -d 3\nMPIO Disk3: 04 Paths, Fail Over Only, Implicit Only\n    Controlling DSM: Microsoft DSM\n    Path ID          State              SCSI Address      Weight\n    0000000077030001 Active/Optimized   003|000|001|003   0\n    0000000077030002 Standby            003|000|002|003   0\n    0000000077040001 Standby            004|000|001|003   0\n    0000000077040002 Standby            004|000|002|003   0\nPS> Get-MSDSMGlobalDefaultLoadBalancePolicy -> FOO",
+    "change": "\"Nodes were rebuilt from the new golden image this year.\"",
+    "array": "Front-end port CT0-FC0 95% busy; others under 5%. Volume service time 0.4 ms; port queues full at peak.",
+    "events": "No path failures or MPIO errors in the logs.",
+    "cluster": "CSVs Direct on all nodes."
+   },
+   "key": [
+    "paths",
+    "array"
+   ],
+   "why": "The new golden image sets the Microsoft DSM's global default load-balance policy to Fail Over Only, so each LUN uses a single path and keeps the other three on standby. Every node picks the same first path, so one array port carries everything. Set the policy the array vendor recommends (usually Round Robin or Round Robin with Subset for ALUA arrays) and fix the image.",
+   "lesson": "Multipathing is not only for failover. Check the MPIO load-balance policy on Windows (mpclaim -s -d, Get-MSDSMGlobalDefaultLoadBalancePolicy) the same way you'd check the PSP on ESXi.",
+   "topics": [
+    "Hyper-V",
+    "Multipathing"
+   ],
+   "near": {
+    "queue_depth": "The queues fill on one port only. Why are the other paths idle?"
+   }
+  },
+  {
+   "dx": "evc_mismatch",
+   "from": "Cluster-aware updating report",
+   "subj": "Hyper-V drain fails for a few VMs after node refresh",
+   "body": "Since we added the two new nodes HV09/HV10, draining them for patching fails for some VMs. The VMs started on the old nodes move fine; ones that were restarted on the new nodes won't move back.",
+   "c": {
+    "events": "Live migration of 'Virtual Machine DB-APP3' failed.\nThe virtual machine 'DB-APP3' is using processor-specific features not supported on physical computer 'HV03'. To allow for migration of this virtual machine to physical computers with different processors, modify the virtual machine settings to limit the processor features used by the virtual machine.",
+    "vmcfg": "PS> Get-VMProcessor DB-APP3 | fl CompatibilityForMigrationEnabled\nCompatibilityForMigrationEnabled : False\nHV01-HV08: Xeon Gold 6230 (Cascade Lake). HV09-HV10: Xeon Gold 6430 (Sapphire Rapids).",
+    "vmkping": "Live migration networks tested OK; other VMs migrate between the same nodes.",
+    "change": "\"New nodes joined two weeks ago. Several VMs were rebooted on them during Patch Tuesday.\"",
+    "vnet": "Virtual switch names identical on all nodes."
+   },
+   "key": [
+    "events",
+    "vmcfg"
+   ],
+   "why": "Without processor compatibility mode, a VM that boots on the newer CPUs exposes instruction sets the older nodes lack, so Hyper-V refuses to migrate it back. Enable processor compatibility on these VMs (requires shutting them down), or keep the generations in separate clusters.",
+   "lesson": "Mixed CPU generations in a Hyper-V cluster need processor compatibility mode (vSphere's equivalent is EVC). 'Using processor-specific features not supported on physical computer' says exactly that.",
+   "topics": [
+    "Hyper-V",
+    "Live migration"
+   ],
+   "near": {
+    "port_group_missing": "The switch names match. What feature is the error message about?"
+   }
+  },
+  {
+   "dx": "guest_disk_full",
+   "from": "ERP helpdesk",
+   "subj": "ERP database stopped accepting orders at 11:20",
+   "body": "Order entry fails with a database error since 11:20. The DBA is on leave. The Hyper-V hosts and storage dashboards are all green, so the infra team says it's the app.",
+   "c": {
+    "guestlog": "SQLERP01 Application log 11:20:14, MSSQLSERVER Event 9002:\n  The transaction log for database 'ERP' is full due to 'LOG_BACKUP'.\nIn guest: L: (SQL logs) 200 GB, 0 bytes free. Last successful log backup: 6 days ago (SQL Agent job disabled).",
+    "datastore": "CSV Volume3 (where SQLERP01's VHDX files live): 55% used. L: VHDX is fixed size, 200 GB.",
+    "change": "\"DBA disabled the log backup job last week while testing a new backup tool.\"",
+    "backup": "Host-level VM backup succeeds nightly (crash-consistent, no log truncation configured).",
+    "perf": "Host and VM CPU/memory normal."
+   },
+   "key": [
+    "guestlog",
+    "change"
+   ],
+   "why": "Inside the guest, the SQL log drive is full because transaction log backups stopped six days ago, so SQL can't truncate the log. The CSV has plenty of space and the host is healthy; the full disk is the guest's own volume. Run a log backup (or temporarily extend L:), then re-enable the job.",
+   "lesson": "'Disk full' can be the guest's volume, the datastore/CSV, or the array. Check from the inside out, and remember a host-level backup doesn't truncate SQL logs unless it's application-aware.",
+   "topics": [
+    "Hyper-V",
+    "SQL Server"
+   ],
+   "near": {
+    "datastore_full": "The CSV has 45% free. Which disk actually filled?"
+   }
+  },
+  {
+   "dx": "iscsi_mtu_mismatch",
+   "from": "Hyper-V admin",
+   "subj": "One cluster node slow on storage after NIC driver update",
+   "body": "After updating NIC drivers on HV22 last night, VMs on HV22 see storage stalls during heavy I/O and its iSCSI sessions reconnect now and then. HV21 and HV23 with the old driver are fine. Same switches, same array.",
+   "c": {
+    "vmkping": "From HV22:\nC:\\> ping -f -l 8972 -S 10.40.9.22 10.40.9.20\nPacket needs to be fragmented but DF set.\nC:\\> ping -f -l 1472 -S 10.40.9.22 10.40.9.20\nReply from 10.40.9.20: bytes=1472 time<1ms TTL=64\n(From HV21: -l 8972 replies OK.)",
+    "vnet": "PS> Get-NetAdapterAdvancedProperty -Name iSCSI-A,iSCSI-B -DisplayName 'Jumbo Packet'\nName    DisplayName  DisplayValue\niSCSI-A Jumbo Packet Disabled\niSCSI-B Jumbo Packet Disabled\n(HV21/HV23: 9014 Bytes)",
+    "change": "\"Driver package 24.3 installed with the vendor's installer, 'reset to defaults' was ticked.\"",
+    "events": "HV22 System log: iScsiPrt Event 20 'Connection to the target was lost' and Event 34 'A connection to the target was lost, but Initiator successfully reconnected to the target' during busy periods.",
+    "array": "Array iSCSI ports MTU 9000; switch ports 9216."
+   },
+   "key": [
+    "vmkping",
+    "vnet",
+    "change"
+   ],
+   "why": "The driver install reset HV22's iSCSI NICs to a 1500-byte MTU, while the array and switches use jumbo frames. The array's large responses get dropped on the way back to HV22, so heavy I/O stalls and sessions reset, while small I/O works. Re-enable Jumbo Packet (9014) on HV22's iSCSI NICs.",
+   "lesson": "Jumbo frames must match on every hop, host NICs included, and driver updates can silently reset NIC advanced settings. Test with 'ping -f -l 8972' (Windows) or 'vmkping -d -s 8972' (ESXi).",
+   "topics": [
+    "Hyper-V",
+    "iSCSI",
+    "Networking"
+   ],
+   "near": {
+    "single_path_down": "Every session exists and reconnects. Why do only big transfers fail?"
+   }
+  },
+  {
+   "dx": "thin_overcommit",
+   "from": "Hyper-V on-call",
+   "subj": "Six VMs show Paused-Critical on HVCL6",
+   "body": "Paged at 02:40: six VMs on HVCL6 are in 'Paused-Critical'. Resuming them works for a minute then they pause again. All six live on Volume2.",
+   "c": {
+    "datastore": "C:\\ClusterStorage\\Volume2: 8.0 TB, free 0.2 GB.\nPS> Get-VM | Get-VMHardDiskDrive | ? Path -like '*Volume2*' | Get-VHD | Measure Size,FileSize -Sum\n  Size (max): 14.6 TB   FileSize (actual): 7.9 TB\nAll VHDX: Dynamic.",
+    "snap": "No checkpoints; no .avhdx files on Volume2.",
+    "events": "Hyper-V-VMMS-Admin: 'DATAWH02' has been paused because it has run out of disk space on 'C:\\ClusterStorage\\Volume2\\'.",
+    "change": "\"Data warehouse nightly load started at 01:00 as usual; volumes grow every month end.\"",
+    "array": "Array pool 52% used; Volume2 LUN is 8 TB thick."
+   },
+   "key": [
+    "datastore",
+    "snap"
+   ],
+   "why": "The dynamically expanding VHDXs on Volume2 can grow to 14.6 TB in total on an 8 TB CSV. The month-end load grew them until the volume ran out, and Hyper-V pauses VMs (Paused-Critical) when a dynamic disk can't expand. There are no checkpoints and the array has room. Free or add space on Volume2 (or move VMs) before resuming them.",
+   "lesson": "Dynamic VHDX is thin provisioning, so it can overcommit a CSV just like thin VMDKs on a datastore. Track maximum size against capacity, not just current usage.",
+   "topics": [
+    "Hyper-V",
+    "Storage"
+   ],
+   "near": {
+    "datastore_full": "The CSV is full, but why did it fill?",
+    "array_thin_pool_full": "The array pool and LUN are fine. Where is the space promised twice?"
+   }
+  }
+ ]
+}

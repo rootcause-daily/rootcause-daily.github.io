@@ -229,3 +229,15 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Fake-captcha Win+R case tagged T1218.005 Mshta only (sub-technique for paste-to-run unsure).
 - Earlier-step-visible cases (browser_cred_theft, token_theft_replay [shakiest], legacy_auth_abuse, persistence_run_key)
   answer the alerted activity with "near" hints.
+
+## Virtualization & Storage (turn 3: 30 tickets; 64 of 65 root causes used)
+- Hyper-V "CPU Wait Time Per Dispatch" (100 ns units, no official threshold; compared to baseline).
+- `mpclaim -s -d` layout from memory.
+- Paraphrased: Hyper-V "paused ... run out of disk space" (no ID); ESXi NFS lost/restored connection lines; NFS
+  "Permission denied" vmkernel line.
+- Fairly confident: "Failed to extend swap file...", resource pool insufficient memory, Hyper-V processor-features error,
+  Resource-Exhaustion-Detector 2004.
+- From memory: MSExchangeRepl 2034, iScsiPrt 34 (iScsiPrt 1/20 fairly sure); vssadmin "[9] Failed".
+- Varies by product: QLogic ql2xmaxqdepth default 32; MAC learning vs promiscuous/forged transmits; RAID rebuild priority.
+- Veeam-style SAN failover message from memory; `vdf -h` layout approximate.
+- resource_pool_shares renamed "Resource pool shares misconfigured (large pool starved)".
