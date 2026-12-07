@@ -158,3 +158,13 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - cluster_quorum: relies on dead witness + node2 crash; with dynamic quorum survival depends on vote holder.
 - wsus_retired_server: 0x80072EE7 correct; WindowsUpdate.log lines illustrative.
 - ldap_signing: event 2887 text shortened. iis_pool_identity also accepts svc_acct_password.
+
+## SOC Analyst (founder turn 2: 30 tickets)
+- AD events (fairly confident): 4740 Caller Computer = Exchange (ActiveSync); 4625 type 4 0xC000006A + task 0x8007052E;
+  DCSync 4662 GUIDs 1131f6aa / 1131f6ad; 4728/4729; 4768 Pre-Auth 0 + 0x17; LDAP DONT_REQ_PREAUTH filter; 5136 gPLink.
+- Pass-the-hash: type 9 logon "seclogo" on source, NTLM type 3 on targets, no TGT; 4624 field names simplified.
+- Built-in Administrator lockout described as host-specific (newer Windows can lock it).
+- certutil -urlcache user-agent "CertUtil URL Agent" (unverified).
+- Cases with an earlier cause in the evidence ask for the alerted activity (mailbox_rule_abuse after phishing,
+  cryptominer after PHP plugin, dcsync after Kerberoasting, ransomware_precursor via PsExec) with "near" hints. Confirm.
+- Product names invented (FleetOps, QuickHelp, VaultBackup, Guardline); rclone only as OriginalFilename.

@@ -39,7 +39,7 @@
   "title": "SOC Analyst: Alert Triage",
   "blurb": "The SIEM is screaming. Pentest, password spray, or just Dave on holiday with the VPN on? Pull the logs and make the call.",
   "file": "soc.json",
-  "cases": 15
+  "cases": 45
  },
  {
   "id": "virtualization",
