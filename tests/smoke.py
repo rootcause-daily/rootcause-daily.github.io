@@ -128,7 +128,8 @@ def main():
             guess = "const i=document.getElementById('guessInput'); i.value=arguments[0]; document.getElementById('btnGuess').click();"
             count = "return document.querySelectorAll('#log .entry').length"
             before = b.js(count)
-            wrong = next(d for d in pack["diagnoses"] if d != case["dx"])
+            correct = {case["dx"], *case.get("accept", [])}
+            wrong = next(d for d in pack["diagnoses"] if d not in correct)
             b.js(guess, pack["diagnoses"][wrong]["name"])
             can_unlock = len(set(case["c"]) - set(case.get("key", []))) > 0
             unlocked = b.js(count) - before
