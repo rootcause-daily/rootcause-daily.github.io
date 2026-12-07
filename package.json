@@ -12,6 +12,6 @@
   "devDependencies": {
     "@azure/static-web-apps-cli": "2.1.0"
   },
-  "homepage": "https://rootcause-daily.github.io/",
+  "homepage": "https://rootcause.day/",
   "repository": "github:rootcause-daily/rootcause-daily.github.io"
 }

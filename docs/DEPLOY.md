@@ -25,7 +25,7 @@ gh workflow run pipeline.yml --ref main && gh run watch
 ```
 
 Because the repo is named `rootcause-daily.github.io`, the site is served at the root:
-**https://rootcause-daily.github.io/**. After that, every push to `main` that passes the tests is live a few minutes later.
+**https://rootcause-daily.github.io/**, which now redirects to the custom domain **https://rootcause.day/**. After that, every push to `main` that passes the tests is live a few minutes later.
 Custom domain: see "Custom domain" below.
 
 Pages can't send custom HTTP headers, so the Content-Security-Policy is also in `site/index.html`
@@ -125,6 +125,8 @@ a `backend "azurerm"` block with key `bootstrap.tfstate` and running `terraform 
 | A real `terraform apply` and first deploy | NOT RUN: needs your subscription (step 3 above) |
 
 ## Custom domain (optional, only the domain costs money)
+
+Currently set up: **rootcause.day** (HTTPS certificate issued by GitHub). Steps, for reference or a new domain:
 
 1. Buy a domain (Cloudflare Registrar, Porkbun or Namecheap; check the renewal price).
 2. DNS at the registrar: `A @` → 185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153;

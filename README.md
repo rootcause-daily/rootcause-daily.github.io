@@ -1,6 +1,6 @@
 # Root Cause
 
-**Play: https://rootcause-daily.github.io/** · code: https://github.com/rootcause-daily/rootcause-daily.github.io
+**Play: https://rootcause.day/** · code: https://github.com/rootcause-daily/rootcause-daily.github.io
 
 A daily IT troubleshooting puzzle, in the spirit of Doctordle. A ticket lands in your queue: spend
 **clues** on troubleshooting steps (ask the user, ping, check logs, look up the account...) and then
