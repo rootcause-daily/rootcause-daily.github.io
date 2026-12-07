@@ -1,0 +1,1588 @@
+{
+ "id": "winserver",
+ "id_prefix": "ad",
+ "title": "Windows Server & AD",
+ "blurb": "You run the domain. Replication that stalls, GPOs that won't apply, Kerberos that won't ticket, and the certificate that expired on a Sunday.",
+ "disclaimer": "Fictional practice scenarios. Microsoft, Windows, Windows Server and Active Directory are trademarks of Microsoft Corporation. This pack is not affiliated with, endorsed by, or sourced from Microsoft.",
+ "categories": {
+  "repl": "Replication & domain controllers",
+  "gpo": "Group Policy",
+  "auth": "Kerberos & authentication",
+  "acct": "Accounts, computers & trusts",
+  "dns": "DNS & DHCP",
+  "pki": "Certificate Services (AD CS)",
+  "file": "File services (DFS, SMB, NTFS)",
+  "srv": "Server roles (IIS, RDS, clustering, updates)"
+ },
+ "actions": [
+  {
+   "id": "ask",
+   "label": "Ask the requester for details",
+   "group": "Ask",
+   "default": "\"It worked last week. I haven't changed anything on my side.\""
+  },
+  {
+   "id": "change",
+   "label": "Change log / recent changes",
+   "group": "Ask",
+   "default": "Change log: no changes recorded for the systems involved in the last 14 days."
+  },
+  {
+   "id": "dcdiag",
+   "label": "dcdiag /v",
+   "group": "Domain controllers",
+   "default": "All DCs: passed test Connectivity, Advertising, NetLogons, Services, Replications, RidManager, FsmoCheck, KccEvent, DFSREvent, SystemLog."
+  },
+  {
+   "id": "repadmin",
+   "label": "repadmin /showrepl & /replsummary",
+   "group": "Domain controllers",
+   "default": "repadmin /replsummary: all DCs 0 fails, largest delta under 15m.\nrepadmin /showrepl: every inbound neighbor 'Last attempt ... was successful.'"
+  },
+  {
+   "id": "events",
+   "label": "Event Viewer (System / Application / Directory Service / DFSR)",
+   "group": "Logs",
+   "default": "Only routine informational events on the systems involved."
+  },
+  {
+   "id": "seclog",
+   "label": "Security log on DCs (4625 / 4740 / 4768 / 4771)",
+   "group": "Logs",
+   "default": "Normal 4624 / 4768 successes; no unusual failures or lockouts for the accounts involved."
+  },
+  {
+   "id": "gpresult",
+   "label": "gpresult /r & GPMC",
+   "group": "Group Policy",
+   "default": "Expected GPOs listed under 'Applied Group Policy Objects'; nothing unexpected filtered out. Links, filtering and inheritance as designed."
+  },
+  {
+   "id": "kerb",
+   "label": "setspn -X / klist",
+   "group": "Authentication",
+   "default": "setspn -X: Checking domain DC=corp,DC=example ... found 0 group of duplicate SPNs.\nklist: krbtgt and service tickets present, KerbTicket Encryption Type: AES-256-CTS-HMAC-SHA1-96."
+  },
+  {
+   "id": "nltest",
+   "label": "nltest /dsgetdc & /sc_verify",
+   "group": "Authentication",
+   "default": "nltest /dsgetdc:corp.example -> DC: \\\\DC01.corp.example, Dc Site Name: HQ, Our Site Name: HQ.\nnltest /sc_verify:corp.example -> Trusted DC Connection Status Status = 0 0x0 NERR_Success; Trust Verification Status = 0 0x0 NERR_Success."
+  },
+  {
+   "id": "dns",
+   "label": "DNS records & zones (nslookup / dnscmd / DNS Manager)",
+   "group": "Network services",
+   "default": "A, PTR and _ldap/_kerberos SRV records correct for all DCs; zones AD-integrated; forwarders answer."
+  },
+  {
+   "id": "dhcp",
+   "label": "DHCP console (scopes, options, failover)",
+   "group": "Network services",
+   "default": "Server authorized in AD; scopes active and under 70% in use; options 003/006/015 correct; failover relationship in Normal state."
+  },
+  {
+   "id": "net",
+   "label": "Network tests (Test-NetConnection / ping / portqry)",
+   "group": "Network services",
+   "default": "Ping OK; TCP 53, 88, 135, 389, 445, 636, 3268 and the RPC dynamic range reachable between the systems involved."
+  },
+  {
+   "id": "pki",
+   "label": "certutil / PKI health (pkiview.msc)",
+   "group": "PKI",
+   "default": "Enterprise PKI (pkiview): CA certificates, AIA and CDP locations all OK; CRLs within validity. Templates published as expected."
+  },
+  {
+   "id": "adobj",
+   "label": "AD object lookup (Get-ADUser / Get-ADComputer)",
+   "group": "Directory",
+   "default": "Enabled: True, LockedOut: False, PasswordExpired: False; group memberships and OU placement as expected."
+  },
+  {
+   "id": "svc",
+   "label": "Services, roles & updates (Server Manager)",
+   "group": "Server",
+   "default": "Required services running, roles healthy, no pending reboot, updates current from WSUS."
+  },
+  {
+   "id": "shares",
+   "label": "Shares, NTFS & DFS Management",
+   "group": "Files",
+   "default": "Share and NTFS permissions grant the expected groups; DFS namespace targets online; DFSR backlog 0."
+  }
+ ],
+ "diagnoses": {
+  "usn_rollback": {
+   "name": "USN rollback (DC restored by unsupported method)",
+   "cat": "repl",
+   "aka": [
+    "snapshot",
+    "restore",
+    "revert",
+    "2095",
+    "2103",
+    "dsa not writable",
+    "netlogon paused",
+    "replication"
+   ]
+  },
+  "lingering_objects": {
+   "name": "Lingering objects",
+   "cat": "repl",
+   "aka": [
+    "8606",
+    "1988",
+    "strict replication consistency",
+    "deleted object reappears",
+    "zombie object",
+    "replication"
+   ]
+  },
+  "tombstone_exceeded": {
+   "name": "DC offline longer than tombstone lifetime",
+   "cat": "repl",
+   "aka": [
+    "2042",
+    "8614",
+    "tombstone",
+    "180 days",
+    "offline dc",
+    "replication"
+   ]
+  },
+  "repl_rpc_blocked": {
+   "name": "Replication blocked by firewall (RPC unavailable)",
+   "cat": "repl",
+   "aka": [
+    "1722",
+    "rpc server unavailable",
+    "dynamic ports",
+    "135",
+    "firewall",
+    "replication"
+   ]
+  },
+  "fsmo_offline": {
+   "name": "FSMO role holder gone (RID master unavailable)",
+   "cat": "repl",
+   "aka": [
+    "fsmo",
+    "rid master",
+    "rid pool",
+    "relative identifier",
+    "pdc emulator",
+    "schema master",
+    "seize",
+    "decommissioned dc",
+    "operations master"
+   ]
+  },
+  "kcc_no_sitelink": {
+   "name": "Site not in any site link (KCC 1311)",
+   "cat": "repl",
+   "aka": [
+    "1311",
+    "kcc",
+    "site link",
+    "topology",
+    "sites and services",
+    "replication",
+    "branch dc"
+   ]
+  },
+  "subnet_missing": {
+   "name": "Client subnet not mapped to an AD site",
+   "cat": "repl",
+   "aka": [
+    "5807",
+    "subnet",
+    "sites and services",
+    "wrong site",
+    "remote dc",
+    "site coverage",
+    "slow logon"
+   ]
+  },
+  "sysvol_frs_wrap": {
+   "name": "SYSVOL on FRS in journal wrap (13568)",
+   "cat": "repl",
+   "aka": [
+    "13568",
+    "frs",
+    "jrnl_wrap_error",
+    "journal wrap",
+    "burflags",
+    "sysvol",
+    "ntfrs"
+   ]
+  },
+  "sysvol_dfsr_dirty": {
+   "name": "DFSR stopped after dirty shutdown (2213)",
+   "cat": "repl",
+   "aka": [
+    "2213",
+    "dfsr",
+    "dirty shutdown",
+    "resumereplication",
+    "unexpected shutdown",
+    "sysvol",
+    "database"
+   ]
+  },
+  "sysvol_dfsr_maxoffline": {
+   "name": "DFSR member past MaxOfflineTimeInDays (4012)",
+   "cat": "repl",
+   "aka": [
+    "4012",
+    "maxofflinetimeindays",
+    "60 days",
+    "dfsr",
+    "sysvol",
+    "content freshness",
+    "authoritative restore"
+   ]
+  },
+  "gpo_sec_filter": {
+   "name": "Security filtering removed Authenticated Users read",
+   "cat": "gpo",
+   "aka": [
+    "ms16-072",
+    "security filtering",
+    "authenticated users",
+    "domain computers",
+    "read permission",
+    "delegation",
+    "denied (security)"
+   ]
+  },
+  "gpo_wmi_filter": {
+   "name": "WMI filter excludes the computer",
+   "cat": "gpo",
+   "aka": [
+    "wmi",
+    "wmi filter",
+    "denied (wmi filter)",
+    "wql",
+    "os version"
+   ]
+  },
+  "gpo_loopback": {
+   "name": "Loopback processing missing or wrong mode",
+   "cat": "gpo",
+   "aka": [
+    "loopback",
+    "merge",
+    "replace",
+    "user configuration",
+    "terminal server",
+    "computer ou"
+   ]
+  },
+  "gpo_wrong_ou": {
+   "name": "GPO linked to an OU the object isn't in",
+   "cat": "gpo",
+   "aka": [
+    "ou",
+    "organizational unit",
+    "link",
+    "moved",
+    "wrong container",
+    "computers container",
+    "not applied"
+   ]
+  },
+  "gpo_link_order": {
+   "name": "Conflicting GPO wins on link order / precedence",
+   "cat": "gpo",
+   "aka": [
+    "precedence",
+    "link order",
+    "conflict",
+    "winning gpo",
+    "lsdou",
+    "overridden"
+   ]
+  },
+  "gpo_block_inherit": {
+   "name": "Block inheritance on the OU",
+   "cat": "gpo",
+   "aka": [
+    "block inheritance",
+    "inheritance",
+    "blue exclamation",
+    "not inherited",
+    "domain gpo"
+   ]
+  },
+  "gpo_enforced": {
+   "name": "Enforced parent GPO overrides the OU's GPO",
+   "cat": "gpo",
+   "aka": [
+    "enforced",
+    "no override",
+    "padlock",
+    "overridden",
+    "precedence",
+    "inheritance"
+   ]
+  },
+  "gpo_disabled": {
+   "name": "GPO link or settings section disabled",
+   "cat": "gpo",
+   "aka": [
+    "disabled (gpo)",
+    "link enabled",
+    "user settings disabled",
+    "computer settings disabled",
+    "gpo status"
+   ]
+  },
+  "gpo_net_not_ready": {
+   "name": "Network not ready at startup (Group Policy 1129)",
+   "cat": "gpo",
+   "aka": [
+    "1129",
+    "1058",
+    "fast startup",
+    "always wait for the network",
+    "nic driver",
+    "boot",
+    "startup",
+    "sysvol"
+   ]
+  },
+  "gpo_slow_link": {
+   "name": "Slow link detected (extensions skipped)",
+   "cat": "gpo",
+   "aka": [
+    "slow link",
+    "500 kbps",
+    "vpn",
+    "software installation",
+    "folder redirection",
+    "bandwidth",
+    "threshold"
+   ]
+  },
+  "dup_spn": {
+   "name": "Duplicate SPN",
+   "cat": "auth",
+   "aka": [
+    "spn",
+    "setspn",
+    "duplicate",
+    "kdc event 11",
+    "kdc_err",
+    "service principal name",
+    "sql"
+   ]
+  },
+  "missing_spn": {
+   "name": "Missing SPN (falls back to NTLM / fails)",
+   "cat": "auth",
+   "aka": [
+    "spn",
+    "setspn",
+    "sspi",
+    "cannot generate sspi context",
+    "ntlm fallback",
+    "service principal name",
+    "s_principal_unknown"
+   ]
+  },
+  "spn_wrong_account": {
+   "name": "SPN on the wrong account (KRB_AP_ERR_MODIFIED)",
+   "cat": "auth",
+   "aka": [
+    "spn",
+    "krb_ap_err_modified",
+    "app pool identity",
+    "service account",
+    "security-kerberos 4",
+    "kerberos event 4",
+    "service principal name"
+   ]
+  },
+  "kcd_misconfig": {
+   "name": "Constrained delegation misconfigured (double hop)",
+   "cat": "auth",
+   "aka": [
+    "double hop",
+    "delegation",
+    "kcd",
+    "msds-allowedtodelegateto",
+    "trusted for delegation",
+    "anonymous logon",
+    "impersonation"
+   ]
+  },
+  "client_time_skew": {
+   "name": "Clock skew on one machine (> 5 min)",
+   "cat": "auth",
+   "aka": [
+    "time",
+    "clock",
+    "skew",
+    "krb_ap_err_skew",
+    "0x25",
+    "w32time",
+    "ntp"
+   ]
+  },
+  "pdc_time_source": {
+   "name": "PDC emulator using a bad time source",
+   "cat": "auth",
+   "aka": [
+    "time",
+    "clock",
+    "w32tm",
+    "pdc emulator",
+    "ntp",
+    "vm time sync",
+    "local cmos clock",
+    "domain hierarchy"
+   ]
+  },
+  "enc_type_mismatch": {
+   "name": "Kerberos encryption type mismatch (RC4 / AES)",
+   "cat": "auth",
+   "aka": [
+    "rc4",
+    "aes",
+    "etype",
+    "0xe",
+    "kdc event 14",
+    "msds-supportedencryptiontypes",
+    "kdc_err_etype_notsupp",
+    "encryption"
+   ]
+  },
+  "token_bloat": {
+   "name": "Kerberos token too large (too many groups)",
+   "cat": "auth",
+   "aka": [
+    "maxtokensize",
+    "token size",
+    "header too long",
+    "http 400",
+    "group nesting",
+    "kerberos ticket size",
+    "sid history"
+   ]
+  },
+  "ldap_signing": {
+   "name": "LDAP signing / simple bind rejected",
+   "cat": "auth",
+   "aka": [
+    "ldap",
+    "2889",
+    "2887",
+    "signing",
+    "simple bind",
+    "strong authentication required",
+    "ldaps",
+    "channel binding"
+   ]
+  },
+  "group_token_stale": {
+   "name": "New group membership not in token yet",
+   "cat": "auth",
+   "aka": [
+    "group membership",
+    "logoff",
+    "klist purge",
+    "token",
+    "access denied",
+    "whoami /groups",
+    "ticket refresh"
+   ]
+  },
+  "stale_creds_lockout": {
+   "name": "Lockouts from stale saved credentials",
+   "cat": "acct",
+   "aka": [
+    "lockout",
+    "4740",
+    "locked out",
+    "mapped drive",
+    "phone",
+    "saved password",
+    "credential manager",
+    "0x18",
+    "bad password"
+   ]
+  },
+  "password_expired": {
+   "name": "Password expired",
+   "cat": "acct",
+   "aka": [
+    "expired",
+    "0x17",
+    "0xc0000071",
+    "must change password",
+    "pwdlastset",
+    "password age",
+    "vpn"
+   ]
+  },
+  "account_disabled": {
+   "name": "Account disabled",
+   "cat": "acct",
+   "aka": [
+    "disabled",
+    "0xc0000072",
+    "0x12",
+    "leaver",
+    "offboarding",
+    "enabled false"
+   ]
+  },
+  "secure_channel_broken": {
+   "name": "Computer secure channel broken (trust relationship failed)",
+   "cat": "acct",
+   "aka": [
+    "trust relationship",
+    "secure channel",
+    "3210",
+    "machine password",
+    "reset-computermachinepassword",
+    "test-computersecurechannel",
+    "rejoin",
+    "snapshot"
+   ]
+  },
+  "protected_users": {
+   "name": "Account in Protected Users group",
+   "cat": "acct",
+   "aka": [
+    "protected users",
+    "ntlm",
+    "cached logon",
+    "offline logon",
+    "delegation",
+    "des",
+    "rc4",
+    "4-hour tgt"
+   ]
+  },
+  "adminsdholder": {
+   "name": "AdminSDHolder / adminCount broke delegated rights",
+   "cat": "acct",
+   "aka": [
+    "admincount",
+    "adminsdholder",
+    "sdprop",
+    "inheritance",
+    "delegation",
+    "helpdesk",
+    "access denied",
+    "former admin"
+   ]
+  },
+  "selective_auth": {
+   "name": "Selective authentication without 'Allowed to Authenticate'",
+   "cat": "acct",
+   "aka": [
+    "selective authentication",
+    "allowed to authenticate",
+    "0xc0000413",
+    "authentication firewall",
+    "forest trust",
+    "trust",
+    "partner domain"
+   ]
+  },
+  "machine_quota": {
+   "name": "Machine account quota reached (ms-DS-MachineAccountQuota)",
+   "cat": "acct",
+   "aka": [
+    "machineaccountquota",
+    "domain join",
+    "join",
+    "10 computers",
+    "maximum number of computer accounts",
+    "prestage"
+   ]
+  },
+  "srv_missing": {
+   "name": "Missing DC SRV records",
+   "cat": "dns",
+   "aka": [
+    "srv",
+    "_ldap._tcp",
+    "_msdcs",
+    "netlogon.dns",
+    "nltest",
+    "1355",
+    "dc locator",
+    "domain not found",
+    "dynamic registration"
+   ]
+  },
+  "client_public_dns": {
+   "name": "Client or server using public / ISP DNS",
+   "cat": "dns",
+   "aka": [
+    "public dns",
+    "isp dns",
+    "8.8.8.8",
+    "external resolver",
+    "domain not found",
+    "dns server option",
+    "nic dns"
+   ]
+  },
+  "stale_dns_record": {
+   "name": "Stale DNS record (no scavenging)",
+   "cat": "dns",
+   "aka": [
+    "stale",
+    "scavenging",
+    "aging",
+    "old ip",
+    "a record",
+    "ptr",
+    "wrong ip"
+   ]
+  },
+  "scavenging_aggressive": {
+   "name": "Scavenging deleted live records",
+   "cat": "dns",
+   "aka": [
+    "scavenging",
+    "aging",
+    "no-refresh",
+    "refresh interval",
+    "record disappeared",
+    "a record",
+    "static record"
+   ]
+  },
+  "cond_forwarder_wrong": {
+   "name": "Conditional forwarder points to wrong servers",
+   "cat": "dns",
+   "aka": [
+    "conditional forwarder",
+    "forwarder",
+    "partner domain",
+    "servfail",
+    "timeout",
+    "trust",
+    "name resolution"
+   ]
+  },
+  "cond_forwarder_local": {
+   "name": "Conditional forwarder stored on one DC only",
+   "cat": "dns",
+   "aka": [
+    "conditional forwarder",
+    "forwarder",
+    "not ad-integrated",
+    "replication scope",
+    "partner domain",
+    "intermittent",
+    "name resolution"
+   ]
+  },
+  "dhcp_scope_full": {
+   "name": "DHCP scope exhausted",
+   "cat": "dns",
+   "aka": [
+    "scope",
+    "1020",
+    "169.254",
+    "apipa",
+    "no addresses",
+    "lease",
+    "address pool",
+    "exhausted"
+   ]
+  },
+  "dhcp_failover_state": {
+   "name": "DHCP failover stuck in Communication Interrupted",
+   "cat": "dns",
+   "aka": [
+    "failover",
+    "communication interrupted",
+    "partner down",
+    "mclt",
+    "load balance",
+    "lease",
+    "169.254",
+    "partner server"
+   ]
+  },
+  "dhcp_option_wrong": {
+   "name": "Wrong DHCP scope options (003 / 006 / 015)",
+   "cat": "dns",
+   "aka": [
+    "scope options",
+    "option 006",
+    "option 003",
+    "dns servers",
+    "router",
+    "015",
+    "lease",
+    "gateway"
+   ]
+  },
+  "dhcp_unauthorized": {
+   "name": "DHCP server not authorized in AD",
+   "cat": "dns",
+   "aka": [
+    "authorize",
+    "unauthorized",
+    "1046",
+    "red arrow",
+    "new dhcp server",
+    "lease",
+    "169.254"
+   ]
+  },
+  "dhcp_relay_missing": {
+   "name": "DHCP relay (IP helper) missing for the VLAN",
+   "cat": "dns",
+   "aka": [
+    "ip helper",
+    "relay",
+    "helper-address",
+    "vlan",
+    "169.254",
+    "dhcp discover",
+    "lease"
+   ]
+  },
+  "crl_expired": {
+   "name": "CRL expired (not republished)",
+   "cat": "pki",
+   "aka": [
+    "crl",
+    "revocation",
+    "0x80092013",
+    "revocation offline",
+    "next update",
+    "offline root",
+    "certutil -crl",
+    "certificate"
+   ]
+  },
+  "cdp_unreachable": {
+   "name": "CDP / AIA location unreachable",
+   "cat": "pki",
+   "aka": [
+    "cdp",
+    "aia",
+    "404",
+    "revocation",
+    "0x80092013",
+    "http publish",
+    "crl distribution point",
+    "certificate"
+   ]
+  },
+  "template_perms": {
+   "name": "Template lacks Enroll / Autoenroll permission",
+   "cat": "pki",
+   "aka": [
+    "template",
+    "enroll",
+    "autoenroll",
+    "permission",
+    "denied by policy module",
+    "0x80094012",
+    "certificate"
+   ]
+  },
+  "template_not_published": {
+   "name": "Template not issued on the CA",
+   "cat": "pki",
+   "aka": [
+    "template",
+    "certificate templates to issue",
+    "not supported by the ca",
+    "0x80094800",
+    "publish template",
+    "certificate"
+   ]
+  },
+  "ca_cert_expired": {
+   "name": "CA certificate expired or near expiry",
+   "cat": "pki",
+   "aka": [
+    "ca certificate",
+    "issuing ca",
+    "expired",
+    "renew ca",
+    "validity period",
+    "certificate chain",
+    "certificate"
+   ]
+  },
+  "root_not_trusted": {
+   "name": "Root CA not trusted on the client",
+   "cat": "pki",
+   "aka": [
+    "root",
+    "untrusted root",
+    "trusted root certification authorities",
+    "chain",
+    "non-domain",
+    "byod",
+    "certificate"
+   ]
+  },
+  "autoenroll_off": {
+   "name": "Autoenrollment policy not enabled",
+   "cat": "pki",
+   "aka": [
+    "autoenrollment",
+    "gpo",
+    "certificate services client",
+    "certutil -pulse",
+    "auto-enrollment",
+    "certificate"
+   ]
+  },
+  "cert_name_mismatch": {
+   "name": "Certificate name / SAN mismatch",
+   "cat": "pki",
+   "aka": [
+    "san",
+    "subject alternative name",
+    "common name",
+    "name mismatch",
+    "err_cert_common_name_invalid",
+    "alias",
+    "certificate"
+   ]
+  },
+  "service_cert_expired": {
+   "name": "Service certificate expired (not renewed)",
+   "cat": "pki",
+   "aka": [
+    "expired",
+    "renewal",
+    "ldaps",
+    "rdp certificate",
+    "https binding",
+    "valid to",
+    "certificate"
+   ]
+  },
+  "dfs_target_offline": {
+   "name": "DFS referral to an offline / retired target",
+   "cat": "file",
+   "aka": [
+    "dfs",
+    "namespace",
+    "referral",
+    "folder target",
+    "retired server",
+    "dfsutil",
+    "path not found"
+   ]
+  },
+  "dfs_target_priority": {
+   "name": "DFS target priority sends clients to a remote site",
+   "cat": "file",
+   "aka": [
+    "dfs",
+    "namespace",
+    "referral",
+    "target priority",
+    "first among all targets",
+    "slow",
+    "remote site",
+    "wan"
+   ]
+  },
+  "smb_signing": {
+   "name": "SMB signing required but not supported by the peer",
+   "cat": "file",
+   "aka": [
+    "smb",
+    "signing",
+    "requiresecuritysignature",
+    "nas",
+    "0xc000a000",
+    "invalid signature",
+    "24h2"
+   ]
+  },
+  "smb1_only": {
+   "name": "Device only speaks SMB1",
+   "cat": "file",
+   "aka": [
+    "smb1",
+    "smbv1",
+    "cifs",
+    "scanner",
+    "scan to folder",
+    "nas",
+    "legacy device",
+    "protocol"
+   ]
+  },
+  "share_perm_restrict": {
+   "name": "Share permissions more restrictive than NTFS",
+   "cat": "file",
+   "aka": [
+    "share permissions",
+    "effective access",
+    "most restrictive",
+    "read only",
+    "access denied",
+    "ntfs"
+   ]
+  },
+  "ntfs_inherit_broken": {
+   "name": "NTFS inheritance disabled on a subfolder",
+   "cat": "file",
+   "aka": [
+    "ntfs",
+    "inheritance",
+    "icacls",
+    "explicit permissions",
+    "access denied",
+    "subfolder",
+    "moved folder"
+   ]
+  },
+  "abe_hidden": {
+   "name": "Access-based enumeration hides the folder",
+   "cat": "file",
+   "aka": [
+    "abe",
+    "access-based enumeration",
+    "folder missing",
+    "invisible",
+    "list folder",
+    "hidden folder"
+   ]
+  },
+  "fsrm_quota": {
+   "name": "FSRM quota reached",
+   "cat": "file",
+   "aka": [
+    "fsrm",
+    "quota",
+    "not enough space",
+    "hard quota",
+    "disk full",
+    "file server resource manager"
+   ]
+  },
+  "dfsr_staging": {
+   "name": "DFSR staging quota too small (4202)",
+   "cat": "file",
+   "aka": [
+    "4202",
+    "4204",
+    "staging",
+    "backlog",
+    "high watermark",
+    "dfsr",
+    "slow replication"
+   ]
+  },
+  "dfsr_conflict": {
+   "name": "DFSR conflict: same file edited on two members",
+   "cat": "file",
+   "aka": [
+    "4412",
+    "conflictanddeleted",
+    "last writer wins",
+    "dfsr",
+    "changes lost",
+    "multi-master"
+   ]
+  },
+  "iis_pool_identity": {
+   "name": "IIS app pool identity invalid (password changed)",
+   "cat": "srv",
+   "aka": [
+    "iis",
+    "app pool",
+    "application pool",
+    "503",
+    "service unavailable",
+    "5021",
+    "5059",
+    "was"
+   ]
+  },
+  "rds_license_grace": {
+   "name": "RDS licensing grace period ended / no license server",
+   "cat": "srv",
+   "aka": [
+    "rds",
+    "licensing",
+    "grace period",
+    "120 days",
+    "license server",
+    "rd session host",
+    "cal"
+   ]
+  },
+  "rds_lic_mode": {
+   "name": "RDS licensing mode mismatch (per user vs per device)",
+   "cat": "srv",
+   "aka": [
+    "rds",
+    "licensing mode",
+    "per user",
+    "per device",
+    "cal",
+    "license server"
+   ]
+  },
+  "cluster_quorum": {
+   "name": "Cluster lost quorum",
+   "cat": "srv",
+   "aka": [
+    "quorum",
+    "1177",
+    "witness",
+    "file share witness",
+    "cloud witness",
+    "votes",
+    "cluster down"
+   ]
+  },
+  "cluster_cno_perms": {
+   "name": "Cluster name object can't create computer objects (1194)",
+   "cat": "srv",
+   "aka": [
+    "cno",
+    "1194",
+    "vco",
+    "create computer objects",
+    "client access point",
+    "role name",
+    "ou permissions"
+   ]
+  },
+  "cluster_heartbeat": {
+   "name": "Cluster node removed after heartbeat loss (1135)",
+   "cat": "srv",
+   "aka": [
+    "1135",
+    "heartbeat",
+    "node removed",
+    "network",
+    "samesubnetthreshold",
+    "failover",
+    "live migration"
+   ]
+  },
+  "pending_reboot": {
+   "name": "Pending reboot blocking installs / updates",
+   "cat": "srv",
+   "aka": [
+    "pending reboot",
+    "pendingfilerenameoperations",
+    "reboot required",
+    "0x80070bc2",
+    "install failed",
+    "windows update"
+   ]
+  },
+  "wsus_retired_server": {
+   "name": "Clients pointed at a retired WSUS server",
+   "cat": "srv",
+   "aka": [
+    "wsus",
+    "wuserver",
+    "windows update",
+    "8530",
+    "update server",
+    "gpo",
+    "not reporting"
+   ]
+  },
+  "wsus_not_approved": {
+   "name": "Updates not approved for the WSUS group",
+   "cat": "srv",
+   "aka": [
+    "wsus",
+    "approval",
+    "computer group",
+    "not approved",
+    "windows update",
+    "missing patches",
+    "compliance"
+   ]
+  },
+  "svc_logon_right": {
+   "name": "Service account lost 'Log on as a service' right",
+   "cat": "srv",
+   "aka": [
+    "log on as a service",
+    "seservicelogonright",
+    "7041",
+    "user rights assignment",
+    "logon type",
+    "service won't start"
+   ]
+  },
+  "svc_acct_password": {
+   "name": "Service account password changed (service not updated)",
+   "cat": "srv",
+   "aka": [
+    "7000",
+    "7038",
+    "logon failure",
+    "service account",
+    "password changed",
+    "service won't start",
+    "scheduled task"
+   ]
+  },
+  "gmsa_retrieve": {
+   "name": "gMSA: host not allowed to retrieve the password",
+   "cat": "srv",
+   "aka": [
+    "gmsa",
+    "managed service account",
+    "principalsallowedtoretrievemanagedpassword",
+    "test-adserviceaccount",
+    "kds root key",
+    "service won't start"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "ad-0001",
+   "dx": "gpo_sec_filter",
+   "from": "Owen, Finance IT liaison",
+   "subj": "Finance printers GPO stopped deploying",
+   "body": "After the audit we tightened 'Finance - Printers' so only the Finance-Users group gets it. Since then the printers never appear for anyone, including people in that group.",
+   "c": {
+    "gpresult": "gpresult /r /scope user (FIN-PC22, user k.dahl)\n    Applied Group Policy Objects\n        All Staff - Drive Maps\n        Default Domain Policy\n(Finance - Printers is not listed as applied or as filtered out)\n\nGPMC > Finance - Printers > Delegation:\n  Finance-Users                Read (from Security Filtering)\n  Domain Admins                Edit settings, delete, modify security\n  ENTERPRISE DOMAIN CONTROLLERS Read\n  SYSTEM                       Edit settings, delete, modify security",
+    "change": "CHG-5903: 'Finance - Printers' Security Filtering: removed Authenticated Users, added Finance-Users.",
+    "adobj": "k.dahl: member of Finance-Users, Staff-All. Account healthy.",
+    "events": "FIN-PC22 GroupPolicy/Operational: processing completed successfully, 2 GPOs applied."
+   },
+   "key": [
+    "gpresult",
+    "change"
+   ],
+   "why": "Since MS16-072, user policy is read using the computer's security context. Removing Authenticated Users from Security Filtering took away the computers' Read permission, so the GPO can't be read at all, even for users in Finance-Users.",
+   "lesson": "When you scope a GPO with Security Filtering, keep Read (not Apply) for Authenticated Users or Domain Computers on the Delegation tab. Filter by Apply, not by removing Read.",
+   "topics": [
+    "Group Policy"
+   ],
+   "near": {
+    "gpo_wmi_filter": "No WMI filter is attached. Look at who can read the GPO."
+   }
+  },
+  {
+   "id": "ad-0002",
+   "dx": "tombstone_exceeded",
+   "from": "Grant, Infrastructure",
+   "subj": "Sydney DC switched back on, won't sync with anyone",
+   "body": "Sydney office reopened this week after the refit. We powered SYD-DC01 back on; staff there get 'password incorrect' with their current passwords and new groups are missing.",
+   "c": {
+    "repadmin": "repadmin /showrepl SYD-DC01\nDC=corp,DC=example\n    HQ\\DC01 via RPC\n        Last attempt @ 2026-12-02 08:40:11 failed, result 8614 (0x21a6):\n            The directory service cannot replicate with this server because the time since the last replication with this server has exceeded the tombstone lifetime.\n        Last success @ 2026-03-11 17:02:45.",
+    "events": "SYD-DC01 Directory Service: Event 2042, NTDS Replication: It has been too long since this machine last replicated with the named source machine. The time between replications with this source has exceeded the tombstone lifetime. Replication has been stopped with this source.",
+    "ask": "\"The office closed in March. We shut the server down so it wouldn't overheat in storage.\"",
+    "dcdiag": "SYD-DC01 failed test Replications. Passed Connectivity, Advertising, Services.",
+    "net": "All DC ports reachable from SYD-DC01 to DC01 and DC02. Name resolution OK."
+   },
+   "key": [
+    "repadmin",
+    "events"
+   ],
+   "why": "SYD-DC01 last replicated in March, about 9 months ago, well past the 180-day tombstone lifetime. Its partners have already purged deletions it never heard about, so replication is blocked (8614 / 2042) to stop lingering objects coming back. The network is fine.",
+   "lesson": "A DC offline longer than the tombstone lifetime (180 days by default) must not rejoin replication. Demote it forcibly, do metadata cleanup and promote a fresh DC. Don't 'fix' it with the Allow Replication With Divergent and Corrupt Partner override.",
+   "topics": [
+    "Active Directory",
+    "Replication"
+   ],
+   "near": {
+    "repl_rpc_blocked": "Every port answers. The partners refuse to replicate on purpose: read the reason in the error."
+   }
+  },
+  {
+   "id": "ad-0003",
+   "dx": "gpo_block_inherit",
+   "from": "Security analyst (vuln scan)",
+   "subj": "R&D lab fails the baseline scan",
+   "body": "Monthly scan: every workstation OU is compliant with the corporate baseline (SMBv1 off, firewall on, LAPS) except the R&D lab PCs. Nothing from the baseline is on them.",
+   "c": {
+    "gpresult": "gpresult /r /scope computer (LAB-07)\n    Applied Group Policy Objects\n        Lab - Dev Tools\n    (Corp Baseline listed neither as applied nor as filtered out)\n\nGPMC: OU=RD-Lab shows the blue '!' icon. Group Policy Inheritance tab lists only 'Lab - Dev Tools'. 'Corp Baseline' is linked at the domain root, not Enforced.",
+    "change": "2025 request RITM-1180 from the lab lead: 'no domain policies on lab machines while we test drivers'. Closed, never revisited.",
+    "adobj": "LAB-07 in OU=RD-Lab,OU=Workstations.",
+    "events": "LAB-07: Group Policy processed successfully, 1 GPO."
+   },
+   "key": [
+    "gpresult",
+    "change"
+   ],
+   "why": "Block Inheritance was set on the R&D lab OU, so GPOs linked higher up (including the domain-level baseline) never reach it. The baseline isn't enforced, so the block wins.",
+   "lesson": "The blue exclamation mark in GPMC = Block Inheritance. Security baselines that must apply everywhere should be Enforced, which overrides blocks. Review blocks regularly.",
+   "topics": [
+    "Group Policy"
+   ],
+   "near": {
+    "gpo_enforced": "Nothing here is Enforced. That would actually have fixed it."
+   }
+  },
+  {
+   "id": "ad-0004",
+   "dx": "sysvol_dfsr_dirty",
+   "from": "Ahmed, Desktop team",
+   "subj": "Logon script edits not reaching DC02's site",
+   "body": "I updated the drive-mapping script in NETLOGON nine days ago. Users near DC01 get the new drives, users whose logon server is DC02 still get the old ones.",
+   "c": {
+    "events": "DC02 DFS Replication log: Event 2213, DFSR: The DFS Replication service stopped replication on volume C:. This occurs when a DFSR JET database is not shut down cleanly and Auto Recovery is disabled. To resolve this issue, back up the files in the affected replicated folders, and then use the ResumeReplication WMI method to resume replication.",
+    "change": "19 Nov: DC02 lost power during the UPS replacement in the comms room.",
+    "dcdiag": "DC02 failed test DFSREvent: There are warning or error events within the last 24 hours after the SYSVOL has been shared. Failing SYSVOL replication problems may cause Group Policy problems.",
+    "repadmin": "repadmin /replsummary: 0 fails on all DCs. AD replication healthy.",
+    "shares": "dir \\\\DC02\\NETLOGON\\mapdrives.cmd -> modified 2026-10-02. On \\\\DC01\\NETLOGON -> modified 2026-11-24."
+   },
+   "key": [
+    "events",
+    "change"
+   ],
+   "why": "The power cut left DC02's DFSR database dirty. Since Server 2012 auto-recovery is off by default, so DFSR stopped replicating the volume (2213) and SYSVOL/NETLOGON on DC02 is frozen. AD replication is a separate engine and is healthy.",
+   "lesson": "After an unclean shutdown check the DFS Replication log for 2213 and resume with the ResumeReplication WMI call it gives you. 'repadmin' only covers AD: SYSVOL health needs the DFSR log or 'dcdiag /test:dfsrevent'.",
+   "topics": [
+    "SYSVOL",
+    "DFSR"
+   ],
+   "near": {
+    "repl_rpc_blocked": "AD replication between the DCs is healthy. It's the SYSVOL replication engine that stopped."
+   }
+  },
+  {
+   "id": "ad-0005",
+   "dx": "gpo_loopback",
+   "from": "Hannah, Library services",
+   "subj": "Library kiosks give staff a full desktop",
+   "body": "The kiosk PCs are supposed to be locked down to the catalogue. The lockdown policy is linked to the Kiosks OU, but whoever logs on gets the normal Start menu and Control Panel.",
+   "c": {
+    "gpresult": "gpresult /r on KIOSK-01 (user j.park)\nCOMPUTER SETTINGS: Applied GPOs: Kiosk - Lockdown, Default Domain Policy\nUSER SETTINGS (CN=J Park,OU=Staff): Applied GPOs: Staff Desktop, Default Domain Policy\n\nGPMC 'Kiosk - Lockdown': User Configuration > Start Menu and Taskbar, Control Panel restrictions (configured). Computer Configuration: power settings only. 'Configure user Group Policy loopback processing mode': Not configured.",
+    "adobj": "KIOSK-01..06 in OU=Kiosks. Staff accounts in OU=Staff.",
+    "change": "Kiosks were re-imaged and moved to the new OU last week by the desktop team.",
+    "events": "No Group Policy errors on KIOSK-01."
+   },
+   "key": [
+    "gpresult",
+    "adobj"
+   ],
+   "why": "The GPO's restrictions are user settings, but it's linked to an OU holding computers. User settings follow the user's OU (Staff) unless loopback processing is enabled on the computer, which it isn't.",
+   "lesson": "User Configuration in a GPO linked to a computer OU only applies with loopback processing (Replace for kiosks/RDS, Merge to add on top). Check which half of the GPO the settings live in.",
+   "topics": [
+    "Group Policy"
+   ],
+   "near": {
+    "gpo_wrong_ou": "The computers are exactly where the GPO is linked. Why is its user half ignored there?"
+   }
+  },
+  {
+   "id": "ad-0006",
+   "dx": "usn_rollback",
+   "from": "Marta, Service Desk lead",
+   "subj": "Accounts made yesterday exist in one building but not the other",
+   "body": "We created 14 new starters on DC02 yesterday. They can sign in at Building A, but at Building B the accounts 'don't exist'. DC02 had a storage outage last week, the infrastructure team said it was sorted.",
+   "c": {
+    "change": "Storage team, CHG-6120: 'Reverted the LUN holding DC02's datastore to the array snapshot from 9 days ago after the firmware fault.' No AD restore procedure was followed.",
+    "events": "DC02 Directory Service log:\nEvent 2095, ActiveDirectory_DomainService (NTDS Replication), Error: During an Active Directory Domain Services replication request, the local domain controller (DC) identified a remote DC which has received replication data from the local DC using already-acknowledged USN tracking numbers.\n...Active Directory Domain Services has disabled inbound and outbound replication and paused the Net Logon service.",
+    "repadmin": "repadmin /options DC02\nCurrent DSA Options: IS_GC DISABLE_INBOUND_REPL DISABLE_OUTBOUND_REPL\n\nrepadmin /replsummary: DC02 as source: 5 / 5 fails, largest delta 1d.02h",
+    "svc": "DC02: Net Logon service Paused. NTDS running. Disk volumes healthy after the storage fix.",
+    "net": "DC02 answers ping; TCP 135/389/445 reachable from DC01 and DC03."
+   },
+   "key": [
+    "change",
+    "events"
+   ],
+   "why": "Rolling the storage back under a running DC re-used USNs it had already sent to its partners, so they ignore its 'new' changes. Windows detected the rollback (2095), quarantined DC02 by disabling replication and pausing Netlogon. Storage-level reverts don't change the VM-GenerationID, so AD's virtualization safeguards never saw it.",
+   "lesson": "Never revert a DC with snapshots, LUN rollbacks or disk-image copies. Restore DCs only with an AD-aware backup (system state). A rolled-back DC is demoted/rebuilt, not repaired.",
+   "topics": [
+    "Active Directory",
+    "Replication"
+   ],
+   "near": {
+    "repl_rpc_blocked": "The network to DC02 is fine. Look at what DC02 did to itself after the storage change."
+   }
+  },
+  {
+   "id": "ad-0007",
+   "dx": "gpo_wmi_filter",
+   "from": "Kim, Endpoint team",
+   "subj": "New laptops ignore the power & BitLocker policy",
+   "body": "'Laptops - Power & BitLocker' works on the old fleet but the new laptops from this month's rollout never get it. They're in the same OU.",
+   "c": {
+    "gpresult": "gpresult /r /scope computer (LT-2231)\n    The following GPOs were not applied because they were filtered out\n    -------------------------------------------------------------------\n        Laptops - Power & BitLocker\n            Filtering:  Denied (WMI Filter)\n\nGPMC WMI filter 'Win10 laptops':\nSELECT * FROM Win32_OperatingSystem WHERE Version LIKE \"10.0.1%\" AND ProductType = \"1\"",
+    "ask": "\"The new ones are Windows 11 24H2. winver says 10.0.26100.\"",
+    "adobj": "LT-2231: OU=Laptops,OU=Workstations,DC=corp,DC=example. Same OU as the old laptops.",
+    "events": "No Group Policy errors on LT-2231."
+   },
+   "key": [
+    "gpresult",
+    "ask"
+   ],
+   "why": "The WMI filter only matches version strings starting 10.0.1 (Windows 10 builds like 10.0.19045). Windows 11 reports 10.0.22xxx / 10.0.26xxx, so the filter evaluates false and the GPO is denied.",
+   "lesson": "'Denied (WMI Filter)' in gpresult means the query returned false. Test the WQL on the machine (Get-CimInstance with the same filter) and remember Windows 11 still reports version 10.0, with build numbers from 22000.",
+   "topics": [
+    "Group Policy",
+    "WMI"
+   ],
+   "near": {
+    "gpo_wrong_ou": "The laptops are in the linked OU: gpresult shows the GPO was considered and filtered."
+   }
+  },
+  {
+   "id": "ad-0008",
+   "dx": "kcc_no_sitelink",
+   "from": "Leo, Systems admin",
+   "subj": "Brand new Lyon DC never gets our changes",
+   "body": "I promoted LYN-DC01 at the new Lyon office on Monday. Groups and users created at HQ since then don't exist there. Promotion itself went fine.",
+   "c": {
+    "events": "LYN-DC01 Directory Service: Event 1311, ActiveDirectory_DomainService (KCC): The Knowledge Consistency Checker (KCC) has detected problems with the following directory partition. Directory partition: DC=corp,DC=example. There is insufficient site connectivity information for the KCC to create a spanning tree replication topology.",
+    "repadmin": "repadmin /showrepl LYN-DC01\nLYON\\LYN-DC01\n==== INBOUND NEIGHBORS ======================================\n(none)",
+    "ask": "\"I created the LYON site and its subnet 10.40.0.0/16 before promoting.\"\nGet-ADReplicationSiteLink -Filter * | ft Name,SitesIncluded\nDEFAULTIPSITELINK   {HQ, MADRID}",
+    "net": "LYN-DC01 to DC01: ports 53, 88, 135, 389, 445 and RPC dynamic range all open.",
+    "dcdiag": "LYN-DC01: failed test KccEvent: An error event occurred. EventID: 0xC000051F."
+   },
+   "key": [
+    "events",
+    "ask"
+   ],
+   "why": "The LYON site exists but isn't in any site link, so the KCC can't connect it to the rest of the topology and builds no inbound connection objects for LYN-DC01 (1311, empty neighbor list). The network itself is open.",
+   "lesson": "Every site must be a member of at least one site link. After creating a site, add it to a link (or DEFAULTIPSITELINK), then 'repadmin /kcc' and check 'repadmin /showrepl' lists inbound neighbors.",
+   "topics": [
+    "Active Directory",
+    "Sites"
+   ],
+   "near": {
+    "subnet_missing": "The subnet is mapped to LYON. The problem is how LYON connects to the other sites."
+   }
+  },
+  {
+   "id": "ad-0009",
+   "dx": "client_time_skew",
+   "from": "Priya, Sales",
+   "subj": "Nothing works on my laptop since I got back",
+   "body": "Back from three weeks abroad. Every share says access denied or asks for my password, and Outlook keeps prompting. My colleague's laptop on the same desk is fine.",
+   "c": {
+    "seclog": {
+     "table": {
+      "columns": [
+       "Time (DC01)",
+       "Event",
+       "Account",
+       "Client Address",
+       "Failure Code"
+      ],
+      "rows": [
+       [
+        "09:02:11",
+        "4771 Kerberos pre-authentication failed",
+        "priya.n",
+        "::ffff:10.20.14.77",
+        "0x25"
+       ],
+       [
+        "09:02:14",
+        "4771 Kerberos pre-authentication failed",
+        "priya.n",
+        "::ffff:10.20.14.77",
+        "0x25"
+       ],
+       [
+        "09:05:40",
+        "4771 Kerberos pre-authentication failed",
+        "priya.n",
+        "::ffff:10.20.14.77",
+        "0x25"
+       ]
+      ]
+     },
+     "note": "Failure code 0x25 = KRB_AP_ERR_SKEW."
+    },
+    "svc": "On her laptop: w32tm /query /status -> Source: Local CMOS Clock. Windows Time service set to Manual, Stopped.",
+    "ask": "\"I set the time zone and the hour by hand while travelling and turned off the automatic setting. The taskbar says 09:43... is that wrong?\" (Wall clock: 09:02.)",
+    "adobj": "priya.n: Enabled, not locked out, password changed 12 days ago.",
+    "dns": "Laptop resolves DC01 and the file servers correctly."
+   },
+   "key": [
+    "seclog",
+    "ask"
+   ],
+   "why": "Her laptop is 41 minutes off. Kerberos rejects authenticators more than 5 minutes from the DC's time (0x25), so every Kerberos-based access fails or falls back to prompts.",
+   "lesson": "Kerberos allows 5 minutes of skew by default. Domain members should sync from the domain hierarchy (w32time NT5DS), never be set by hand. 4771 with 0x25 is the tell.",
+   "topics": [
+    "Kerberos",
+    "Time sync"
+   ],
+   "near": {
+    "password_expired": "Her password is fine and recent. Look at the failure code on the 4771s."
+   }
+  },
+  {
+   "id": "ad-0010",
+   "dx": "fsmo_offline",
+   "from": "Nadia, HR onboarding",
+   "subj": "Can't create the new hires in ADUC",
+   "body": "I add our new starters every Monday. Today ADUC throws an error on every new user. Editing existing people still works.",
+   "c": {
+    "ask": "\"Windows cannot create the object Ana Silva because: The directory service was unable to allocate a relative identifier.\"",
+    "dcdiag": "Starting test: KnowsOfRoleHolders\n   Warning: DC-OLD is the Rid Owner, but is not responding to DS RPC Bind.\n   [DC-OLD] LDAP bind failed with error 1722, The RPC server is unavailable.\n   Warning: DC-OLD is the Rid Owner, but is not responding to LDAP Bind.\n   ......................... DC01 failed test KnowsOfRoleHolders",
+    "change": "DC upgrade project: DC-OLD (Server 2012 R2) powered off on 9 Nov. 'Demote + transfer roles' task still open.",
+    "repadmin": "DC01 / DC02 / DC03 replicate with each other fine; all fail to DC-OLD (1722).",
+    "adobj": "Nadia's account: member of HR-Account-Admins with create rights on OU=Staff. Not locked."
+   },
+   "key": [
+    "ask",
+    "dcdiag",
+    "change"
+   ],
+   "why": "DC-OLD still holds the RID master role but was switched off without transferring it. DC01 used up its RID pool and can't get a new block, so no new security principals can be created.",
+   "lesson": "Before retiring a DC, transfer its FSMO roles ('netdom query fsmo' to check). If a role holder is gone for good, seize the roles on a healthy DC and never bring the old one back.",
+   "topics": [
+    "Active Directory",
+    "FSMO"
+   ]
+  },
+  {
+   "id": "ad-0011",
+   "dx": "dup_spn",
+   "from": "Dev team (ERP)",
+   "subj": "App servers can't log in to SQL02 since this morning",
+   "body": "Our ERP app servers fail to connect to SQL02: 'The target principal name is incorrect. Cannot generate SSPI context.' SSMS on SQL02 itself is fine. We didn't deploy anything.",
+   "c": {
+    "kerb": "setspn -X\nChecking domain DC=corp,DC=example\nProcessing entry 812\nMSSQLSvc/sql02.corp.example:1433 is registered on these accounts:\n        CN=svc-sql02,OU=Service Accounts,DC=corp,DC=example\n        CN=svc-sqlnew,OU=Service Accounts,DC=corp,DC=example\n\nfound 1 group of duplicate SPNs.",
+    "events": "DC01 System log: Event 11, KDC: The KDC encountered duplicate names while processing a Kerberos authentication request. The duplicate name is MSSQLSvc/sql02.corp.example:1433 (of type DS_SERVICE_PRINCIPAL_NAME). This may result in authentication failures or downgrades to NTLM.",
+    "change": "Yesterday: DBA created svc-sqlnew for the SQL 2022 migration and ran 'setspn -A' for the SQL02 SPNs 'to get ahead'.",
+    "seclog": "No lockouts or bad-password failures for svc-sql02.",
+    "svc": "SQL02: MSSQLSERVER running as CORP\\svc-sql02 since 41 days ago."
+   },
+   "key": [
+    "kerb",
+    "events"
+   ],
+   "why": "The same SPN now lives on two accounts. The KDC can't tell which account's key to encrypt the ticket with, logs event 11, and Kerberos to SQL02 fails.",
+   "lesson": "An SPN must be unique in the forest. Check with 'setspn -X' and register with 'setspn -S' (which refuses duplicates) instead of 'setspn -A'.",
+   "topics": [
+    "Kerberos",
+    "SQL Server"
+   ],
+   "near": {
+    "spn_wrong_account": "It is on the wrong account too, but it's ALSO still on the right one. What does KDC event 11 say?"
+   }
+  },
+  {
+   "id": "ad-0012",
+   "dx": "subnet_missing",
+   "from": "Rosa, Facilities manager",
+   "subj": "New 3rd floor waits ages at 'Applying user settings'",
+   "body": "Everyone on the 3rd floor (the expansion that opened last month) waits a couple of minutes at sign-in. Floors 1 and 2 are fine. Same PCs, same image.",
+   "c": {
+    "nltest": "From PC-3F-014 (10.20.36.51):\nnltest /dsgetdc:corp.example\n           DC: \\\\SGP-DC01.corp.example\n      Address: \\\\10.80.1.10\n     Dom Name: corp.example\n  Dc Site Name: SINGAPORE\nThe command completed successfully\n(no 'Our Site Name' line)",
+    "events": "DC01 System log: Event 5807, NETLOGON: During the past 4.18 hours there have been 316 connections to this Domain Controller from client machines whose IP addresses don't map to any of the existing sites in the enterprise.\nC:\\Windows\\debug\\netlogon.log: 12/01 08:41:02 CORP: NO_CLIENT_SITE: PC-3F-014 10.20.36.51",
+    "change": "Network change 3 Nov: new VLAN 10.20.36.0/22 for floor 3.",
+    "dhcp": "Scope 10.20.36.0/22 active, 41% used, options 003/006/015 correct.",
+    "net": "PC-3F-014 to DC01: 1 ms. To SGP-DC01: 182 ms."
+   },
+   "key": [
+    "nltest",
+    "events"
+   ],
+   "why": "The new floor's subnet was never added to AD Sites and Services, so those PCs have no site and the DC locator hands them any DC, here one in Singapore. Logon and GPO processing then crawl over the WAN.",
+   "lesson": "Whenever the network team creates a subnet, add it to AD Sites and Services. Event 5807 and NO_CLIENT_SITE in netlogon.log list the clients that aren't covered.",
+   "topics": [
+    "Active Directory",
+    "Sites"
+   ],
+   "near": {
+    "gpo_slow_link": "Group Policy is slow because of where it's being fetched from. Why that DC?"
+   }
+  },
+  {
+   "id": "ad-0013",
+   "dx": "missing_spn",
+   "from": "BI team",
+   "subj": "Reports on RS01 fail with ANONYMOUS LOGON since Tuesday",
+   "body": "Reports on RS01 fail with \"Login failed for user 'NT AUTHORITY\\ANONYMOUS LOGON'\" against SQL03. Running the same query in SSMS on SQL03 works.",
+   "c": {
+    "events": "SQL03 Application log (MSSQLSERVER): The SQL Server Network Interface library could not register the Service Principal Name (SPN) [ MSSQLSvc/sql03.corp.example:1433 ] for the SQL Server service. Windows return code: 0x2098, state: 15. Failure to register a SPN might cause integrated authentication to use NTLM instead of Kerberos.",
+    "kerb": "setspn -Q MSSQLSvc/sql03*\nChecking domain DC=corp,DC=example\nNo such SPN found.\n\nsetspn -X: found 0 group of duplicate SPNs.",
+    "change": "CHG-5120 (Tuesday): SQL03 service account changed from NT Service\\MSSQLSERVER to CORP\\svc-sql03.",
+    "adobj": "Get-ADComputer RS01 -Properties msDS-AllowedToDelegateTo\nmsDS-AllowedToDelegateTo : {MSSQLSvc/sql03.corp.example:1433, MSSQLSvc/sql03.corp.example}",
+    "ask": "DBA: \"SELECT auth_scheme FROM sys.dm_exec_connections shows NTLM for the RS01 connections.\""
+   },
+   "key": [
+    "events",
+    "kerb"
+   ],
+   "why": "With the new domain service account SQL could no longer register its SPN (0x2098 = insufficient rights), so no MSSQLSvc SPN exists. Clients fall back to NTLM, and NTLM credentials can't be delegated, so the second hop arrives as ANONYMOUS LOGON.",
+   "lesson": "When a service runs as a domain account, register its SPNs yourself ('setspn -S') or grant it the right to write its own servicePrincipalName. Kerberos-only features (delegation) quietly break when an SPN is missing.",
+   "topics": [
+    "Kerberos",
+    "SQL Server"
+   ],
+   "near": {
+    "kcd_misconfig": "Delegation on RS01 is configured correctly. Is Kerberos even being used to reach SQL03?"
+   }
+  },
+  {
+   "id": "ad-0014",
+   "dx": "lingering_objects",
+   "from": "Ifeoma, Messaging admin",
+   "subj": "Contractor we removed is back in the address book",
+   "body": "Jo Brandt left in the spring and their account was removed. Some address lists and a few servers in the branch still see the account, and replication from BR-DC01 has been throwing errors all week.",
+   "c": {
+    "repadmin": "repadmin /showrepl HQ-DC01\nDC=corp,DC=example\n    BRANCH\\BR-DC01 via RPC\n        Last attempt @ 2026-12-01 09:14:02 failed, result 8606 (0x219e):\n            Insufficient attributes were given to create an object. This object may not exist because it may have been deleted and already garbage collected.\n        418 consecutive failure(s).",
+    "events": "HQ-DC01 Directory Service: Event 1988, NTDS Replication: Active Directory Domain Services Replication encountered the existence of objects in the following partition that have been deleted from the local domain controllers (DCs) Active Directory Domain Services database.\nSource domain controller: BR-DC01\nObject: CN=Jo Brandt,OU=Contractors,DC=corp,DC=example",
+    "dcdiag": "HQ-DC01 failed test Replications (8606 from BR-DC01). Passed Connectivity, Advertising, NetLogons, Services.",
+    "ask": "\"BR-DC01 was cut off for most of the year behind a broken WAN link. A contractor got it replicating again in November by changing some registry setting.\"",
+    "net": "All DC ports reachable between HQ-DC01 and BR-DC01."
+   },
+   "key": [
+    "repadmin",
+    "events"
+   ],
+   "why": "BR-DC01 still holds objects that every other DC deleted and garbage-collected long ago. Strict replication consistency makes the healthy DCs refuse them (8606 / 1988), but anything that reads BR-DC01 directly still sees the 'zombie' account.",
+   "lesson": "8606 and event 1988 = lingering objects. Find and remove them with 'repadmin /removelingeringobjects' (use /advisory_mode first), keep strict replication consistency on, and never force a DC that was cut off past the tombstone lifetime back into replication.",
+   "topics": [
+    "Active Directory",
+    "Replication"
+   ],
+   "near": {
+    "tombstone_exceeded": "That's how the mess started, but today's errors are 8606/1988: the deleted objects are already in the database. What are they called?"
+   }
+  },
+  {
+   "id": "ad-0015",
+   "dx": "repl_rpc_blocked",
+   "from": "Helpdesk queue",
+   "subj": "Password resets take forever to reach the plant",
+   "body": "When we reset a password at HQ, the user at the plant still can't log on with the new one for hours, sometimes not at all that day. Started end of last week.",
+   "c": {
+    "repadmin": "repadmin /showrepl PL-DC01\nDC=corp,DC=example\n    HQ\\DC01 via RPC\n        Last attempt @ 2026-12-03 10:15:40 failed, result 1722 (0x6ba):\n            The RPC server is unavailable.\n        37 consecutive failure(s).\n        Last success @ 2026-11-28 18:02:11.",
+    "net": "From PL-DC01:\nTest-NetConnection DC01 -Port 135  -> TcpTestSucceeded : True\nportqry -n DC01 -e 135 -> ncacn_ip_tcp endpoints for MS NT Directory DRS Interface on 49668\nTest-NetConnection DC01 -Port 49668 -> TcpTestSucceeded : False",
+    "change": "CHG-4471 (28 Nov): new perimeter firewall policy between plant VLAN and HQ server VLAN. Allowed: 53, 88, 135, 389, 445, 636, 3268.",
+    "dns": "PL-DC01 and DC01 resolve each other correctly; SRV records present.",
+    "dcdiag": "PL-DC01 failed test Replications (1722). Passed Connectivity, Advertising, NetLogons."
+   },
+   "key": [
+    "repadmin",
+    "net",
+    "change"
+   ],
+   "why": "The new firewall allows the RPC endpoint mapper (135) but not the dynamic RPC range that AD replication actually moves to, so every replication attempt from the plant fails with 1722. Password changes made at HQ never arrive.",
+   "lesson": "AD replication needs TCP 135 plus the RPC dynamic range (49152-65535 by default), or a fixed replication port configured on the DCs. 1722 with 135 open = the dynamic port is blocked.",
+   "topics": [
+    "Active Directory",
+    "Firewalls"
+   ],
+   "near": {
+    "password_expired": "The new password is set correctly at HQ. Why doesn't the plant DC know about it?"
+   }
+  }
+ ]
+}

@@ -72,3 +72,11 @@ Writers flag details they weren't certain of. Check these before using the ticke
   mtu_blackhole vs mss_clamp and bufferbloat vs link_saturated overlap (no cross-accepts); arp_spoof includes TLS re-signing.
 - Approximations: krb_spn assumes decrypted HTTPS (stated); ldap_bind shows cleartext simple bind on 389; Kerberos skew
   timestamps in the note; Windows SYN retry timings; `tcp-map … window-scale clear` syntax.
+
+## Windows Server & AD (founder, 15 tickets)
+- gpo_sec_filter: how gpresult shows a user GPO after MS16-072 removed computer Read (case relies on GPMC Delegation tab).
+- subnet_missing: assumes `nltest /dsgetdc` omits "Our Site Name" when the client has no site.
+- usn_rollback: event 2095 wording; claim that a storage LUN rollback doesn't change VM-GenerationID.
+- lingering_objects backstory overlaps tombstone_exceeded (hint points to 8606/1988); reviewer may prefer accept.
+- dup_spn: "Cannot generate SSPI context" symptom; KDC event 11 also mentions NTLM downgrade.
+- From memory: KDC 11, SQL SPN registration error 0x2098, KCC 1311 (0xC000051F), DFSR 2213, NETLOGON 5807.

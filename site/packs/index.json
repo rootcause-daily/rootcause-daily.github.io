@@ -26,5 +26,12 @@
   "blurb": "Here's the complaint, here's the pcap. SYNs into the void, DNS lies, ARP fights, TLS alerts and the zero window. Find the root cause.",
   "file": "network.json",
   "cases": 45
+ },
+ {
+  "id": "winserver",
+  "title": "Windows Server & AD",
+  "blurb": "You run the domain. Replication that stalls, GPOs that won't apply, Kerberos that won't ticket, and the certificate that expired on a Sunday.",
+  "file": "winserver.json",
+  "cases": 15
  }
 ]
