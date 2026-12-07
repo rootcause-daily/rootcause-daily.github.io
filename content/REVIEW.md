@@ -297,3 +297,9 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Ansible become timeout assumes ~20 s DNS timeout vs Ansible's 12 s.
 - oom-killer gfp_mask text typical, unchecked. KillMode=process case assumes daemon hands socket to workers.
 - static_ip_wrong (VM given gateway's address) also accepts lxc_duplicate_ip.
+
+## Linux (linux-a, final file: 9 tickets)
+- sftp read-only write shown only as "remote open(...): Failure" (no specific code in OpenSSH sftp).
+- pkill case: SIGTERM'd main process treated as clean stop ("inactive (dead)", no restart); "code=killed, signal=TERM".
+- From memory: SAS smartctl "Elements in grown defect list" / "Total uncorrected errors"; ext4_mb_generate_buddy line 1218.
+- wget "failed: Connection timed out." from memory.

@@ -10364,6 +10364,247 @@
    "near": {
     "bind_localhost": "The database was reachable until it got killed. Check dmesg around the outage."
    }
+  },
+  {
+   "id": "lx-0351",
+   "dx": "script_not_exec",
+   "from": "Contract developer",
+   "subj": "Vendor's install bundle won't start on staging",
+   "body": "I downloaded the vendor's release as a .zip from their portal, unpacked it on stg-app03 and ran ./deploy.sh like the readme says. Bash just says no. The tar.gz version worked last quarter.",
+   "c": {
+    "error": "\"bash: ./deploy.sh: Permission denied\"",
+    "perms": "ls -l ~/release-4.2/\n-rw-r--r-- 1 dev dev  5120 Dec  2 10:11 deploy.sh\n-rw-r--r-- 1 dev dev 81233 Dec  2 10:11 bin/agentctl\nhead -1 deploy.sh → #!/usr/bin/env bash",
+    "df": "findmnt -T ~/release-4.2 → /home ext4 rw,relatime (no noexec).",
+    "selinux": "No AVC denials.",
+    "history": "unzip release-4.2.zip (the vendor builds the zip on Windows)."
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The zip was created on Windows, so it carries no Unix permission bits and unzip extracts everything as 644. The script (and the bundled binary) have no execute bit; the shebang is fine.",
+   "lesson": "Archives from Windows (zip) usually lose Unix modes; tar keeps them. After unpacking: 'chmod +x deploy.sh bin/*' or run 'bash deploy.sh'. Permission denied on ./file you own = check the x bit and noexec mounts first.",
+   "topics": [
+    "Shell scripting"
+   ],
+   "near": {
+    "lxa_noexec_mount": "/home is mounted without noexec. The files themselves lack the x bit."
+   }
+  },
+  {
+   "id": "lx-0352",
+   "dx": "io_saturation",
+   "from": "ERP application team",
+   "subj": "ERP batch on erp-app2 slow every evening, CPU is idle",
+   "body": "Our evening batch on erp-app2 (a VM) used to take 40 minutes and now takes 3 hours. The VM looks idle: CPU low, memory fine. The batch itself hasn't changed in a year.",
+   "c": {
+    "proc": "top during the batch: load 6.8. %Cpu(s): 4.0 us, 1.0 sy, 56.2 id, 38.6 wa, 0.0 st. Swap unused.",
+    "df": "iostat -x sda (during batch): r/s 140, w/s 60, rkB/s 4480, wkB/s 1920, r_await 210 ms, w_await 340 ms, %util 99.6\n(normally r_await ~3 ms at the same request rate)",
+    "others": "\"Storage team: the datastore under erp-app2 also hosts the new backup proxy VMs, which run 18:00-23:00 and push it to its IOPS limit.\"",
+    "dmesg": "No I/O errors, no SCSI resets."
+   },
+   "key": [
+    "proc",
+    "df",
+    "others"
+   ],
+   "why": "erp-app2 does the same small number of I/Os as always, but each one now takes 70-100 times longer because the shared datastore underneath is saturated by the new backup VMs. The VM waits on storage, so CPU looks idle.",
+   "lesson": "Inside a VM, high await with LOW throughput means the bottleneck is below you (shared datastore/SAN), not your own workload. Steal (st) near 0 rules out CPU contention. Ask for storage QoS or move the noisy VMs.",
+   "topics": [
+    "Performance",
+    "Virtualisation"
+   ],
+   "near": {
+    "lxc_cpu_steal": "Steal is 0.0; the VM is waiting on disk ('wa'), not for CPU.",
+    "failing_disk": "No I/O errors or resets; every I/O completes, just slowly."
+   }
+  },
+  {
+   "id": "lx-0353",
+   "dx": "fsck_needed",
+   "from": "Virtualisation team",
+   "subj": "Restored VM shows odd free-space numbers and kernel warnings",
+   "body": "We rolled back vm-wiki01 to Sunday's crash-consistent snapshot after a bad upgrade. The wiki works, but the kernel log has warnings about the data disk and df shows free space jumping around oddly.",
+   "c": {
+    "dmesg": "EXT4-fs (vdb1): warning: mounting fs with errors, running e2fsck is recommended\nEXT4-fs error (device vdb1): ext4_mb_generate_buddy:1218: group 42, block bitmap and bg descriptor inconsistent: 32254 vs 32258 free clusters",
+    "history": "tune2fs -l /dev/vdb1 | grep -E 'state|errors'\nFilesystem state:         not clean with errors\nErrors behavior:          Continue",
+    "df": "df -h /srv/wiki: 46% used (varied 44-47% within minutes with no big writes)",
+    "change": "\"The snapshot was taken without quiescing the guest.\"",
+    "others": "\"Hypervisor storage reports no errors.\""
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The crash-consistent snapshot captured the filesystem mid-write, like a power cut. ext4 found its block bitmaps disagreeing with the group descriptors and marked the filesystem as having errors; it keeps running (errors=continue) but needs a full check.",
+   "lesson": "'mounting fs with errors, running e2fsck is recommended' / 'not clean with errors' = schedule an offline 'e2fsck -f'. Snapshots without guest quiescing are crash-consistent and can need fsck, exactly like after a power loss.",
+   "topics": [
+    "Filesystems",
+    "Virtualisation"
+   ],
+   "near": {
+    "failing_disk": "No I/O errors from the virtual disk; the damage came from the snapshot point, not the hardware."
+   }
+  },
+  {
+   "id": "lx-0354",
+   "dx": "failing_disk",
+   "from": "Several app owners",
+   "subj": "Three VMs on kvm03 reported disk problems this morning",
+   "body": "Three different VMs that all live on kvm03 logged storage errors overnight, and one database restarted. VMs on kvm01 and kvm02 are fine. The guests' own disks are virtual, so how can they be bad?",
+   "c": {
+    "dmesg": "kvm03 host:\nsd 2:0:5:0: [sdf] tag#211 Sense Key : Medium Error [current] [descriptor]\nsd 2:0:5:0: [sdf] tag#211 Add. Sense: Unrecovered read error\nblk_update_request: critical medium error, dev sdf, sector 1288493312 op 0x0:(READ) flags 0x0 phys_seg 16 prio class 0",
+    "history": "smartctl -a /dev/sdf (SAS):\nSMART Health Status: OK\nElements in grown defect list: 1430\nError counter log: read: ... Total uncorrected errors: 57\n(other disks: grown defect list 0-3, uncorrected 0)",
+    "others": "\"All three VMs have their images on the LVM volume group built on sdf.\"",
+    "proc": "Host load and memory normal."
+   },
+   "key": [
+    "dmesg",
+    "history",
+    "others"
+   ],
+   "why": "The physical SAS disk sdf on the host has a rapidly growing defect list and uncorrected read errors. Every VM whose virtual disk lives on it sees those errors as I/O errors of its own.",
+   "lesson": "VM disk errors on several guests of one host → check the host's physical disks. For SAS drives watch 'Elements in grown defect list' and 'Total uncorrected errors'; 'Health Status: OK' alone means little.",
+   "topics": [
+    "Storage",
+    "Virtualisation"
+   ],
+   "near": {
+    "fsck_needed": "Repairing the guests' filesystems won't help while the host disk under them keeps failing reads."
+   }
+  },
+  {
+   "id": "lx-0355",
+   "dx": "crond_stopped",
+   "from": "Reporting team",
+   "subj": "No jobs on rep02 have run since someone cleaned up stuck exports",
+   "body": "Yesterday afternoon a colleague killed a pile of stuck 'cronexport' worker processes on rep02 (Debian 12). Since then none of the jobs in the report user's crontab have run, including ones that have nothing to do with exports.",
+   "c": {
+    "systemctl": "○ cron.service - Regular background program processing daemon\n     Active: inactive (dead) since Wed 2026-12-02 15:41:07 UTC\n    Process: 611 ExecStart=/usr/sbin/cron -f $EXTRA_OPTS (code=killed, signal=TERM)",
+    "history": "Colleague's history (Dec 2, 15:41): sudo pkill -f cron",
+    "proc": "ps -ef | grep -c cronexport → 0 (the stuck workers are gone). No 'cron' process at all.",
+    "perms": "Crontab and scripts unchanged."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "'pkill -f cron' matches every command line containing 'cron', including /usr/sbin/cron itself. The daemon got SIGTERM, which systemd treats as a clean stop, so it wasn't restarted and no job has run since.",
+   "lesson": "pkill/killall patterns match more than you think: preview with 'pgrep -af pattern' first. After a cleanup, check that the daemons are still running ('systemctl status cron').",
+   "topics": [
+    "Cron",
+    "Processes"
+   ],
+   "near": {
+    "svc_not_running": "True, but which service? cron is the one whose absence stops every job."
+   }
+  },
+  {
+   "id": "lx-0356",
+   "dx": "mounted_ro",
+   "from": "Partner integration manager",
+   "subj": "Partner can log in to our SFTP but every upload is refused",
+   "body": "Our logistics partner connects to sftp03 fine and sees their 'inbound' folder, but every upload comes back with just 'Failure'. Downloads from 'outbound' work. We moved them to the new chroot layout on Monday.",
+   "c": {
+    "error": "sftp> put manifest_1202.csv\nUploading manifest_1202.csv to /inbound/manifest_1202.csv\nremote open(\"/inbound/manifest_1202.csv\"): Failure",
+    "df": "findmnt -R /srv/sftp/logi\nTARGET                    SOURCE                     FSTYPE OPTIONS\n/srv/sftp/logi/inbound   /dev/sdb1[/partners/logi/in]  xfs    ro,relatime,...\n/srv/sftp/logi/outbound  /dev/sdb1[/partners/logi/out] xfs    ro,relatime,...",
+    "history": "/etc/fstab (added Monday):\n/data/partners/logi/in   /srv/sftp/logi/inbound   none  bind,ro  0 0\n/data/partners/logi/out  /srv/sftp/logi/outbound  none  bind,ro  0 0",
+    "perms": "drwxrwx--- logi logi /data/partners/logi/in (writable for the partner account)",
+    "journal": "sshd: Accepted publickey for logi ... ; subsystem request for sftp. No errors from sshd."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "Both bind mounts into the chroot were created with 'ro'. That is right for the outbound folder, but the inbound folder is read-only too, so every write fails. SFTP reports it only as a generic 'Failure'.",
+   "lesson": "SFTP's generic 'Failure' hides the real errno: check the server side ('findmnt', permissions, logs). Bind mounts can carry their own 'ro' flag even when the underlying filesystem is writable.",
+   "topics": [
+    "SFTP",
+    "Filesystems"
+   ],
+   "near": {
+    "wrong_owner": "The partner account owns the folder. The mount itself is read-only."
+   }
+  },
+  {
+   "id": "lx-0357",
+   "dx": "ssh_key_missing",
+   "from": "DevOps engineer",
+   "subj": "Backups to the vault host stopped after the runner upgrade",
+   "body": "We rebuilt our CI runners from the new base image on Monday. Since then the backup-copy job can't connect to vault01 ('Permission denied (publickey)'). Nothing changed on vault01.",
+   "c": {
+    "error": "ssh -v backup@vault01 (from runner-04)\ndebug1: Offering public key: /home/runner/.ssh/id_ed25519 ED25519 SHA256:x7Q2nVb4R0cLmK9pT1sEw6YhJ3aFdZ8uOiG5rNq2Bko\ndebug1: Authentications that can continue: publickey\nbackup@vault01: Permission denied (publickey).",
+    "perms": "vault01: ~backup/.ssh/authorized_keys has 1 key: 'runner@ci-2024' (SHA256:Ns3k...). Modes 700/600, correct owner.",
+    "history": "New base image's first-boot script: 'ssh-keygen -t ed25519 -N \"\" -f ~/.ssh/id_ed25519' (a new key per runner).\nOld image: the runner key was baked in from the secrets store.",
+    "journal": "vault01 sshd (LogLevel VERBOSE): Failed publickey for backup from 10.40.0.24 port 48812 ssh2: ED25519 SHA256:x7Q2nVb4..."
+   },
+   "key": [
+    "error",
+    "perms",
+    "history"
+   ],
+   "why": "The new image generates a fresh key on every runner instead of using the shared runner key. Those new public keys were never added to vault01, whose authorized_keys still only lists the old runner key.",
+   "lesson": "Compare the fingerprint the client offers ('ssh -v', sshd VERBOSE log) with the keys in authorized_keys ('ssh-keygen -lf'). Rebuilt machines often get new keys; distribute them, or use SSH certificates.",
+   "topics": [
+    "SSH",
+    "CI/CD"
+   ],
+   "near": {
+    "ssh_wrong_key": "The runner offers the only key it has, and that key was never authorized anywhere."
+   }
+  },
+  {
+   "id": "lx-0358",
+   "dx": "ipv6_broken",
+   "from": "Branch office lead",
+   "subj": "Nightly price list download takes an hour instead of a minute",
+   "body": "Our small branch server br-srv1 downloads about 40 files every night from the head office web server. Since the ISP swapped our internet box on Thursday the job takes an hour. Opening the same files in a browser is quick.",
+   "c": {
+    "history": "job log (wget):\n--2026-12-03 01:00:02--  https://files.corp.example/prices/p01.csv\nResolving files.corp.example (files.corp.example)... 2001:db8:100::80, 192.0.2.80\nConnecting to files.corp.example (files.corp.example)|2001:db8:100::80|:443... failed: Connection timed out.\nConnecting to files.corp.example (files.corp.example)|192.0.2.80|:443... connected.",
+    "ip": "Since Thursday br-srv1 has 2001:db8:4f2:1::10/64 (SLAAC from the new router) and a v6 default route.\nping -6 2001:db8:100::80 → 100% packet loss; ping -4 192.0.2.80 → OK.",
+    "change": "\"ISP says IPv6 on our line 'will be activated later'.\"",
+    "dig": "Names resolve instantly."
+   },
+   "key": [
+    "history",
+    "ip"
+   ],
+   "why": "The new ISP router already advertises an IPv6 prefix, but IPv6 isn't working on the line yet. wget tries the IPv6 address first and waits for each connection to time out before using IPv4, which adds over a minute per file.",
+   "lesson": "'failed: Connection timed out' on the [2001:...] address followed by 'connected' on IPv4 = IPv6 present but not routed. Ask for IPv6 to be fixed or stop the router advertising it; 'wget -4' is only a workaround.",
+   "topics": [
+    "Networking",
+    "IPv6"
+   ],
+   "near": {
+    "fw_block": "IPv4 to the same port connects at once. Only the IPv6 path is dead."
+   }
+  },
+  {
+   "id": "lx-0359",
+   "dx": "svc_segfault",
+   "from": "ML platform team",
+   "subj": "Feature service restarts every few minutes since the library bump",
+   "body": "After we bumped our dependencies, the feature-serving API on ml-api01 restarts every few minutes. Requests in flight get dropped. There's no Python traceback in our logs, which is unusual for us.",
+   "c": {
+    "journal": "featsvc[18822]: Fatal Python error: Segmentation fault\nfeatsvc[18822]: Current thread 0x00007f2c9d1fe640 (most recent call first):\nfeatsvc[18822]:   File \"/opt/featsvc/venv/lib/python3.11/site-packages/fastvec/_ops.py\", line 88 in dot_batch\nfeatsvc[18822]:   File \"/opt/featsvc/app/serve.py\", line 141 in score",
+    "systemctl": "featsvc.service: Main process exited, code=dumped, status=11/SEGV\nfeatsvc.service: Scheduled restart job, restart counter is at 37.",
+    "history": "requirements.txt diff: fastvec 1.8.2 → 2.0.0 (C extension)",
+    "proc": "RSS stable around 1.2 GB of 8 GB. No OOM messages."
+   },
+   "key": [
+    "journal",
+    "systemctl",
+    "history"
+   ],
+   "why": "A native C extension (fastvec 2.0.0) segfaults during scoring. A segfault kills the whole Python process at once, so there is no Python exception, only faulthandler's 'Fatal Python error' dump; systemd then restarts the service.",
+   "lesson": "No Python traceback but 'Fatal Python error: Segmentation fault' / status=11/SEGV = native code crashed. Enable faulthandler (PYTHONFAULTHANDLER=1) to see where, and pin the extension back to the last good version.",
+   "topics": [
+    "Python",
+    "systemd"
+   ],
+   "near": {
+    "lxd_mem_leak": "Memory is flat at 1.2 GB. The process dies from signal 11."
+   }
   }
  ]
 }
