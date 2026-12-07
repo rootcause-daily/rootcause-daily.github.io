@@ -1,19 +1,23 @@
-// Ticketdle: a daily IT troubleshooting puzzle. No build step, no dependencies.
+// Root Cause: a daily IT troubleshooting puzzle. No build step, no dependencies.
 // Content lives in packs/*.json; packs/index.json lists them in display order.
+// Every ticket is a day: day 1 is 1 Dec 2026, day N is the pack's Nth case. You can play any day.
 (() => {
 "use strict";
 
+const APP = "Root Cause";
 const MAX_GUESSES = 5;
-const EPOCH = new Date(2026, 11, 1);           // daily puzzle #1 = 1 Dec 2026 (player's local time)
+const EPOCH = new Date(2026, 11, 1);           // day #1 = 1 Dec 2026 (player's local time)
+const PACK_ALIASES = { aplus: "helpdesk", kubernetes: "cloud", virtualization: "linux", soc: "helpdesk" };
 const $ = id => document.getElementById(id);
 
 // ---------- storage (best effort: private windows / blocked storage must not break the game) ----------
 const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} },
 };
 
-// ---------- dates & deterministic daily order ----------
+// ---------- dates & schedule ----------
 function hash(s){ let h = 2166136261; for(const ch of s){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function mulberry32(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -23,22 +27,23 @@ function todayNo(){ const now = new Date(), t = new Date(now.getFullYear(), now.
   return Math.max(0, Math.round((t - EPOCH) / 86400000)) + 1; }
 function dateOf(no){ return new Date(EPOCH.getFullYear(), EPOCH.getMonth(), EPOCH.getDate() + no - 1); }
 const fmtDate = (no, opts = { weekday: "short", day: "numeric", month: "short" }) => dateOf(no).toLocaleDateString(undefined, opts);
-// The daily schedule is the pack's case order: day 1 = first case, day 2 = second, ...
-// New cases are only ever appended (tools/merge_batch.py shuffles each batch as it appends),
-// so adding content never changes a day that has already happened. After the last case the
-// pack repeats in a seeded shuffled order.
+// The schedule is the pack's case order: day N = case N. New cases are only ever appended
+// (tools/merge_batch.py), so adding content never changes an existing day. After the last case
+// the pack repeats in a seeded shuffled order.
 function caseForDay(pack, no){
   const day = no - 1, n = pack.cases.length, cycle = Math.floor(day / n);
   return cycle === 0 ? day : shuffled(n, hash(pack.id) + cycle)[day % n];
 }
+const lastDay = () => Math.max(P.cases.length, todayNo());
 
 // ---------- state ----------
-// view: { kind: "daily", no }  or  { kind: "practice", idx }
-let packList = [], P = null, view = null, caseIdx = 0, st = null;
+let packList = [], P = null, dayNo = 1, caseIdx = 0, st = null;
 const packCache = {};
 const fresh = () => ({ used: [], free: [], guesses: [], done: false, won: false });
 const C = () => P.cases[caseIdx];
-const action = id => P.actions.find(a => a.id === id);
+// A pack has one button set ("actions") or several ("action_sets"); each ticket uses its own "set".
+const actionsNow = () => P.action_sets ? P.action_sets[C().set || P.default_set] : P.actions;
+const action = id => actionsNow().find(a => a.id === id);
 const clueValue = id => C().c[id] ?? action(id).default;
 
 // A finding is text, a packet capture {pcap: [[time, src, dst, proto, len, info], ...]} (rows may start
@@ -74,6 +79,7 @@ function clueHTML(id){
   if(v.note) html += `<div class="cluetext note">${esc(v.note)}</div>`;
   return html;
 }
+
 const keyClues = () => C().key?.length ? C().key : Object.keys(C().c);
 const seen = id => st.used.includes(id) || st.free.includes(id);
 // A guess is correct if it's the root cause or one of the case's accepted alternatives
@@ -82,44 +88,33 @@ const isCorrect = g => g === C().dx || (C().accept || []).includes(g);
 const nearHint = g => (C().near || {})[g];
 const wrongGuesses = () => st.guesses.filter(g => !isCorrect(g)).length;
 const score = () => st.used.length + wrongGuesses();
-const isToday = () => view.kind === "daily" && view.no === todayNo();
-// Saved games are keyed by the case's permanent id ("cid"), so content edits can't attach an old
-// game to a different ticket.
-const daysKey = id => `ticketdle:v2:${id}:days`;          // { dayNo: state }  (state.cid = case id)
-const practiceKey = id => `ticketdle:v2:${id}:practice`;  // { caseId: state }
+const isToday = () => dayNo === todayNo();
+const isFuture = () => dayNo > todayNo();
+
+// Saved games: { dayNo: state } per pack; state.cid = the ticket's permanent id, so a content change
+// can never attach an old game to a different ticket.
+const daysKey = id => `ticketdle:v2:${id}:days`;
 const statsKey = () => `ticketdle:v2:${P.id}:stats`;
 const loadDays = id => store.get(daysKey(id), {});
-const loadPractice = id => store.get(practiceKey(id), {});
 function save(){
   st.cid = C().id;
-  if(view.kind === "daily"){
-    const days = loadDays(P.id); days[view.no] = st; store.set(daysKey(P.id), days);
-  } else {
-    const pr = loadPractice(P.id); pr[C().id] = st; store.set(practiceKey(P.id), pr);
-  }
+  const days = loadDays(P.id); days[dayNo] = st; store.set(daysKey(P.id), days);
 }
 const savedFor = (s, cid) => (s && s.cid === cid) ? s : null;
-
-// Status of every ticket in the pack, combining practice and daily plays: won > lost > started > new.
-function ticketStatuses(){
-  const rank = { new: 0, started: 1, lost: 2, won: 3 };
-  const of = s => !s ? "new" : s.won ? "won" : s.done ? "lost" : (s.guesses?.length || s.used?.length) ? "started" : "new";
-  const out = P.cases.map(() => "new"), byId = new Map(P.cases.map((c, i) => [c.id, i]));
-  const bump = (i, s) => { if(i !== undefined && rank[of(s)] > rank[out[i]]) out[i] = of(s); };
-  for(const [cid, s] of Object.entries(loadPractice(P.id))) bump(byId.get(cid), s);
-  for(const [no, s] of Object.entries(loadDays(P.id))) if(+no <= todayNo() && s?.cid) bump(byId.get(s.cid), s);
-  return out;
+function statusOf(no){
+  const s = savedFor(loadDays(P.id)[no], P.cases[caseForDay(P, no)].id);
+  return !s ? "new" : s.won ? "won" : s.done ? "lost" : (s.guesses?.length || s.used?.length) ? "started" : "new";
 }
-// Random unplayed ticket, never today's daily (so practice can't spoil it).
-function nextNewIndex(){
-  const status = ticketStatuses(), today = caseForDay(P, todayNo());
-  const pick = list => list[Math.floor(Math.random() * list.length)];
-  const fresh = status.map((s, i) => i).filter(i => status[i] === "new" && i !== today && i !== caseIdx);
-  if(fresh.length) return pick(fresh);
-  const unsolved = status.map((s, i) => i).filter(i => status[i] !== "won" && i !== today && i !== caseIdx);
-  if(unsolved.length){ toast("No new tickets left in this pack. Here's one you haven't solved."); return pick(unsolved); }
-  toast("You've solved every ticket in this pack! Replaying a random one.");
-  return pick(P.cases.map((c, i) => i).filter(i => i !== caseIdx));
+// Older versions saved "practice" games by ticket id; fold them into the day they belong to.
+function migratePractice(){
+  const key = `ticketdle:v2:${P.id}:practice`, pr = store.get(key, null);
+  if(!pr) return;
+  const days = loadDays(P.id), byId = new Map(P.cases.map((c, i) => [c.id, i]));
+  for(const [cid, s] of Object.entries(pr)){
+    const i = byId.get(cid);
+    if(i !== undefined && !days[i + 1]) days[i + 1] = { ...s, cid };
+  }
+  store.set(daysKey(P.id), days); store.del(key);
 }
 
 async function fetchJSON(url){
@@ -132,7 +127,6 @@ async function loadPack(id){
   if(!packCache[meta.id]) packCache[meta.id] = await fetchJSON(`packs/${meta.file}`);
   return packCache[meta.id];
 }
-
 function setUrl(params){
   try{
     const url = new URL(location.href);
@@ -142,30 +136,28 @@ function setUrl(params){
   }catch(e){}
 }
 
-async function selectPack(id, next = { kind: "daily", no: todayNo() }){
+async function selectPack(id, no = todayNo()){
   P = await loadPack(id);
   store.set("ticketdle:lastPack", P.id);
+  migratePractice();
   $("disclaimer").textContent = P.disclaimer || "";
   $("helpCats").textContent = "Categories in this pack: " + Object.values(P.categories).join(" · ");
   buildDxList();
-  open(next);
+  open(no);
 }
 
-function open(next){
-  view = next;
-  if(view.kind === "daily"){
-    view.no = Math.min(Math.max(1, view.no), todayNo());
-    caseIdx = caseForDay(P, view.no);
-    st = Object.assign(fresh(), savedFor(loadDays(P.id)[view.no], C().id) || {});
-    setUrl({ pack: P.id, day: isToday() ? null : view.no });
-  } else {
-    caseIdx = view.idx ?? nextNewIndex();
-    view.idx = caseIdx;
-    st = Object.assign(fresh(), loadPractice(P.id)[C().id] || {});   // resume / show a finished ticket
-    setUrl({ pack: P.id, case: caseIdx + 1 });
-  }
+function open(no){
+  dayNo = Math.min(Math.max(1, no), lastDay());
+  caseIdx = caseForDay(P, dayNo);
+  st = Object.assign(fresh(), savedFor(loadDays(P.id)[dayNo], C().id) || {});
+  setUrl({ pack: P.id, day: isToday() ? null : dayNo });
   render();
   window.scrollTo({ top: 0 });
+}
+// Most recent earlier day you haven't finished (null if you're all caught up).
+function latestUnplayedBefore(no){
+  for(let d = Math.min(no, todayNo() + 1) - 1; d >= 1; d--){ const s = statusOf(d); if(s === "new" || s === "started") return d; }
+  return null;
 }
 
 // ---------- rendering ----------
@@ -174,36 +166,29 @@ function esc(s){ return String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&
 function render(){
   const c = C(), cat = P.diagnoses[c.dx].cat;
 
-  // header + mode bar
-  if(view.kind === "daily"){
-    $("subtitle").textContent = `${P.title} · #${view.no} · ${fmtDate(view.no)}`;
-  } else {
-    $("subtitle").textContent = `${P.title} · Practice`;
-  }
-  const bar = $("modeBar");
-  bar.hidden = isToday();
+  $("subtitle").textContent = `${P.title} · ${isToday() ? "Today" : `Day #${dayNo}`} · ${fmtDate(dayNo)}`;
+  $("modeBar").hidden = isToday();
   if(!isToday()){
-    $("modeText").textContent = view.kind === "daily"
-      ? `Past ticket #${view.no} from ${fmtDate(view.no, { weekday: "long", day: "numeric", month: "long" })}. Doesn't count toward your streak.`
-      : `Practice ticket ${caseIdx + 1} of ${P.cases.length}. Doesn't count toward stats.`;
+    const when = fmtDate(dayNo, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    $("modeText").textContent = isFuture()
+      ? `Day #${dayNo} · ${when}. That's an upcoming day: playing ahead won't count toward your streak.`
+      : `Day #${dayNo} · ${when}. A past day: it won't count toward your streak.`;
+    $("btnPrevDay").hidden = dayNo <= 1;
+    $("btnNextDay").hidden = dayNo >= lastDay();
   }
 
-  // ticket
   const p1 = c.p1 ?? /URGENT|everyone|\(x\d+\)|Monitoring|nobody|none of/i.test(c.subj + " " + c.from + " " + c.body);
-  const ref = view.kind === "daily" ? `INC-${40000 + view.no}` : `PRACTICE-${caseIdx + 1}`;
   $("ticket").innerHTML = `
     <div class="meta"><span class="badge ${p1 ? "p1" : ""}">${p1 ? "P1" : "P3"}</span>
-      <span>From: ${esc(c.from)}</span><span>${ref}</span></div>
+      <span>From: ${esc(c.from)}</span><span>INC-${40000 + dayNo}</span></div>
     <p class="subj">${esc(c.subj)}</p><p class="body">${esc(c.body)}</p>`;
 
-  // troubleshooting buttons
   const groups = {};
-  P.actions.forEach(a => (groups[a.group] ??= []).push(a));
+  actionsNow().forEach(a => (groups[a.group] ??= []).push(a));
   $("actions").innerHTML = Object.entries(groups).map(([g, list]) => `<div class="group"><h3>${esc(g)}</h3>${
     list.map(a => `<button data-a="${esc(a.id)}" ${seen(a.id) || st.done ? "disabled" : ""}>${seen(a.id) ? "✓ " : ""}${esc(a.label)}</button>`).join("")
   }</div>`).join("");
 
-  // findings log (newest first)
   const keys = st.done ? keyClues() : [];
   const order = [...st.used, ...st.free].sort((a, b) => (st.log?.indexOf(a) ?? 0) - (st.log?.indexOf(b) ?? 0));
   $("log").innerHTML = order.reverse().map(id => {
@@ -211,7 +196,6 @@ function render(){
     return `<div class="entry ${key ? "key" : ""}"><b>&gt; ${esc(action(id).label)}${free ? `<em>revealed by a wrong guess</em>` : ""}${key ? "<em>★ key evidence</em>" : ""}</b>${clueHTML(id)}</div>`;
   }).join("");
 
-  // guesses, each wrong one followed by the finding it unlocked
   $("guesses").innerHTML = st.guesses.map((g, i) => {
     const d = P.diagnoses[g], ok = isCorrect(g), near = !ok && nearHint(g), same = d.cat === cat;
     const cls = ok ? "green" : near ? "orange" : same ? "yellow" : "grey";
@@ -237,6 +221,7 @@ function renderResult(){
   const keys = keyClues(), found = keys.filter(seen).length;
   const winning = st.guesses.find(isCorrect);
   const viaAlt = winning && winning !== c.dx;
+  const prev = latestUnplayedBefore(dayNo);
   rc.hidden = false;
   rc.innerHTML = `<div class="result">
     <h2>${st.won ? "✅ Ticket resolved" : "❌ Escalated to Tier 3"}</h2>
@@ -250,18 +235,12 @@ function renderResult(){
     ${c.topics?.length ? `<div class="chips">${c.topics.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
     ${st.won ? `<p class="hint">Score <b>${score()}</b>: ${st.used.length} clue${st.used.length === 1 ? "" : "s"} + ${wrongGuesses()} wrong guess${wrongGuesses() === 1 ? "" : "es"}. Lower is better.</p>` : ""}
     <div class="row">
-      <button class="primary" data-do="next">Next new ticket</button>
+      ${prev ? `<button class="primary" data-do="prev" data-day="${prev}">Play day #${prev} (${esc(fmtDate(prev))})</button>` : `<span class="hint">You're all caught up on past days.</span>`}
       <button data-do="share">Share result</button>
-      <button data-do="menu">All tickets</button>
-      ${view.kind === "practice" ? `<button data-do="replay">Play again</button>` : ""}
+      <button data-do="menu">All days</button>
       ${isToday() ? `<span class="hint" id="countdown"></span>` : ""}
     </div></div>`;
   tickCountdown();
-}
-
-function replay(){
-  const pr = loadPractice(P.id); delete pr[C().id]; store.set(practiceKey(P.id), pr);
-  open({ kind: "practice", idx: caseIdx });
 }
 
 // ---------- events ----------
@@ -273,9 +252,13 @@ $("actions").addEventListener("click", e => {
 });
 $("resultCard").addEventListener("click", e => {
   const b = e.target.closest("button[data-do]"); if(!b) return;
-  ({ share, menu: showMenu, replay, next: () => open({ kind: "practice" }) })[b.dataset.do]?.();
+  if(b.dataset.do === "share") share();
+  else if(b.dataset.do === "menu") showMenu();
+  else if(b.dataset.do === "prev") open(+b.dataset.day);
 });
-$("btnToday").onclick = () => open({ kind: "daily", no: todayNo() });
+$("btnToday").onclick = () => open(todayNo());
+$("btnPrevDay").onclick = () => open(dayNo - 1);
+$("btnNextDay").onclick = () => open(dayNo + 1);
 document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => {
   if(e.target.closest("[data-close]") || e.target === d) d.close();
 }));
@@ -284,7 +267,6 @@ $("btnStats").onclick = showStats;
 $("btnMenu").onclick = showMenu;
 
 // ---------- guessing with autocomplete ----------
-let DX = [], matches = [], sel = -1, chosen = null;
 // Search: words are reduced to a rough stem so "failure", "failed" and "failing" all match "fail".
 // Each diagnosis is searchable by its name, its synonyms ("aka" in the pack), its category and its id.
 const SUFFIXES = ["ations", "ation", "ings", "ing", "ures", "ure", "ions", "ion", "ers", "er", "ed", "es", "ly", "s"];
@@ -292,6 +274,7 @@ const stem = w => { for(const s of SUFFIXES) if(w.length - s.length >= 3 && w.en
 const tokens = s => s.toLowerCase().split(/[^a-z0-9.+^%-]+/).filter(Boolean).map(stem);
 const tokMatch = (q, t) => t.startsWith(q) || (q.length >= 4 && t.length >= 4 && q.startsWith(t));
 
+let DX = [], matches = [], sel = -1, chosen = null, grouped = false;
 function buildDxList(){
   DX = Object.entries(P.diagnoses).map(([id, d]) => ({ id, name: d.name, cat: d.cat,
     fields: [[tokens(d.name), 3], [tokens((d.aka || []).join(" ")), 2], [tokens(P.categories[d.cat]), 1], [tokens(id.replace(/_/g, " ")), 1]] }))
@@ -307,16 +290,16 @@ function rank(d, qtoks, raw){
   }
   return total + (d.name.toLowerCase().startsWith(raw) ? 5 : 0);
 }
-let grouped = false;
+const gi = $("guessInput");
 function showSugg(){
   const raw = gi.value.trim().toLowerCase(), q = tokens(raw);
-  const open = DX.filter(d => !st.guesses.includes(d.id));
+  const avail = DX.filter(d => !st.guesses.includes(d.id));
   grouped = !q.length;
   if(grouped){                                            // empty box: browse everything by category
     const order = Object.keys(P.categories);
-    matches = open.slice().sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat) || a.name.localeCompare(b.name));
+    matches = avail.slice().sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat) || a.name.localeCompare(b.name));
   } else {
-    matches = open.map(d => [d, rank(d, q, raw)]).filter(([, s]) => s > 0)
+    matches = avail.map(d => [d, rank(d, q, raw)]).filter(([, s]) => s > 0)
       .sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name)).map(([d]) => d);
   }
   sel = matches.length && !grouped ? 0 : -1;
@@ -338,8 +321,7 @@ function drawSugg(raw = ""){
   box.innerHTML = html;
   box.querySelector(".on")?.scrollIntoView({ block: "nearest" });
 }
-function pick(i){ const d = matches[i]; if(!d) return; chosen = d.id; $("guessInput").value = d.name; $("sugg").hidden = true; }
-const gi = $("guessInput");
+function pick(i){ const d = matches[i]; if(!d) return; chosen = d.id; gi.value = d.name; $("sugg").hidden = true; }
 gi.addEventListener("input", () => { chosen = null; showSugg(); });
 gi.addEventListener("focus", showSugg);
 gi.addEventListener("blur", () => setTimeout(() => { $("sugg").hidden = true; }, 150));
@@ -353,11 +335,10 @@ $("sugg").addEventListener("mousedown", e => { const d = e.target.closest("[data
 $("btnGuess").onclick = submit;
 
 // Doctordle-style: a wrong guess reveals the next unseen case-specific finding for free.
-// Context / red-herring clues come first and the decisive key evidence last, so early misses help a bit
-// and later misses help a lot.
+// Context / red-herring clues come first and the decisive key evidence last.
 function nextReveal(){
   const c = C(), keys = keyClues();
-  const pool = P.actions.map(a => a.id).filter(id => id in c.c && !seen(id));
+  const pool = actionsNow().map(a => a.id).filter(id => id in c.c && !seen(id));
   return pool.find(id => !keys.includes(id)) ?? keys.find(id => pool.includes(id)) ?? null;
 }
 
@@ -387,16 +368,16 @@ function submit(){
   else $("guesses").lastElementChild?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-// ---------- stats (today's daily only, like Wordle) ----------
+// ---------- stats (today's ticket only, like Wordle) ----------
 const emptyStats = () => ({ played: 0, won: 0, streak: 0, best: 0, last: null, dist: {} });
 function recordStats(){
   const s = store.get(statsKey(), emptyStats());
-  if(s.last === view.no) return;
+  if(s.last === dayNo) return;
   s.played++;
-  if(st.won){ s.won++; s.streak = (s.last === view.no - 1 ? s.streak : 0) + 1; s.best = Math.max(s.best, s.streak);
+  if(st.won){ s.won++; s.streak = (s.last === dayNo - 1 ? s.streak : 0) + 1; s.best = Math.max(s.best, s.streak);
     const b = Math.min(score(), 10); s.dist[b] = (s.dist[b] || 0) + 1; }
   else { s.streak = 0; s.dist.X = (s.dist.X || 0) + 1; }
-  s.last = view.no; store.set(statsKey(), s);
+  s.last = dayNo; store.set(statsKey(), s);
 }
 function showStats(){
   const s = store.get(statsKey(), emptyStats());
@@ -414,72 +395,58 @@ function showStats(){
   $("dlgStats").showModal();
 }
 
-// ---------- menu: packs, past dailies, practice ----------
+// ---------- menu: packs and every day, grouped by month ----------
 function showMenu(){
   $("menuPacks").innerHTML = packList.map(p =>
-    `<button class="packbtn" data-pack="${esc(p.id)}" aria-pressed="${p.id === P.id}" title="${esc(p.blurb)}"><b>${esc(p.title)}</b><small>${p.cases} tickets</small></button>`).join("");
+    `<button class="packbtn" data-pack="${esc(p.id)}" aria-pressed="${p.id === P.id}" title="${esc(p.blurb)}"><b>${esc(p.title)}</b><small>${p.cases} days</small></button>`).join("");
   $("menuBlurb").textContent = P.blurb;
-  $("archiveTitle").textContent = `Daily tickets · ${P.title}`;
-  const days = loadDays(P.id), t = todayNo();
-  let html = "";
-  for(let no = t; no >= 1; no--){
-    const s = days[no], status = !s ? "new" : s.won ? "won" : s.done ? "lost" : (s.guesses?.length || s.used?.length) ? "started" : "new";
-    const label = { new: "Not played", won: `Solved · score ${(s?.used?.length || 0) + (s?.guesses?.length || 1) - 1}`, lost: "Escalated", started: "In progress" }[status];
-    const current = view.kind === "daily" && view.no === no;
-    html += `<button class="day ${status}" data-day="${no}" ${current ? 'aria-current="true"' : ""}>
-      <b>#${no}</b><span>${no === t ? "Today" : esc(fmtDate(no))}</span><small>${label}</small></button>`;
+  $("daysTitle").textContent = `Days · ${P.title}`;
+  const t = todayNo(), last = lastDay(), days = loadDays(P.id);
+  let solved = 0, played = 0, html = "", month = "";
+  const label = { new: "Not played", won: "Solved", lost: "Escalated", started: "In progress" };
+  for(let no = 1; no <= last; no++){
+    const status = statusOf(no), d = dateOf(no);
+    if(no <= t){ if(status === "won") solved++; if(status !== "new") played++; }
+    const m = d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    if(m !== month){ html += `${month ? "</div>" : ""}<h4>${esc(m)}</h4><div class="daygrid">`; month = m; }
+    const kind = no === t ? "today" : no > t ? "upcoming" : "";
+    const s = savedFor(days[no], P.cases[caseForDay(P, no)].id);
+    const sub = no === t && status === "new" ? "Today's ticket" : no > t && status === "new" ? "Upcoming"
+              : status === "won" ? `Solved · ${s.used.length + s.guesses.length - 1}` : label[status];
+    html += `<a class="day ${status} ${kind}" href="?pack=${encodeURIComponent(P.id)}&day=${no}" data-day="${no}" ${no === dayNo ? 'aria-current="true"' : ""}>
+      <b>#${no}</b><span>${esc(d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" }))}</span><small>${esc(sub)}</small></a>`;
   }
-  $("archive").innerHTML = html;
-
-  // every ticket in the pack, with status; today's daily opens as the daily so practice can't spoil it
-  const status = ticketStatuses(), today = caseForDay(P, todayNo());
-  const solved = status.filter(s => s === "won").length, fresh = status.filter(s => s === "new").length;
-  $("ticketsTitle").textContent = `All tickets · ${P.title}`;
-  $("ticketsProgress").textContent = `${solved} of ${P.cases.length} solved · ${fresh} new`;
-  const label = { new: "New", won: "Solved", lost: "Escalated", started: "In progress" };
-  $("ticketList").innerHTML = P.cases.map((c, i) => {
-    const isDaily = i === today, current = view.kind === "practice" && view.idx === i;
-    return `<a class="tk ${status[i]}" href="?pack=${encodeURIComponent(P.id)}&case=${i + 1}" data-case="${i}" ${isDaily ? 'data-daily="1"' : ""} ${current ? 'aria-current="true"' : ""}>
-      <span class="n">${i + 1}</span><span class="t">${esc(c.subj)}</span><small>${isDaily ? "Today's daily" : label[status[i]]}</small></a>`;
-  }).join("");
-  $("ticketFilter").value = "";
+  $("days").innerHTML = html + "</div>";
+  $("daysSummary").textContent = `Today is day #${t} (${fmtDate(t)}). You've solved ${solved} of ${t} days so far` +
+    (last > t ? `, and ${last - t} upcoming days are ready to play ahead.` : ".");
+  const prev = latestUnplayedBefore(t);                       // most recent unplayed day before today
+  $("btnLatestUnplayed").hidden = !prev;
+  if(prev) $("btnLatestUnplayed").textContent = `Latest day I haven't played (#${prev})`;
+  if(prev) $("btnLatestUnplayed").dataset.day = prev;
   $("dlgMenu").showModal();
+  $("days").querySelector(`[data-day="${dayNo}"]`)?.scrollIntoView({ block: "center" });
 }
-// Filter the ticket list by subject, sender, topic or status word ("new", "solved", "escalated").
-$("ticketFilter").addEventListener("input", () => {
-  const words = $("ticketFilter").value.toLowerCase().split(/\s+/).filter(Boolean);
-  for(const a of $("ticketList").children){
-    const c = P.cases[+a.dataset.case];
-    const hay = (a.textContent + " " + c.from + " " + (c.topics || []).join(" ")).toLowerCase();
-    a.hidden = !words.every(w => hay.includes(w));
-  }
-});
 $("menuPacks").addEventListener("click", e => {
   const b = e.target.closest("[data-pack]"); if(!b) return;
   $("dlgMenu").close();
   selectPack(b.dataset.pack).catch(showError);
 });
-$("archive").addEventListener("click", e => {
-  const b = e.target.closest("[data-day]"); if(!b) return;
-  $("dlgMenu").close();
-  open({ kind: "daily", no: +b.dataset.day });
-});
-$("btnNextNew").onclick = () => { $("dlgMenu").close(); open({ kind: "practice" }); };
-$("ticketList").addEventListener("click", e => {
-  const a = e.target.closest("a[data-case]"); if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // allow open-in-new-tab
+$("days").addEventListener("click", e => {
+  const a = e.target.closest("a[data-day]"); if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // allow new tab
   e.preventDefault();
   $("dlgMenu").close();
-  if(a.dataset.daily) open({ kind: "daily", no: todayNo() });
-  else open({ kind: "practice", idx: +a.dataset.case });
+  open(+a.dataset.day);
 });
+$("btnMenuToday").onclick = () => { $("dlgMenu").close(); open(todayNo()); };
+$("btnLatestUnplayed").onclick = () => { $("dlgMenu").close(); open(+$("btnLatestUnplayed").dataset.day); };
 
 // ---------- share ----------
 function share(){
   const c = C(), target = P.diagnoses[c.dx].cat;
   const squares = st.guesses.map(g => isCorrect(g) ? "🟩" : nearHint(g) ? "🟧" : P.diagnoses[g].cat === target ? "🟨" : "⬛").join("");
-  const head = view.kind === "daily" ? `Ticketdle ${P.title} #${view.no}` : `Ticketdle ${P.title} (practice)`;
+  const head = `${APP} · ${P.title} · Day #${dayNo}`;
   const line = st.won ? `Resolved with ${st.used.length} clue${st.used.length === 1 ? "" : "s"} · score ${score()}` : "Escalated to Tier 3 😵";
-  const url = document.querySelector('meta[name="ticketdle:share-url"]')?.content?.trim();
+  const url = document.querySelector('meta[name="app:share-url"]')?.content?.trim();
   const text = `${head} 🎫\n${"🔍".repeat(st.used.length) || "No troubleshooting needed 😎"}\n${squares}\n${line}${url ? "\n" + url : ""}`;
   if(navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast("Copied to clipboard"), () => fallbackCopy(text));
   else fallbackCopy(text);
@@ -517,7 +484,6 @@ async function setupDisclaimer(){
     if(r.ok) html = (await r.text()).replace(/<!--[\s\S]*?-->/g, "").trim();
   }catch(e){}
   if(!html){ showHelpOnce(); return; }                       // empty or missing file = no disclaimer
-
   const t = document.createElement("template");
   t.innerHTML = html;
   t.content.querySelectorAll("script,style,iframe,object,embed,form").forEach(n => n.remove());
@@ -528,14 +494,10 @@ async function setupDisclaimer(){
   $("disclaimerBody").replaceChildren(t.content);
   $("disclaimerBody").querySelector("h1,h2,h3")?.setAttribute("id", "disclaimerTitle");
   $("btnDisclaimer").hidden = false;
-
   const version = String(hash(html));                         // edit the file → shown once again
   const dlg = $("dlgDisclaimer");
   $("btnAccept").onclick = () => dlg.close();
-  dlg.addEventListener("close", () => {                       // button, Esc or click outside
-    store.set("ticketdle:disclaimerSeen", version);
-    showHelpOnce();
-  });
+  dlg.addEventListener("close", () => { store.set("ticketdle:disclaimerSeen", version); showHelpOnce(); });
   $("btnDisclaimer").onclick = () => dlg.showModal();
   if(store.get("ticketdle:disclaimerSeen", null) !== version) dlg.showModal();
   else showHelpOnce();
@@ -547,13 +509,10 @@ async function setupDisclaimer(){
     packList = await fetchJSON("packs/index.json");
     const qs = new URLSearchParams(location.search);
     let want = qs.get("pack") || store.get("ticketdle:lastPack", null) || packList[0].id;
+    want = PACK_ALIASES[want] || want;
     if(!packList.some(p => p.id === want)) want = packList[0].id;
-    const caseNo = parseInt(qs.get("case"), 10), dayNo = parseInt(qs.get("day"), 10);
-    const next = caseNo > 0 ? { kind: "practice", idx: caseNo - 1 }
-               : dayNo > 0 ? { kind: "daily", no: dayNo }
-               : { kind: "daily", no: todayNo() };
-    await selectPack(want, next);
-    if(next.kind === "practice" && !P.cases[next.idx]) open({ kind: "daily", no: todayNo() });
+    const day = parseInt(qs.get("day") || qs.get("case"), 10);   // ?case=N is the old name for day N
+    await selectPack(want, day > 0 ? day : todayNo());
     await setupDisclaimer();
   }catch(err){ showError(err); }
 })();

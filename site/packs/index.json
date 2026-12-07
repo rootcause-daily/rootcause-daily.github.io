@@ -1,65 +1,37 @@
 [
  {
   "id": "helpdesk",
-  "title": "Helpdesk & Sysadmin",
-  "blurb": "Real-world corporate IT tickets: networks, identity, email, servers and the printer that hates you.",
+  "title": "Helpdesk & Desktop Support",
+  "blurb": "End users, PCs, laptops, phones, printers, Microsoft 365 and the office network, including A+-style bench tickets.",
   "file": "helpdesk.json",
-  "cases": 366
- },
- {
-  "id": "aplus",
-  "title": "A+ Style: Bench Tech",
-  "blurb": "Entry-level hardware, OS, mobile, security and printer troubleshooting in the style of CompTIA A+ scenarios.",
-  "file": "aplus.json",
-  "cases": 211
+  "cases": 577
  },
  {
   "id": "linux",
-  "title": "Linux Admin",
-  "blurb": "Servers that won't serve. systemd, filesystems, permissions, SELinux, networking and the 3 a.m. cron job.",
+  "title": "Linux & vSphere",
+  "blurb": "Linux servers that won't serve, plus VMware vSphere hosts, datastores and storage paths.",
   "file": "linux.json",
-  "cases": 365
+  "cases": 413
+ },
+ {
+  "id": "winserver",
+  "title": "Windows Server, AD & Hyper-V",
+  "blurb": "Domain controllers, Group Policy, Kerberos, certificates and file services, plus Hyper-V clusters.",
+  "file": "winserver.json",
+  "cases": 102
  },
  {
   "id": "network",
-  "title": "Networkle: Packet Captures",
+  "title": "Packet Captures",
   "blurb": "Here's the complaint, here's the pcap. SYNs into the void, DNS lies, ARP fights, TLS alerts and the zero window. Find the root cause.",
   "file": "network.json",
   "cases": 75
  },
  {
-  "id": "winserver",
-  "title": "Windows Server & AD",
-  "blurb": "You run the domain. Replication that stalls, GPOs that won't apply, Kerberos that won't ticket, and the certificate that expired on a Sunday.",
-  "file": "winserver.json",
-  "cases": 75
- },
- {
-  "id": "soc",
-  "title": "SOC Analyst: Alert Triage",
-  "blurb": "The SIEM is screaming. Pentest, password spray, or just Dave on holiday with the VPN on? Pull the logs and make the call.",
-  "file": "soc.json",
-  "cases": 75
- },
- {
-  "id": "virtualization",
-  "title": "Virtualization & Storage",
-  "blurb": "Clusters that won't cluster. vSphere and Hyper-V hosts, SAN paths, datastores, snapshots and the backup that ran all night.",
-  "file": "virtualization.json",
-  "cases": 75
- },
- {
-  "id": "kubernetes",
-  "title": "Kubernetes",
-  "blurb": "You're on call for the cluster. CrashLoopBackOff, Pending pods, empty endpoints, expired certs and the YAML someone 'just tweaked'.",
-  "file": "kubernetes.json",
-  "cases": 75
- },
- {
   "id": "cloud",
-  "title": "Cloud: Azure & AWS",
-  "blurb": "AuthorizationFailed, AccessDenied and the 429 that ate your deploy. IAM, RBAC, VNets, VPCs, private endpoints, quotas and the bill nobody expected.",
+  "title": "Cloud & Kubernetes",
+  "blurb": "Azure and AWS access denials, networks, quotas and cost spikes, plus Kubernetes pods that won't run.",
   "file": "cloud.json",
-  "cases": 75
+  "cases": 150
  }
 ]

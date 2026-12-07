@@ -1,7 +1,7 @@
 {
  "id": "network",
  "id_prefix": "nw",
- "title": "Networkle: Packet Captures",
+ "title": "Packet Captures",
  "blurb": "Here's the complaint, here's the pcap. SYNs into the void, DNS lies, ARP fights, TLS alerts and the zero window. Find the root cause.",
  "disclaimer": "Fictional captures written for teaching. All hosts, addresses and people are invented (RFC 1918 and documentation ranges). Packet details are trimmed to what matters for the puzzle.",
  "categories": {

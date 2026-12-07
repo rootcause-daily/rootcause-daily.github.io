@@ -1,6 +1,6 @@
-# Ticketdle ticket-writing brief (read fully before writing)
+# Root Cause ticket-writing brief (read fully before writing)
 
-Ticketdle is a daily IT troubleshooting puzzle and teaching aid. A player reads a ticket, spends
+Root Cause is a daily IT troubleshooting puzzle and teaching aid. A player reads a ticket, spends
 "clues" on troubleshooting actions (each returns a finding), and guesses the root cause from the
 pack's list of diagnoses. Afterwards they see the key evidence and a one-line lesson.
 Players are helpdesk techs, sysadmins and students. Accuracy matters: this is used for teaching.

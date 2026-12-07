@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local dev server for Ticketdle.
+"""Local dev server for Root Cause.
 
 Serves ./site with the SAME security headers production uses (read from
 site/staticwebapp.config.json), so a CSP mistake shows up locally, not after deploy.
@@ -47,7 +47,7 @@ if __name__ == "__main__":
             print(f"Port {port} is already in use, trying {port + 1}…")
     if srv is None:
         sys.exit(f"No free port between {wanted} and {wanted + 19}. Stop the other server or pick a port: python3 tools/serve.py 9000")
-    print(f"Ticketdle dev server: http://localhost:{port}/  (Ctrl+C to stop)")
+    print(f"Root Cause dev server: http://localhost:{port}/  (Ctrl+C to stop)")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

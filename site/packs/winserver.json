@@ -1,9 +1,9 @@
 {
  "id": "winserver",
  "id_prefix": "ad",
- "title": "Windows Server & AD",
- "blurb": "You run the domain. Replication that stalls, GPOs that won't apply, Kerberos that won't ticket, and the certificate that expired on a Sunday.",
- "disclaimer": "Fictional practice scenarios. Microsoft, Windows, Windows Server and Active Directory are trademarks of Microsoft Corporation. This pack is not affiliated with, endorsed by, or sourced from Microsoft.",
+ "title": "Windows Server, AD & Hyper-V",
+ "blurb": "Domain controllers, Group Policy, Kerberos, certificates and file services, plus Hyper-V clusters.",
+ "disclaimer": "Fictional practice scenarios. Microsoft, Windows, Windows Server and Active Directory are trademarks of Microsoft Corporation. This pack is not affiliated with, endorsed by, or sourced from Microsoft. Fictional practice scenarios. VMware, vSphere, ESXi, vCenter, vMotion, Hyper-V, Windows Server and other product names are trademarks of their respective owners. This pack is not affiliated with or endorsed by them.",
  "categories": {
   "repl": "Replication & domain controllers",
   "gpo": "Group Policy",
@@ -12,106 +12,209 @@
   "dns": "DNS & DHCP",
   "pki": "Certificate Services (AD CS)",
   "file": "File services (DFS, SMB, NTFS)",
-  "srv": "Server roles (IIS, RDS, clustering, updates)"
+  "srv": "Server roles (IIS, RDS, clustering, updates)",
+  "cpu": "Compute contention",
+  "mem": "Memory",
+  "path": "Storage paths & protocols",
+  "ds": "Datastores, arrays & capacity",
+  "snap": "Snapshots & backups",
+  "vnet": "Virtual networking & migration",
+  "ha": "Clusters & HA",
+  "guest": "Guest & tools"
  },
- "actions": [
-  {
-   "id": "ask",
-   "label": "Ask the requester for details",
-   "group": "Ask",
-   "default": "\"It worked last week. I haven't changed anything on my side.\""
-  },
-  {
-   "id": "change",
-   "label": "Change log / recent changes",
-   "group": "Ask",
-   "default": "Change log: no changes recorded for the systems involved in the last 14 days."
-  },
-  {
-   "id": "dcdiag",
-   "label": "dcdiag /v",
-   "group": "Domain controllers",
-   "default": "All DCs: passed test Connectivity, Advertising, NetLogons, Services, Replications, RidManager, FsmoCheck, KccEvent, DFSREvent, SystemLog."
-  },
-  {
-   "id": "repadmin",
-   "label": "repadmin /showrepl & /replsummary",
-   "group": "Domain controllers",
-   "default": "repadmin /replsummary: all DCs 0 fails, largest delta under 15m.\nrepadmin /showrepl: every inbound neighbor 'Last attempt ... was successful.'"
-  },
-  {
-   "id": "events",
-   "label": "Event Viewer (System / Application / Directory Service / DFSR)",
-   "group": "Logs",
-   "default": "Only routine informational events on the systems involved."
-  },
-  {
-   "id": "seclog",
-   "label": "Security log on DCs (4625 / 4740 / 4768 / 4771)",
-   "group": "Logs",
-   "default": "Normal 4624 / 4768 successes; no unusual failures or lockouts for the accounts involved."
-  },
-  {
-   "id": "gpresult",
-   "label": "gpresult /r & GPMC",
-   "group": "Group Policy",
-   "default": "Expected GPOs listed under 'Applied Group Policy Objects'; nothing unexpected filtered out. Links, filtering and inheritance as designed."
-  },
-  {
-   "id": "kerb",
-   "label": "setspn -X / klist",
-   "group": "Authentication",
-   "default": "setspn -X: Checking domain DC=corp,DC=example ... found 0 group of duplicate SPNs.\nklist: krbtgt and service tickets present, KerbTicket Encryption Type: AES-256-CTS-HMAC-SHA1-96."
-  },
-  {
-   "id": "nltest",
-   "label": "nltest /dsgetdc & /sc_verify",
-   "group": "Authentication",
-   "default": "nltest /dsgetdc:corp.example -> DC: \\\\DC01.corp.example, Dc Site Name: HQ, Our Site Name: HQ.\nnltest /sc_verify:corp.example -> Trusted DC Connection Status Status = 0 0x0 NERR_Success; Trust Verification Status = 0 0x0 NERR_Success."
-  },
-  {
-   "id": "dns",
-   "label": "DNS records & zones (nslookup / dnscmd / DNS Manager)",
-   "group": "Network services",
-   "default": "A, PTR and _ldap/_kerberos SRV records correct for all DCs; zones AD-integrated; forwarders answer."
-  },
-  {
-   "id": "dhcp",
-   "label": "DHCP console (scopes, options, failover)",
-   "group": "Network services",
-   "default": "Server authorized in AD; scopes active and under 70% in use; options 003/006/015 correct; failover relationship in Normal state."
-  },
-  {
-   "id": "net",
-   "label": "Network tests (Test-NetConnection / ping / portqry)",
-   "group": "Network services",
-   "default": "Ping OK; TCP 53, 88, 135, 389, 445, 636, 3268 and the RPC dynamic range reachable between the systems involved."
-  },
-  {
-   "id": "pki",
-   "label": "certutil / PKI health (pkiview.msc)",
-   "group": "PKI",
-   "default": "Enterprise PKI (pkiview): CA certificates, AIA and CDP locations all OK; CRLs within validity. Templates published as expected."
-  },
-  {
-   "id": "adobj",
-   "label": "AD object lookup (Get-ADUser / Get-ADComputer)",
-   "group": "Directory",
-   "default": "Enabled: True, LockedOut: False, PasswordExpired: False; group memberships and OU placement as expected."
-  },
-  {
-   "id": "svc",
-   "label": "Services, roles & updates (Server Manager)",
-   "group": "Server",
-   "default": "Required services running, roles healthy, no pending reboot, updates current from WSUS."
-  },
-  {
-   "id": "shares",
-   "label": "Shares, NTFS & DFS Management",
-   "group": "Files",
-   "default": "Share and NTFS permissions grant the expected groups; DFS namespace targets online; DFSR backlog 0."
-  }
- ],
+ "default_set": "winserver",
+ "action_sets": {
+  "winserver": [
+   {
+    "id": "ask",
+    "label": "Ask the requester for details",
+    "group": "Ask",
+    "default": "\"It worked last week. I haven't changed anything on my side.\""
+   },
+   {
+    "id": "change",
+    "label": "Change log / recent changes",
+    "group": "Ask",
+    "default": "Change log: no changes recorded for the systems involved in the last 14 days."
+   },
+   {
+    "id": "dcdiag",
+    "label": "dcdiag /v",
+    "group": "Domain controllers",
+    "default": "All DCs: passed test Connectivity, Advertising, NetLogons, Services, Replications, RidManager, FsmoCheck, KccEvent, DFSREvent, SystemLog."
+   },
+   {
+    "id": "repadmin",
+    "label": "repadmin /showrepl & /replsummary",
+    "group": "Domain controllers",
+    "default": "repadmin /replsummary: all DCs 0 fails, largest delta under 15m.\nrepadmin /showrepl: every inbound neighbor 'Last attempt ... was successful.'"
+   },
+   {
+    "id": "events",
+    "label": "Event Viewer (System / Application / Directory Service / DFSR)",
+    "group": "Logs",
+    "default": "Only routine informational events on the systems involved."
+   },
+   {
+    "id": "seclog",
+    "label": "Security log on DCs (4625 / 4740 / 4768 / 4771)",
+    "group": "Logs",
+    "default": "Normal 4624 / 4768 successes; no unusual failures or lockouts for the accounts involved."
+   },
+   {
+    "id": "gpresult",
+    "label": "gpresult /r & GPMC",
+    "group": "Group Policy",
+    "default": "Expected GPOs listed under 'Applied Group Policy Objects'; nothing unexpected filtered out. Links, filtering and inheritance as designed."
+   },
+   {
+    "id": "kerb",
+    "label": "setspn -X / klist",
+    "group": "Authentication",
+    "default": "setspn -X: Checking domain DC=corp,DC=example ... found 0 group of duplicate SPNs.\nklist: krbtgt and service tickets present, KerbTicket Encryption Type: AES-256-CTS-HMAC-SHA1-96."
+   },
+   {
+    "id": "nltest",
+    "label": "nltest /dsgetdc & /sc_verify",
+    "group": "Authentication",
+    "default": "nltest /dsgetdc:corp.example -> DC: \\\\DC01.corp.example, Dc Site Name: HQ, Our Site Name: HQ.\nnltest /sc_verify:corp.example -> Trusted DC Connection Status Status = 0 0x0 NERR_Success; Trust Verification Status = 0 0x0 NERR_Success."
+   },
+   {
+    "id": "dns",
+    "label": "DNS records & zones (nslookup / dnscmd / DNS Manager)",
+    "group": "Network services",
+    "default": "A, PTR and _ldap/_kerberos SRV records correct for all DCs; zones AD-integrated; forwarders answer."
+   },
+   {
+    "id": "dhcp",
+    "label": "DHCP console (scopes, options, failover)",
+    "group": "Network services",
+    "default": "Server authorized in AD; scopes active and under 70% in use; options 003/006/015 correct; failover relationship in Normal state."
+   },
+   {
+    "id": "net",
+    "label": "Network tests (Test-NetConnection / ping / portqry)",
+    "group": "Network services",
+    "default": "Ping OK; TCP 53, 88, 135, 389, 445, 636, 3268 and the RPC dynamic range reachable between the systems involved."
+   },
+   {
+    "id": "pki",
+    "label": "certutil / PKI health (pkiview.msc)",
+    "group": "PKI",
+    "default": "Enterprise PKI (pkiview): CA certificates, AIA and CDP locations all OK; CRLs within validity. Templates published as expected."
+   },
+   {
+    "id": "adobj",
+    "label": "AD object lookup (Get-ADUser / Get-ADComputer)",
+    "group": "Directory",
+    "default": "Enabled: True, LockedOut: False, PasswordExpired: False; group memberships and OU placement as expected."
+   },
+   {
+    "id": "svc",
+    "label": "Services, roles & updates (Server Manager)",
+    "group": "Server",
+    "default": "Required services running, roles healthy, no pending reboot, updates current from WSUS."
+   },
+   {
+    "id": "shares",
+    "label": "Shares, NTFS & DFS Management",
+    "group": "Files",
+    "default": "Share and NTFS permissions grant the expected groups; DFS namespace targets online; DFSR backlog 0."
+   }
+  ],
+  "virt": [
+   {
+    "id": "change",
+    "label": "What changed recently?",
+    "group": "Ask",
+    "default": "\"Nothing on our side that I know of. No changes logged this week.\""
+   },
+   {
+    "id": "scope",
+    "label": "Who / what else is affected?",
+    "group": "Ask",
+    "default": "\"Just this one VM as far as I can tell.\""
+   },
+   {
+    "id": "perf",
+    "label": "Performance charts / esxtop / perfmon",
+    "group": "Host & VM",
+    "default": "CPU ready under 2% per vCPU, co-stop ~0, no ballooning or host swapping, disk latency (DAVG/GAVG) under 5 ms."
+   },
+   {
+    "id": "vmcfg",
+    "label": "VM settings (vCPU, RAM, limits, reservations)",
+    "group": "Host & VM",
+    "default": "Sized sensibly for its workload. No CPU or memory limits; reservations and shares at defaults."
+   },
+   {
+    "id": "events",
+    "label": "Host events, alarms & logs (vCenter, vmkernel.log, Hyper-V-VMMS)",
+    "group": "Host & VM",
+    "default": "No active alarms. vmkernel.log / Hyper-V event logs show only routine messages."
+   },
+   {
+    "id": "cluster",
+    "label": "Cluster events & validation (HA/DRS, failover cluster)",
+    "group": "Host & VM",
+    "default": "HA configured without errors, DRS fully automated and balanced. Failover cluster: all nodes Up, quorum healthy, validation report clean."
+   },
+   {
+    "id": "paths",
+    "label": "Storage paths & multipathing (esxcli / MPIO)",
+    "group": "Storage",
+    "default": "All paths active, path selection policy as recommended by the array vendor, no dead or standby-only paths."
+   },
+   {
+    "id": "datastore",
+    "label": "Datastore / CSV capacity",
+    "group": "Storage",
+    "default": "All datastores and CSVs below 70% used; provisioned space within normal ratios."
+   },
+   {
+    "id": "array",
+    "label": "Storage array GUI (latency, cache, controllers)",
+    "group": "Storage",
+    "default": "Both controllers healthy, write cache enabled and mirrored, volume latency under 2 ms, pools under 70% used."
+   },
+   {
+    "id": "snap",
+    "label": "Snapshot / checkpoint manager",
+    "group": "Data protection",
+    "default": "No snapshots or checkpoints present. No consolidation needed. Disk files are base disks."
+   },
+   {
+    "id": "backup",
+    "label": "Backup job log",
+    "group": "Data protection",
+    "default": "Last night's jobs succeeded; incrementals using CBT/RCT, transport mode as designed, repository 55% used."
+   },
+   {
+    "id": "vnet",
+    "label": "vSwitch / port group / Hyper-V virtual switch config",
+    "group": "Network",
+    "default": "Port groups / virtual switches, VLAN IDs, uplinks and teaming consistent on all hosts. MTU 9000 on storage and vMotion networks, 1500 elsewhere."
+   },
+   {
+    "id": "vmkping",
+    "label": "vmkping / host-to-host network tests",
+    "group": "Network",
+    "default": "vmkping to peer vmkernel ports (including -d -s 8972 on jumbo networks) succeeds with sub-millisecond latency."
+   },
+   {
+    "id": "tools",
+    "label": "VMware Tools / integration services status",
+    "group": "Guest",
+    "default": "Tools running and current; integration services up to date. Time sync configured per standard policy."
+   },
+   {
+    "id": "guestlog",
+    "label": "Guest OS event log / syslog",
+    "group": "Guest",
+    "default": "No relevant application or system errors in the guest around the reported time."
+   }
+  ]
+ },
  "diagnoses": {
   "usn_rollback": {
    "name": "USN rollback (DC restored by unsupported method)",
@@ -1167,6 +1270,841 @@
     "exposed rdp",
     "attack"
    ]
+  },
+  "cpu_overcommit": {
+   "name": "CPU ready from host vCPU overcommit",
+   "cat": "cpu",
+   "aka": [
+    "cpu ready",
+    "%rdy",
+    "ready time",
+    "overcommit",
+    "vcpu ratio",
+    "slow vm",
+    "sluggish"
+   ]
+  },
+  "wide_vm_costop": {
+   "name": "Oversized VM co-stop (too many vCPUs)",
+   "cat": "cpu",
+   "aka": [
+    "co-stop",
+    "%cstp",
+    "costop",
+    "vcpu",
+    "oversized",
+    "wide vm",
+    "slow vm",
+    "sluggish"
+   ]
+  },
+  "cpu_limit": {
+   "name": "CPU limit set on VM or resource pool",
+   "cat": "cpu",
+   "aka": [
+    "limit",
+    "vcpu",
+    "%mlmtd",
+    "max limited",
+    "resource pool",
+    "cpu cap",
+    "virtual machine limit",
+    "slow vm"
+   ]
+  },
+  "power_policy": {
+   "name": "Host power management throttling CPUs",
+   "cat": "cpu",
+   "aka": [
+    "power policy",
+    "balanced",
+    "c-states",
+    "bios",
+    "high performance",
+    "clock speed",
+    "slow vm"
+   ]
+  },
+  "numa_misaligned": {
+   "name": "vNUMA / NUMA misalignment (VM spans nodes)",
+   "cat": "cpu",
+   "aka": [
+    "numa",
+    "vnuma",
+    "vcpu",
+    "remote memory",
+    "n%l",
+    "cores per socket",
+    "slow vm"
+   ]
+  },
+  "resource_pool_shares": {
+   "name": "Resource pool shares misconfigured (large pool starved)",
+   "cat": "cpu",
+   "aka": [
+    "shares",
+    "resource pool",
+    "pool",
+    "contention",
+    "slow vm",
+    "priority"
+   ]
+  },
+  "guest_app_cpu": {
+   "name": "Process inside the guest burning CPU (not host contention)",
+   "cat": "cpu",
+   "aka": [
+    "cpu",
+    "process",
+    "task manager",
+    "top",
+    "guest",
+    "runaway",
+    "100% cpu",
+    "slow vm"
+   ]
+  },
+  "balloon": {
+   "name": "Memory ballooning from host overcommit",
+   "cat": "mem",
+   "aka": [
+    "balloon",
+    "mctlsz",
+    "vmmemctl",
+    "overcommit",
+    "memory pressure",
+    "paging"
+   ]
+  },
+  "host_swap": {
+   "name": "Host-level swapping of VM memory",
+   "cat": "mem",
+   "aka": [
+    "swap",
+    "swcur",
+    "swr/s",
+    "vswp",
+    "host swap",
+    "memory pressure",
+    "paging"
+   ]
+  },
+  "mem_limit": {
+   "name": "Memory limit set below configured RAM",
+   "cat": "mem",
+   "aka": [
+    "limit",
+    "memory limit",
+    "balloon",
+    "swap",
+    "paging"
+   ]
+  },
+  "mem_reservation": {
+   "name": "Memory reservation exceeds available pool resources",
+   "cat": "mem",
+   "aka": [
+    "reservation",
+    "insufficient resources",
+    "power on",
+    "resource pool",
+    "admission"
+   ]
+  },
+  "dynamic_memory": {
+   "name": "Hyper-V Dynamic Memory maximum too low",
+   "cat": "mem",
+   "aka": [
+    "dynamic memory",
+    "startup ram",
+    "maximum ram",
+    "memory demand",
+    "hyper-v",
+    "paging"
+   ]
+  },
+  "guest_mem_leak": {
+   "name": "Application memory leak inside the guest",
+   "cat": "mem",
+   "aka": [
+    "memory leak",
+    "guest",
+    "paging",
+    "committed",
+    "private bytes",
+    "out of memory"
+   ]
+  },
+  "apd": {
+   "name": "All Paths Down (APD) on a LUN",
+   "cat": "path",
+   "aka": [
+    "apd",
+    "iscsi",
+    "all paths down",
+    "dead path",
+    "storage lost",
+    "lun",
+    "inaccessible",
+    "hang",
+    "nfs"
+   ]
+  },
+  "pdl": {
+   "name": "Permanent Device Loss (PDL): LUN removed or unmapped",
+   "cat": "path",
+   "aka": [
+    "pdl",
+    "permanent device loss",
+    "lun removed",
+    "unmapped",
+    "sense data",
+    "lun",
+    "inaccessible"
+   ]
+  },
+  "single_path_down": {
+   "name": "Single failed path (redundancy lost)",
+   "cat": "path",
+   "aka": [
+    "path down",
+    "dead path",
+    "redundancy",
+    "hba",
+    "cable",
+    "sfp",
+    "lun"
+   ]
+  },
+  "wrong_psp": {
+   "name": "Wrong path selection policy (MRU/Fixed instead of Round Robin)",
+   "cat": "path",
+   "aka": [
+    "psp",
+    "redundancy",
+    "round robin",
+    "mru",
+    "fixed",
+    "multipathing",
+    "mpio",
+    "path policy",
+    "nmp",
+    "lun",
+    "latency"
+   ]
+  },
+  "iscsi_mtu_mismatch": {
+   "name": "Jumbo-frame MTU mismatch on the storage network",
+   "cat": "path",
+   "aka": [
+    "mtu",
+    "jumbo",
+    "9000",
+    "8972",
+    "iscsi",
+    "nfs",
+    "fragment",
+    "latency"
+   ]
+  },
+  "iscsi_port_binding": {
+   "name": "iSCSI port binding misconfigured",
+   "cat": "path",
+   "aka": [
+    "port binding",
+    "redundancy",
+    "iscsi",
+    "software iscsi",
+    "vmk",
+    "network port binding",
+    "paths"
+   ]
+  },
+  "fc_zoning": {
+   "name": "FC zoning / LUN masking missing for a host",
+   "cat": "path",
+   "aka": [
+    "zoning",
+    "masking",
+    "fc",
+    "fibre channel",
+    "wwn",
+    "wwpn",
+    "host group",
+    "lun",
+    "new host"
+   ]
+  },
+  "queue_depth": {
+   "name": "HBA / device queue depth too low",
+   "cat": "path",
+   "aka": [
+    "queue depth",
+    "qfull",
+    "kavg",
+    "qavg",
+    "dqlen",
+    "hba",
+    "latency"
+   ]
+  },
+  "nfs_export_perms": {
+   "name": "NFS export permissions wrong (datastore read-only or inaccessible)",
+   "cat": "path",
+   "aka": [
+    "nfs",
+    "export",
+    "root squash",
+    "no_root_squash",
+    "read-only",
+    "inaccessible"
+   ]
+  },
+  "datastore_full": {
+   "name": "Datastore or CSV out of space (VMs paused)",
+   "cat": "ds",
+   "aka": [
+    "datastore full",
+    "hang",
+    "no space",
+    "out of space",
+    "vm question",
+    "paused",
+    "capacity",
+    "csv"
+   ]
+  },
+  "thin_overcommit": {
+   "name": "Thin provisioning overcommit on a datastore",
+   "cat": "ds",
+   "aka": [
+    "thin",
+    "growth",
+    "overprovisioned",
+    "provisioned space",
+    "overcommit",
+    "capacity",
+    "paused"
+   ]
+  },
+  "array_thin_pool_full": {
+   "name": "Array thin pool full (out of space on the array)",
+   "cat": "ds",
+   "aka": [
+    "thin pool",
+    "array",
+    "out of space",
+    "0x7 0x27 0x7",
+    "capacity",
+    "paused"
+   ]
+  },
+  "vmfs_lock": {
+   "name": "VMFS file lock held by another host",
+   "cat": "ds",
+   "aka": [
+    "lock",
+    "locked",
+    "file lock",
+    "vmkfstools",
+    "owner",
+    "failed to lock",
+    "power on"
+   ]
+  },
+  "unmap_not_reclaiming": {
+   "name": "Deleted space not reclaimed (UNMAP / TRIM)",
+   "cat": "ds",
+   "aka": [
+    "unmap",
+    "trim",
+    "reclaim",
+    "space reclamation",
+    "capacity",
+    "array"
+   ]
+  },
+  "vswp_space": {
+   "name": "VM swap files (.vswp) consuming datastore space",
+   "cat": "ds",
+   "aka": [
+    "vswp",
+    "swap file",
+    "reservation",
+    "capacity",
+    "power on"
+   ]
+  },
+  "orphaned_files": {
+   "name": "Orphaned VMDK / VHDX files wasting space",
+   "cat": "ds",
+   "aka": [
+    "orphaned",
+    "unregistered",
+    "vmdk",
+    "vhdx",
+    "capacity",
+    "stale files"
+   ]
+  },
+  "cache_battery": {
+   "name": "Array controller cache battery failed (write-through mode)",
+   "cat": "ds",
+   "aka": [
+    "bbu",
+    "cache battery",
+    "write-through",
+    "write cache",
+    "raid controller",
+    "latency",
+    "slow storage"
+   ]
+  },
+  "dedupe_latency": {
+   "name": "Array inline dedupe/compression overloading controllers",
+   "cat": "ds",
+   "aka": [
+    "dedupe",
+    "deduplication",
+    "compression",
+    "data reduction",
+    "latency",
+    "slow storage",
+    "array cpu"
+   ]
+  },
+  "noisy_neighbor": {
+   "name": "Noisy neighbour VM saturating a shared datastore",
+   "cat": "ds",
+   "aka": [
+    "noisy neighbor",
+    "noisy neighbour",
+    "iops",
+    "sioc",
+    "latency",
+    "slow storage"
+   ]
+  },
+  "raid_rebuild": {
+   "name": "RAID rebuild after a failed drive degrading performance",
+   "cat": "ds",
+   "aka": [
+    "rebuild",
+    "raid",
+    "failed drive",
+    "degraded",
+    "latency",
+    "slow storage",
+    "array"
+   ]
+  },
+  "snap_chain_growth": {
+   "name": "Forgotten snapshot / checkpoint growing for months",
+   "cat": "snap",
+   "aka": [
+    "snapshot",
+    "checkpoint",
+    "delta",
+    "-000001.vmdk",
+    "avhdx",
+    "growth",
+    "forgotten"
+   ]
+  },
+  "consolidation_needed": {
+   "name": "Snapshot consolidation needed (orphaned delta disks)",
+   "cat": "snap",
+   "aka": [
+    "consolidate",
+    "consolidation needed",
+    "snapshot",
+    "delta",
+    "orphaned"
+   ]
+  },
+  "stun_on_removal": {
+   "name": "VM stun during snapshot removal / commit",
+   "cat": "snap",
+   "aka": [
+    "stun",
+    "snapshot",
+    "freeze",
+    "hang",
+    "commit",
+    "removal",
+    "pause",
+    "unstun"
+   ]
+  },
+  "vss_writer_fail": {
+   "name": "VSS writer failure inside the guest",
+   "cat": "snap",
+   "aka": [
+    "vss",
+    "writer",
+    "quiesce",
+    "shadow copy",
+    "application consistent",
+    "backup",
+    "checkpoint"
+   ]
+  },
+  "cbt_corrupt": {
+   "name": "Changed Block Tracking (CBT) corruption / reset needed",
+   "cat": "snap",
+   "aka": [
+    "cbt",
+    "changed block tracking",
+    "ctk",
+    "incremental",
+    "backup",
+    "rct",
+    "full read"
+   ]
+  },
+  "transport_mode": {
+   "name": "Backup proxy falling back to network (NBD) transport",
+   "cat": "snap",
+   "aka": [
+    "transport mode",
+    "nbd",
+    "hotadd",
+    "hot-add",
+    "san mode",
+    "proxy",
+    "backup",
+    "slow backup"
+   ]
+  },
+  "avhdx_merge_stuck": {
+   "name": "Hyper-V AVHDX merge never completed",
+   "cat": "snap",
+   "aka": [
+    "avhdx",
+    "checkpoint",
+    "merge",
+    "hyper-v",
+    "differencing disk",
+    "snapshot"
+   ]
+  },
+  "backup_repo_full": {
+   "name": "Backup repository full",
+   "cat": "snap",
+   "aka": [
+    "repository",
+    "growth",
+    "backup",
+    "no space",
+    "retention",
+    "capacity",
+    "target"
+   ]
+  },
+  "vmotion_vmk_down": {
+   "name": "vMotion vmkernel network broken (VLAN / uplink / IP)",
+   "cat": "vnet",
+   "aka": [
+    "vmotion",
+    "vmkernel",
+    "vmk",
+    "migration",
+    "vlan",
+    "timeout"
+   ]
+  },
+  "evc_mismatch": {
+   "name": "CPU compatibility mismatch (EVC / processor compatibility)",
+   "cat": "vnet",
+   "aka": [
+    "evc",
+    "cpu compatibility",
+    "cpuid",
+    "processor compatibility",
+    "migration",
+    "vmotion",
+    "live migration",
+    "new host"
+   ]
+  },
+  "kerberos_delegation": {
+   "name": "Live migration Kerberos constrained delegation missing",
+   "cat": "vnet",
+   "aka": [
+    "kerberos",
+    "delegation",
+    "constrained delegation",
+    "live migration",
+    "credssp",
+    "authentication",
+    "hyper-v",
+    "migration"
+   ]
+  },
+  "vlan_mismatch": {
+   "name": "VLAN ID mismatch / trunk missing the VLAN",
+   "cat": "vnet",
+   "aka": [
+    "vlan",
+    "port group",
+    "trunk",
+    "no network",
+    "vlan id",
+    "access",
+    "migration"
+   ]
+  },
+  "nic_teaming_wrong": {
+   "name": "NIC teaming policy mismatched with the physical switch",
+   "cat": "vnet",
+   "aka": [
+    "teaming",
+    "ip hash",
+    "lacp",
+    "etherchannel",
+    "flapping",
+    "load balancing",
+    "intermittent",
+    "packet loss"
+   ]
+  },
+  "vswitch_security_policy": {
+   "name": "Port group security policy blocking (promiscuous / forged transmits / MAC spoofing)",
+   "cat": "vnet",
+   "aka": [
+    "promiscuous",
+    "forged transmits",
+    "mac address changes",
+    "mac spoofing",
+    "security policy",
+    "nested",
+    "mac"
+   ]
+  },
+  "port_group_missing": {
+   "name": "Port group / virtual switch missing or misnamed on a host",
+   "cat": "vnet",
+   "aka": [
+    "port group",
+    "network label",
+    "virtual switch",
+    "switch name",
+    "migration",
+    "vmotion",
+    "no network"
+   ]
+  },
+  "mac_conflict": {
+   "name": "Duplicate MAC address (clone / overlapping MAC pool)",
+   "cat": "vnet",
+   "aka": [
+    "mac",
+    "duplicate mac",
+    "clone",
+    "static mac",
+    "mac pool",
+    "conflict",
+    "intermittent"
+   ]
+  },
+  "ha_isolation": {
+   "name": "HA host isolation response triggered",
+   "cat": "ha",
+   "aka": [
+    "isolation",
+    "isolation address",
+    "isolation response",
+    "ha",
+    "management network",
+    "restarted"
+   ]
+  },
+  "heartbeat_ds": {
+   "name": "HA datastore heartbeating insufficient",
+   "cat": "ha",
+   "aka": [
+    "heartbeat datastore",
+    "heartbeat",
+    "ha",
+    "datastore heartbeating",
+    "fdm",
+    "configuration issue"
+   ]
+  },
+  "admission_control": {
+   "name": "HA admission control blocking power-on",
+   "cat": "ha",
+   "aka": [
+    "admission control",
+    "insufficient resources",
+    "failover capacity",
+    "ha",
+    "power on",
+    "failover level"
+   ]
+  },
+  "drs_rule_conflict": {
+   "name": "DRS VM-Host / anti-affinity rule blocking evacuation",
+   "cat": "ha",
+   "aka": [
+    "drs",
+    "affinity",
+    "anti-affinity",
+    "rules",
+    "vm-host rule",
+    "maintenance mode",
+    "stuck"
+   ]
+  },
+  "drs_manual": {
+   "name": "DRS set to manual / partially automated",
+   "cat": "ha",
+   "aka": [
+    "drs",
+    "manual",
+    "partially automated",
+    "imbalance",
+    "recommendations",
+    "maintenance mode",
+    "stuck"
+   ]
+  },
+  "csv_redirected": {
+   "name": "CSV in redirected access mode",
+   "cat": "ha",
+   "aka": [
+    "csv",
+    "redirected",
+    "redirected access",
+    "cluster shared volume",
+    "coordinator",
+    "slow"
+   ]
+  },
+  "quorum_loss": {
+   "name": "Failover cluster quorum lost (votes / witness)",
+   "cat": "ha",
+   "aka": [
+    "quorum",
+    "votes",
+    "node weight",
+    "1177",
+    "node majority",
+    "cluster down",
+    "witness"
+   ]
+  },
+  "witness_unreachable": {
+   "name": "Cluster witness unavailable (file share / cloud / disk)",
+   "cat": "ha",
+   "aka": [
+    "witness",
+    "file share witness",
+    "cloud witness",
+    "quorum",
+    "1564",
+    "1069"
+   ]
+  },
+  "cluster_network_partition": {
+   "name": "Cluster heartbeat lost / node evicted (network partition)",
+   "cat": "ha",
+   "aka": [
+    "cluster network",
+    "heartbeat",
+    "1135",
+    "removed from membership",
+    "partition",
+    "evicted",
+    "failover"
+   ]
+  },
+  "host_disconnected": {
+   "name": "Host not responding in vCenter (management agents)",
+   "cat": "ha",
+   "aka": [
+    "disconnected",
+    "not responding",
+    "hostd",
+    "vpxa",
+    "management agents",
+    "vcenter"
+   ]
+  },
+  "tools_outdated": {
+   "name": "VMware Tools not running / outdated",
+   "cat": "guest",
+   "aka": [
+    "vmware tools",
+    "tools",
+    "vmtoolsd",
+    "guest heartbeat",
+    "vm monitoring",
+    "drivers"
+   ]
+  },
+  "ics_outdated": {
+   "name": "Hyper-V integration services outdated / disabled",
+   "cat": "guest",
+   "aka": [
+    "integration services",
+    "integration components",
+    "heartbeat",
+    "hyper-v",
+    "kvp",
+    "update required"
+   ]
+  },
+  "time_drift": {
+   "name": "Guest clock drift from host/guest time sync conflict",
+   "cat": "guest",
+   "aka": [
+    "time",
+    "clock",
+    "ntp",
+    "time sync",
+    "w32time",
+    "drift",
+    "skew"
+   ]
+  },
+  "host_ntp_wrong": {
+   "name": "Hypervisor host clock wrong (host NTP broken)",
+   "cat": "guest",
+   "aka": [
+    "ntp",
+    "host time",
+    "clock",
+    "time sync",
+    "drift",
+    "time",
+    "skew"
+   ]
+  },
+  "guest_disk_full": {
+   "name": "Guest filesystem full (not the datastore)",
+   "cat": "guest",
+   "aka": [
+    "disk full",
+    "c: drive",
+    "guest disk",
+    "volume full",
+    "space",
+    "capacity"
+   ]
+  },
+  "vnic_e1000": {
+   "name": "Legacy E1000 vNIC dropping packets under load",
+   "cat": "guest",
+   "aka": [
+    "e1000",
+    "vmxnet3",
+    "nic",
+    "adapter",
+    "packet loss",
+    "rx ring",
+    "drops"
+   ]
   }
  },
  "cases": [
@@ -1221,6 +2159,35 @@
    "near": {
     "repl_rpc_blocked": "Every port answers. The partners refuse to replicate on purpose: read the reason in the error."
    }
+  },
+  {
+   "id": "vs-0007",
+   "dx": "vss_writer_fail",
+   "from": "Backup admin",
+   "subj": "SQL02 backup failing every night with 32768",
+   "body": "Host-level backup of SQL02 (Hyper-V cluster HVCL1) fails nightly since Friday. All other VMs back up fine. It just says error 32768 and something about a checkpoint.",
+   "c": {
+    "backup": "Job 'HV-Tier1' 2026-11-24 22:04:\n  SQL02: Failed to create VM recovery checkpoint (ID 6E1F...). Error code: '32768'.\n  Failed to create VM recovery snapshot, VM ID 6e1f... Retrying in 600 sec...\n  SQL02: Error: Job failed after 3 retries.",
+    "guestlog": "Inside SQL02:\nC:\\> vssadmin list writers\nWriter name: 'SqlServerWriter'\n   Writer Id: {a65faa63-5ea8-4ebc-9dbd-a0c4db26912a}\n   State: [8] Failed\n   Last error: Non-retryable error\nWriter name: 'System Writer'\n   State: [1] Stable\n   Last error: No error\nApplication log: SQLWRITER 24583 'Sqllib error: OLE DB Error encountered calling ICommandText::Execute. hr = 0x80040e14.'",
+    "tools": "Get-VMIntegrationService SQL02: Backup (volume shadow copy) Enabled True, PrimaryStatusDescription OK.",
+    "change": "\"DBA restored a database named 'Reporting Old' with a space in an odd collation on Friday.\"",
+    "datastore": "CSV Volume2: 38% used."
+   },
+   "key": [
+    "guestlog",
+    "backup"
+   ],
+   "why": "The Hyper-V backup integration is fine, but inside the guest the SQL Server VSS writer is in a Failed state, so the in-guest shadow copy (and therefore the production/recovery checkpoint) fails with 32768. The writer started failing after Friday's database restore. Fix the database issue and restart the SQL Writer service, then confirm writers are Stable.",
+   "lesson": "Application-consistent backup of a VM depends on VSS inside the guest. When one VM fails and others succeed, run 'vssadmin list writers' in that guest and look for a writer not in [1] Stable.",
+   "topics": [
+    "Hyper-V",
+    "Backup",
+    "VSS"
+   ],
+   "near": {
+    "ics_outdated": "The backup integration service reports OK. Look one layer further in."
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0003",
@@ -1298,6 +2265,36 @@
    "near": {
     "gpo_wrong_ou": "The computers are exactly where the GPO is linked. Why is its user half ignored there?"
    }
+  },
+  {
+   "id": "vs-0011",
+   "dx": "kerberos_delegation",
+   "from": "Chris, Windows infrastructure",
+   "subj": "Shared-nothing Move-VM fails from my admin box",
+   "body": "Trying to move a VM between two standalone Hyper-V hosts (HVSA01 -> HVSA02) from my management workstation. It fails straight away with a credentials error. My account is a Hyper-V admin on both.",
+   "c": {
+    "events": "PS> Move-VM -ComputerName HVSA01 -Name WEBTEST3 -DestinationHost HVSA02 -IncludeStorage -DestinationStoragePath D:\\VMs\\WEBTEST3\nMove-VM : Virtual machine migration operation for 'WEBTEST3' failed at migration source 'HVSA01'.\nFailed to establish a connection with host 'HVSA02': No credentials are available in the security package (0x8009030E).",
+    "cluster": "Standalone hosts, no failover cluster.\nPS> Get-VMHost HVSA01 | fl VirtualMachineMigrationEnabled, VirtualMachineMigrationAuthenticationType\nVirtualMachineMigrationEnabled            : True\nVirtualMachineMigrationAuthenticationType : Kerberos",
+    "vmkping": "Test-NetConnection HVSA02 -Port 6600 from HVSA01: TcpTestSucceeded True. Ping OK.",
+    "change": "\"HVSA02 was rebuilt and rejoined to the domain last week.\"",
+    "guestlog": "AD: computer object HVSA01, Delegation tab: 'Trust this computer for delegation to specified services only' lists cifs/HVSA02-OLD and 'Microsoft Virtual System Migration Service'/HVSA02-OLD only."
+   },
+   "key": [
+    "events",
+    "guestlog",
+    "cluster"
+   ],
+   "why": "With Kerberos as the live-migration auth type and the move started remotely, the source host must delegate your credentials to the destination's 'Microsoft Virtual System Migration Service' and cifs services. HVSA01's constrained delegation still points at the old computer object, so there's no ticket to forward: 0x8009030E. Add delegation entries for the new HVSA02.",
+   "lesson": "Remote live migration between non-clustered Hyper-V hosts with Kerberos needs constrained delegation on each source host to the destination's migration and cifs services. CredSSP works only when you are logged on to the source host.",
+   "topics": [
+    "Hyper-V",
+    "Live migration",
+    "Active Directory"
+   ],
+   "near": {
+    "vmotion_vmk_down": "The port is reachable. The error is about credentials, not the network."
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0006",
@@ -1378,6 +2375,34 @@
    "near": {
     "subnet_missing": "The subnet is mapped to LYON. The problem is how LYON connects to the other sites."
    }
+  },
+  {
+   "id": "vs-0014",
+   "dx": "cpu_limit",
+   "from": "Hyper-V monitoring (SCOM)",
+   "subj": "ALERT: BUILD04 processor queue length critical",
+   "body": "Processor Queue Length > 20 for 30 minutes on BUILD04 (Windows Server 2022 guest on cluster HVCL2). Build pipeline jobs timing out.",
+   "c": {
+    "vmcfg": "PS> Get-VMProcessor -VMName BUILD04 | fl Count, Reserve, Maximum, RelativeWeight\nCount          : 8\nReserve        : 0\nMaximum        : 25\nRelativeWeight : 100",
+    "perf": "Host HV03 perfmon: Hyper-V Hypervisor Logical Processor(_Total)\\% Total Run Time = 31%.\nHyper-V Hypervisor Virtual Processor(BUILD04:Hv VP 0..7)\\% Guest Run Time = 24.6-25.0% each, flat-lined.",
+    "guestlog": "Inside BUILD04: Task Manager shows CPU pinned at 100%, msbuild.exe and cl.exe busy.",
+    "change": "\"BUILD04 was cloned from the old lab template, the one we used for the student lab VMs.\"",
+    "scope": "\"Other VMs on HV03 are fine. The host is mostly idle.\""
+   },
+   "key": [
+    "vmcfg",
+    "perf"
+   ],
+   "why": "The VM's processor Maximum (virtual machine limit) is 25%, inherited from a lab template. Each virtual processor flat-lines at exactly 25% guest run time while the host is mostly idle, so the guest sees itself pegged at 100%. Remove the limit (Set-VMProcessor -Maximum 100).",
+   "lesson": "A VM pegged at 100% inside while the host is idle smells of a limit. Counters that flat-line at a round number (25%, 2000 MHz) are the giveaway; check limits on the VM and its parent resource pool.",
+   "topics": [
+    "Hyper-V",
+    "CPU scheduling"
+   ],
+   "near": {
+    "guest_app_cpu": "The build tools are busy, but why can't they use the idle host?"
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0009",
@@ -1493,6 +2518,35 @@
    }
   },
   {
+   "id": "vs-0016",
+   "dx": "csv_redirected",
+   "from": "Nadia, VDI team",
+   "subj": "Hyper-V desktops sluggish since the security agent rollout",
+   "body": "Since Tuesday the virtual desktops on cluster HVCL3 take twice as long to log on and the storage graphs look awful. Only VMs on HV02 and HV03 are bad; HV01 is fine. Security says their new agent 'can't be the cause'.",
+   "c": {
+    "cluster": "PS> Get-ClusterSharedVolumeState -Name 'Cluster Disk 3'\nName                         : Cluster Disk 3\nNode                         : HV01\nStateInfo                    : Direct\nFileSystemRedirectedIOReason : NotFileSystemRedirected\nBlockRedirectedIOReason      : NotBlockRedirected\n\nName                         : Cluster Disk 3\nNode                         : HV02\nStateInfo                    : FileSystemRedirected\nFileSystemRedirectedIOReason : IncompatibleFileSystemFilter\nBlockRedirectedIOReason      : NotBlockRedirected\n(HV03: same as HV02)",
+    "change": "\"Endpoint agent v7 pushed to HV02 and HV03 on Tuesday. HV01 is still waiting for a reboot window.\"",
+    "events": "HV02: fltmc instances lists 'epsfilter' attached to C:\\ClusterStorage\\Volume3. Cluster network 'CSV-Net' shows 1.6 Gbit/s steady traffic from HV02/HV03 to HV01 (owner of Cluster Disk 3).",
+    "paths": "Get-MPIOSetting and mpclaim on HV02/HV03: all 4 paths to the CSV LUN Active/Optimized.",
+    "array": "Array latency for the VDI volume 0.8 ms."
+   },
+   "key": [
+    "cluster",
+    "change"
+   ],
+   "why": "On HV02 and HV03 the CSV is in file-system redirected mode because an incompatible filter driver from the new agent is attached to the volume. All their I/O is sent over the network to the coordinator node HV01 instead of straight to the LUN, which is why only those two nodes are slow while the paths and array are healthy.",
+   "lesson": "When some cluster nodes are slow on a CSV and others aren't, run Get-ClusterSharedVolumeState: anything other than 'Direct' means I/O is detouring through the owner node, and the Reason field tells you why.",
+   "topics": [
+    "Hyper-V",
+    "Failover Clustering",
+    "CSV"
+   ],
+   "near": {
+    "wrong_psp": "Paths and the array look healthy. Is I/O even going to the LUN directly from these nodes?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0012",
    "dx": "subnet_missing",
    "from": "Rosa, Facilities manager",
@@ -1545,6 +2599,35 @@
    "near": {
     "kcd_misconfig": "Delegation on RS01 is configured correctly. Is Kerberos even being used to reach SQL03?"
    }
+  },
+  {
+   "id": "vs-0017",
+   "dx": "cache_battery",
+   "from": "Sofia, ERP developer",
+   "subj": "ERP posting runs three times slower on the Hyper-V cluster",
+   "body": "Since about Thursday every batch in our ERP that saves data takes ages. Reports (read-only) are as fast as ever. We haven't deployed anything new.",
+   "c": {
+    "perf": "HV02 perfmon, PhysicalDisk(CSV Volume2):\n  Avg. Disk sec/Read  0.002\n  Avg. Disk sec/Write 0.041\n  Disk Writes/sec     2,950\nSame pattern on all three nodes for every CSV on array SAN-B.",
+    "array": "SAN-B system status:\n  Controller A: Online, Cache battery: FAILED (replace) \n  Controller B: Online, Cache battery: OK\n  Write cache: DISABLED - write-through mode (mirrored cache unavailable)\n  Data reduction: enabled, ratio 1.8:1, controller CPU 24%",
+    "events": "Array event log (Thu 06:12): 'Battery backup unit on controller A failed self-test; write-back caching suspended.'",
+    "cluster": "All CSVs Online, StateInfo Direct on all nodes.",
+    "paths": "MPIO: 4 paths per LUN, all healthy."
+   },
+   "key": [
+    "array",
+    "perf"
+   ],
+   "why": "Controller A's cache battery failed its test, so the array stopped write-back caching to protect data and now writes straight to disk (write-through). Reads are unaffected, but every write waits for the drives, so writes jumped from ~1 ms to ~40 ms. Replace the battery; caching resumes automatically.",
+   "lesson": "Slow writes with normal reads on every volume of one array: check the controller cache. A failed battery/BBU or a failed partner controller makes arrays fall back to write-through.",
+   "topics": [
+    "Hyper-V",
+    "SAN"
+   ],
+   "near": {
+    "dedupe_latency": "Data reduction is on, but the controller CPU is low. What does the cache status say?",
+    "csv_redirected": "Every node is in Direct mode. Look at the array."
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0014",
@@ -1665,6 +2748,34 @@
    }
   },
   {
+   "id": "vs-0018",
+   "dx": "quorum_loss",
+   "from": "On-call engineer",
+   "subj": "Entire Hyper-V cluster went offline during patching",
+   "body": "Patch tool rebooted HV01 at 03:00. Normally VMs just move. This time every clustered VM on HV02 and HV03 went offline too, even though those nodes stayed up. Took us an hour to get it back.",
+   "c": {
+    "events": "HV02 System log 03:01:44, FailoverClustering Event ID 1177:\n  The Cluster service is shutting down because quorum was lost. This could be due to the loss of network connectivity between some or all nodes in the cluster, or a failover of the witness disk.\n(HV03: identical event at 03:01:44)",
+    "cluster": "PS> Get-ClusterNode | ft Name, State, NodeWeight, DynamicWeight\nName State NodeWeight DynamicWeight\n---- ----- ---------- -------------\nHV01 Up            1             1\nHV02 Up            0             0\nHV03 Up            0             0\nPS> Get-ClusterQuorum : QuorumResource (none), Node Majority",
+    "change": "\"During the DR test last month we followed the runbook step 'remove votes from DR-site nodes'. Not sure anyone reverted it. HV02 and HV03 aren't even DR nodes.\"",
+    "vmkping": "Ping and cluster network tests between all nodes: OK, no loss before or after the reboot.",
+    "paths": "All CSV paths active on all nodes."
+   },
+   "key": [
+    "events",
+    "cluster"
+   ],
+   "why": "Only HV01 had a quorum vote; HV02 and HV03 had NodeWeight 0 from a misapplied runbook step, and there is no witness. When HV01 rebooted, the surviving nodes held zero votes, so the cluster service shut down on them (event 1177) and every role went offline.",
+   "lesson": "Cluster survival is about votes, not live nodes. Check Get-ClusterNode NodeWeight/DynamicWeight and Get-ClusterQuorum after any DR or quorum change, and configure a witness.",
+   "topics": [
+    "Hyper-V",
+    "Failover Clustering"
+   ],
+   "near": {
+    "cluster_network_partition": "The nodes could still talk to each other. Look at what they were allowed to vote."
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0017",
    "dx": "srv_missing",
    "from": "Madrid site lead",
@@ -1745,6 +2856,34 @@
    }
   },
   {
+   "id": "vs-0020",
+   "dx": "witness_unreachable",
+   "from": "SCOM alert",
+   "subj": "ALERT: Cluster resource failed in Cluster Group on HVCL1",
+   "body": "Critical: A resource in the core cluster group on HVCL1 is in a Failed state (repeats every 15 minutes since Saturday 22:10). All VMs running, no user impact reported.",
+   "c": {
+    "events": "HV01 System log, FailoverClustering:\n  Event 1564: File share witness resource 'File Share Witness' failed to arbitrate for the file share '\\\\fs01.corp.example\\hvcl1fsw$'. Please ensure that file share '\\\\fs01.corp.example\\hvcl1fsw$' exists and is accessible by the cluster.\n  Event 1069: Cluster resource 'File Share Witness' of type 'File Share Witness' in clustered role 'Cluster Group' failed.",
+    "change": "\"File services migration weekend: FS01 shares moved to FS11, FS01 powered off Saturday 22:00.\"",
+    "cluster": "Get-ClusterResource 'File Share Witness': State Failed. Get-ClusterNode: HV01-HV04 Up, NodeWeight 1, DynamicWeight 1 on three nodes and 0 on one (dynamic quorum adjusting).",
+    "scope": "\"Nothing else seems broken. VMs migrate fine.\"",
+    "vmkping": "Cluster networks all Up."
+   },
+   "key": [
+    "events",
+    "change"
+   ],
+   "why": "The cluster's file share witness lived on FS01, which was shut down in the migration. The witness resource can't arbitrate, so the cluster has lost its tie-breaking vote. Everything still runs (dynamic quorum is compensating), but a further node failure is now much riskier. Point the witness at a new share or a cloud witness.",
+   "lesson": "A failed witness doesn't take a cluster down by itself, but it removes resilience. Include cluster witnesses in the dependency list of any file server or storage migration.",
+   "topics": [
+    "Hyper-V",
+    "Failover Clustering"
+   ],
+   "near": {
+    "quorum_loss": "The cluster still has quorum right now. Which resource actually failed?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0020",
    "dx": "crl_expired",
    "from": "Remote-access admin",
@@ -1823,6 +2962,34 @@
    ]
   },
   {
+   "id": "vs-0023",
+   "dx": "dedupe_latency",
+   "from": "Storage monitoring",
+   "subj": "Latency warning on SAN-C volumes HV-VDI-01..04",
+   "body": "Warning: average latency above 15 ms on four volumes for 3 hours. Hosted on the Hyper-V VDI cluster. Desktop users report slow logons.",
+   "c": {
+    "array": "SAN-C dashboard:\n  Controller CPU: A 94%, B 92%\n  Write cache: enabled, mirrored, batteries OK\n  Drives: 24/24 healthy, no rebuild running\n  Volumes HV-VDI-01..04: inline deduplication ON, inline compression ON (enabled yesterday 17:00)\n  Volume latency read 14 ms / write 19 ms (7-day baseline 1.5 ms / 2 ms)",
+    "change": "\"Storage enabled inline dedupe and compression on the VDI volumes yesterday to reclaim space. Vendor said it's fine for VDI.\"",
+    "perf": "HVDI hosts perfmon: Avg. Disk sec/Read 0.016, sec/Write 0.020 on all CSVs; IOPS unchanged from last week.",
+    "cluster": "CSVs Direct on all nodes. No cluster events.",
+    "paths": "All paths active/optimized."
+   },
+   "key": [
+    "array",
+    "change"
+   ],
+   "why": "The same I/O load now costs much more controller CPU because every write is fingerprinted and compressed inline. Both controllers are near saturation, so reads and writes queue. Cache, drives and paths are healthy. Throttle or schedule data reduction (or move it to post-process), or size the controllers for it.",
+   "lesson": "Data reduction isn't free: inline dedupe/compression spends controller CPU on every write. If latency rises right after enabling it while IOPS are unchanged, check controller CPU first.",
+   "topics": [
+    "Hyper-V",
+    "SAN"
+   ],
+   "near": {
+    "cache_battery": "Cache and batteries are healthy here. What is the controller busy doing?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0023",
    "dx": "dhcp_failover_state",
    "from": "Network team",
@@ -1875,6 +3042,33 @@
    "near": {
     "share_perm_restrict": "The share hasn't changed and works for users directly. Who is FILES01 actually seeing?"
    }
+  },
+  {
+   "id": "vs-0025",
+   "dx": "avhdx_merge_stuck",
+   "from": "Paul, Windows team",
+   "subj": "File server disk keeps growing though it has no checkpoints",
+   "body": "FS03's VHDX folder on the CSV keeps growing by ~20 GB a day. Hyper-V Manager shows no checkpoints at all. Backups run fine every night. What's eating the space?",
+   "c": {
+    "snap": "PS> Get-VMSnapshot -VMName FS03\n(no output)\nPS> Get-VMHardDiskDrive -VMName FS03 | ft Path\nPath\n----\nC:\\ClusterStorage\\Volume4\\FS03\\FS03_Data_7D3A51C2-8E1B-4F60-9A2D-1C3B5E7F9A11.avhdx\nC:\\ClusterStorage\\Volume4\\FS03\\FS03_OS.vhdx\nFolder also contains FS03_Data.vhdx (2.0 TB, unchanged since 2026-10-30) and the .avhdx above (612 GB).",
+    "backup": "Job FS-Daily: Success every night. 2026-10-30 run: 'Error: proxy service terminated unexpectedly' then job restarted and succeeded.",
+    "events": "Hyper-V-VMMS-Admin, 2026-10-30 23:58: 'FS03' failed to remove checkpoint: background disk merge did not complete (file in use).",
+    "change": "\"Backup server was rebooted mid-job on 30 October for patching.\"",
+    "datastore": "CSV Volume4: 81% used, was 52% a month ago."
+   },
+   "key": [
+    "snap"
+   ],
+   "why": "The data disk is still attached as a differencing .avhdx left over from the interrupted backup on 30 October. The checkpoint record was removed but the merge into the parent VHDX never finished, so every write since lands in the .avhdx. Hyper-V Manager shows nothing because there's no checkpoint object any more. Merge it back (live merge by creating and deleting a checkpoint, or offline with the VM stopped after taking a backup).",
+   "lesson": "Compare Get-VMSnapshot with Get-VMHardDiskDrive: if a VM runs on an .avhdx without a matching checkpoint, a merge has failed and the differencing disk will grow until it's fixed.",
+   "topics": [
+    "Hyper-V",
+    "Checkpoints"
+   ],
+   "near": {
+    "snap_chain_growth": "There's no checkpoint anyone forgot. Why is the VM still on a differencing disk?"
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0025",
@@ -1958,6 +3152,36 @@
    }
   },
   {
+   "id": "vs-0026",
+   "dx": "cluster_network_partition",
+   "from": "Hannah, Service Desk lead",
+   "subj": "Hyper-V VMs rebooted in the night for no reason",
+   "body": "Users report their sessions on the RDS servers were dropped around 02:15 and the servers had restarted. Nobody scheduled anything. The cluster is HVCL2.",
+   "c": {
+    "events": "HV01 System log 02:14:21, FailoverClustering Event ID 1135:\n  Cluster node 'HV02' was removed from the active failover cluster membership. The Cluster service on this node may have stopped. This could also be due to the node having lost communication with other active nodes in the failover cluster.\nFollowed by roles RDS01, RDS02, RDS05 coming online on HV01/HV03 at 02:15.",
+    "guestlog": "HV02 System log: 02:13:49 NIC team 'ConvergedTeam': member NIC1 disconnected; 02:13:50 member NIC2 disconnected; 02:14:41 both members connected.",
+    "change": "\"Network team upgraded firmware on the top-of-rack switch stack for rack B overnight; 'hitless', they said.\"",
+    "cluster": "Cluster networks: 'Mgmt', 'LM', 'CSV' all run as vNICs on ConvergedTeam on every host. Both team uplinks on HV02 go to the same rack-B switch stack. Quorum: 3 nodes + disk witness, never lost.",
+    "paths": "FC paths on HV02 stayed active throughout (separate fabric)."
+   },
+   "key": [
+    "events",
+    "guestlog",
+    "change"
+   ],
+   "why": "All of HV02's cluster networks ride on one NIC team whose two uplinks both connect to the rack-B switch stack. When the stack reloaded, HV02 lost every network path for ~50 seconds, the other nodes stopped hearing its heartbeats and evicted it (1135), and its VMs were restarted elsewhere. Storage was fine and quorum held.",
+   "lesson": "Event 1135 means heartbeats stopped, not that the node crashed. Make sure cluster communication has paths that don't share a single switch, and coordinate switch maintenance with cluster maintenance.",
+   "topics": [
+    "Hyper-V",
+    "Failover Clustering",
+    "Networking"
+   ],
+   "near": {
+    "quorum_loss": "The cluster itself stayed up. What happened to just HV02?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0028",
    "dx": "secure_channel_broken",
    "from": "Reception manager",
@@ -2037,6 +3261,34 @@
    "near": {
     "scavenging_aggressive": "The opposite problem: nothing is being cleaned up at all."
    }
+  },
+  {
+   "id": "vs-0033",
+   "dx": "dynamic_memory",
+   "from": "Monitoring (PRTG)",
+   "subj": "WEB-HV12 page file usage 95%, response times high",
+   "body": "Sensor alert: WEB-HV12 (Hyper-V, IIS) page file usage 95% and HTTP response time 4.2 s. Began after the marketing campaign launched this morning.",
+   "c": {
+    "vmcfg": "PS> Get-VMMemory -VMName WEB-HV12 | fl DynamicMemoryEnabled, Startup, Minimum, Maximum, Buffer\nDynamicMemoryEnabled : True\nStartup              : 2147483648\nMinimum              : 1073741824\nMaximum              : 4294967296\nBuffer               : 20",
+    "perf": "PS> Get-VM WEB-HV12 | fl MemoryAssigned, MemoryDemand, MemoryStatus\nMemoryAssigned : 4294967296\nMemoryDemand   : 7516192768\nMemoryStatus   : Warning\nHost HV07: 212 GB of 384 GB free.",
+    "guestlog": "WEB-HV12: Resource Exhaustion Detector warnings; w3wp.exe working set stable per request rate, no growth over idle periods.",
+    "scope": "\"Its siblings WEB-HV10/11 have Maximum 16 GB and are fine under the same traffic.\"",
+    "change": "\"WEB-HV12 was built from an older template last month.\""
+   },
+   "key": [
+    "vmcfg",
+    "perf"
+   ],
+   "why": "Dynamic Memory is capped at a 4 GB maximum, and the VM is already assigned all 4 GB while demand is ~7 GB. The host has plenty free but won't give more past the maximum, so the guest pages. The worker process isn't leaking; it grows with load. Raise the maximum (it can be raised while running on recent Hyper-V).",
+   "lesson": "Hyper-V MemoryAssigned equal to Maximum with MemoryDemand above it means the VM is starved by its own Dynamic Memory ceiling, not by the host.",
+   "topics": [
+    "Hyper-V",
+    "Memory"
+   ],
+   "near": {
+    "guest_mem_leak": "Memory use follows the load and the siblings are fine. What caps this VM?"
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0031",
@@ -2150,6 +3402,35 @@
    }
   },
   {
+   "id": "vs-0034",
+   "dx": "backup_repo_full",
+   "from": "Backup alert mail",
+   "subj": "Job HV-Tier2 failed: 9 of 22 VMs",
+   "body": "Backup job HV-Tier2 (Hyper-V cluster HVCL1) finished with errors at 01:52. 13 VMs succeeded, 9 failed. Same job worked until Tuesday.",
+   "c": {
+    "backup": "HV-Tier2, 2026-11-27:\n  01:31 APP14: Error: There is not enough space on the disk. Failed to write data to the file [E:\\Backups\\HV-Tier2\\APP14.vm-4412D2026-11-27T010211.vbk].\n  01:33 APP15: Error: There is not enough space on the disk.\n  ...\n  Checkpoints created and removed successfully on all VMs.",
+    "datastore": "Repository REPO02 volume E: 24.0 TB, free 41 MB.",
+    "change": "\"Compliance asked us to keep 60 restore points instead of 14, changed on the 1st.\"",
+    "guestlog": "vssadmin list writers in APP14: all writers [1] Stable, No error.",
+    "cluster": "Cluster healthy; all CSVs Direct, no failed resources."
+   },
+   "key": [
+    "backup",
+    "datastore",
+    "change"
+   ],
+   "why": "Checkpoints and VSS work; the failures happen when writing to the repository, which is full. Raising retention from 14 to 60 restore points needed roughly four times the space, and it ran out on Tuesday. VMs later in the job fail first. Add capacity or reduce retention.",
+   "lesson": "Read where in the pipeline a backup fails: checkpoint/VSS errors are source-side, 'not enough space' on the backup file path is target-side. Size the repository before changing retention.",
+   "topics": [
+    "Hyper-V",
+    "Backup"
+   ],
+   "near": {
+    "vss_writer_fail": "Checkpoints and writers are fine. Where does the error happen?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0034",
    "dx": "pdc_time_source",
    "from": "SOC analyst",
@@ -2230,6 +3511,34 @@
    }
   },
   {
+   "id": "vs-0035",
+   "dx": "ics_outdated",
+   "from": "Ben, Warehouse IT",
+   "subj": "Old WMS box goes offline for two minutes every night",
+   "body": "Our warehouse management box WMS-OLD (Windows 2012 R2) drops off the network for about two minutes at 23:05 each night since we moved it to the new Hyper-V 2022 cluster. Scanner guns lose their session on night shift.",
+   "c": {
+    "tools": "PS> Get-VM WMS-OLD | fl Name, State, IntegrationServicesState, IntegrationServicesVersion\nName                       : WMS-OLD\nState                      : Running\nIntegrationServicesState   : Update required\nIntegrationServicesVersion : 6.3.9600.16384\n(Other guests: 'Up to date')",
+    "backup": "Job HV-Legacy 23:04: WMS-OLD: guest backup integration not available; VM will be placed in saved state while the checkpoint is created.\n23:05:12 WMS-OLD saved. 23:07:03 WMS-OLD resumed.",
+    "change": "\"Migrated from the old 2012 R2 Hyper-V hosts three weeks ago. The guest's Windows Update is pointed at an old WSUS group with no approvals.\"",
+    "guestlog": "No crashes or reboots in WMS-OLD's System log.",
+    "vnet": "Virtual switch, VLAN and teaming identical to other working VMs."
+   },
+   "key": [
+    "tools",
+    "backup"
+   ],
+   "why": "The guest still has its original 2012-era integration components, so the backup (VSS) integration doesn't work with the new hosts. The backup falls back to an offline method: it puts the VM in saved state for each checkpoint, freezing it for two minutes. Update the integration components (via Windows Update for this guest OS) so online backups work.",
+   "lesson": "After moving VMs to a newer Hyper-V version, check IntegrationServicesState. Outdated integration services break features silently: online backup, time sync, shutdown, KVP.",
+   "topics": [
+    "Hyper-V",
+    "Backup"
+   ],
+   "near": {
+    "stun_on_removal": "It's not a snapshot merge stun. Why is the VM being saved instead of backed up online?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0037",
    "dx": "dfsr_conflict",
    "from": "Gemma, Finance",
@@ -2280,6 +3589,35 @@
    "accept": [
     "svc_acct_password"
    ]
+  },
+  {
+   "id": "vs-0039",
+   "dx": "vlan_mismatch",
+   "from": "Accounts payable team",
+   "subj": "Invoicing system unreachable since lunchtime",
+   "body": "Nobody in AP can open the invoicing app since about 12:30. IT says the server is 'up'. We have a supplier payment run today!",
+   "c": {
+    "cluster": "Cluster events 12:27: Live migration of INVAPP01, INVDB01 and PRINT07 from HV02 to HV04 (node HV02 drained for firmware).",
+    "vnet": "PS> Get-VMNetworkAdapterVlan -VMName INVAPP01\nVMName   VMNetworkAdapterName Mode     VlanList\n------   -------------------- ----     --------\nINVAPP01 Network Adapter      Access   120\nSwitch config, ports to HV04 (Gi1/0/31-32): switchport trunk allowed vlan 10,20,110,130\nPorts to HV01-HV03: switchport trunk allowed vlan 10,20,110,120,130",
+    "scope": "\"All three VMs that moved to HV04 are unreachable. VMs on VLAN 110 on HV04 are fine.\"",
+    "guestlog": "INVAPP01 (via console): IP 10.12.0.21/24 configured; cannot ping gateway 10.12.0.1.",
+    "change": "\"HV04 was added to the cluster last month; first time VLAN 120 VMs have run on it.\""
+   },
+   "key": [
+    "vnet",
+    "scope"
+   ],
+   "why": "The VMs are tagged for VLAN 120, but the physical trunk to HV04 doesn't allow VLAN 120, so their traffic is dropped at the switch. VMs on other VLANs on HV04 are fine, and the same VMs worked on HV02. Add VLAN 120 to HV04's trunk ports.",
+   "lesson": "If a VM loses network only on certain hosts, compare the physical switch trunk config of those hosts. Every VLAN used by VMs must be allowed on every cluster node's uplinks.",
+   "topics": [
+    "Hyper-V",
+    "Networking",
+    "VLAN"
+   ],
+   "near": {
+    "port_group_missing": "The VM's virtual switch exists and the VM started. Where is its VLAN going missing?"
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0039",
@@ -2363,6 +3701,36 @@
    }
   },
   {
+   "id": "vs-0042",
+   "dx": "time_drift",
+   "from": "Identity team",
+   "subj": "Users randomly failing sign-in, clocks seem off",
+   "body": "Since the weekend some users get 'the time and date differ' errors signing in, and our SIEM shows domain controller DC01 time wandering a few minutes ahead and back. DC01 is the PDC emulator and runs on Hyper-V.",
+   "c": {
+    "tools": "PS> Get-VMIntegrationService -VMName DC01 | ft Name, Enabled\nName                    Enabled\nGuest Service Interface False\nHeartbeat               True\nKey-Value Pair Exchange True\nShutdown                True\nTime Synchronization    True\nVSS                     True",
+    "guestlog": "On DC01:\nC:\\> w32tm /query /source\nVM IC Time Synchronization Provider\nSystem log: Time-Service Event 37: The time provider NtpClient is currently receiving valid time data from... (none listed); time corrections of +180 s, -170 s logged.",
+    "change": "\"Hosts HV01-HV04 were domain-joined at the weekend; they now take time from the domain hierarchy.\"",
+    "events": "HV01: w32tm /query /source -> DC01.corp.example",
+    "cluster": "Cluster and storage healthy."
+   },
+   "key": [
+    "tools",
+    "guestlog",
+    "change"
+   ],
+   "why": "DC01, the domain's time root, is taking its time from the host via the Time Synchronization integration service, while the hosts now take their time from DC01. Nothing in the loop has a real reference, so time wanders and Kerberos fails when skew exceeds 5 minutes. Disable the host time provider for DC01 (VMICTimeProvider or the integration service) and point the PDC emulator at an external NTP source.",
+   "lesson": "The PDC emulator must get time from a real external source, never from its hypervisor. 'w32tm /query /source' showing 'VM IC Time Synchronization Provider' on a DC is a red flag.",
+   "topics": [
+    "Hyper-V",
+    "Time",
+    "Active Directory"
+   ],
+   "near": {
+    "host_ntp_wrong": "The hosts aren't independently wrong: where does each side get its time?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0042",
    "dx": "share_perm_restrict",
    "from": "Project lead, Facilities",
@@ -2441,6 +3809,34 @@
    "near": {
     "share_perm_restrict": "This isn't access denied: the client can't reach the server it's referred to at all."
    }
+  },
+  {
+   "id": "vs-0045",
+   "dx": "port_group_missing",
+   "from": "Cluster-aware updating report",
+   "subj": "CAU run on HVCL4 failed: node drain incomplete",
+   "body": "Cluster-Aware Updating stopped on HVCL4: HV05 could not be drained. Two VMs stayed on it and the update was skipped. Other nodes updated normally.",
+   "c": {
+    "events": "Hyper-V-High-Availability-Admin, Event 21502:\n  Live migration of 'Virtual Machine ERP-APP2' failed.\n  Virtual machine migration operation for 'ERP-APP2' failed at migration destination 'HV06'.\n  Could not find Ethernet switch 'External_Prod'.",
+    "vnet": "PS> Invoke-Command HV05,HV06,HV07,HV08 { Get-VMSwitch | select Name }\nHV05: External_Prod\nHV06: External-Prod\nHV07: External-Prod\nHV08: External-Prod",
+    "change": "\"HV05 was rebuilt in October; I typed the switch name by hand.\"",
+    "vmkping": "Live migration network test between all nodes OK, no auth errors.",
+    "cluster": "Cluster validation: Hyper-V tests show a warning about virtual switch configuration mismatch between nodes (not reviewed)."
+   },
+   "key": [
+    "events",
+    "vnet"
+   ],
+   "why": "VMs are connected to virtual switches by name. HV05's switch is 'External_Prod' (underscore) while every other node has 'External-Prod' (hyphen). VMs created on HV05 refer to a switch name that doesn't exist on the destinations, so live migration fails and the drain stops. Rename the switch consistently on all nodes.",
+   "lesson": "Virtual switch (and port group) names must be identical on every cluster node. A typo only shows up when a VM tries to move; run cluster validation after any rebuild and read the warnings.",
+   "topics": [
+    "Hyper-V",
+    "Live migration"
+   ],
+   "near": {
+    "kerberos_delegation": "There's no authentication error here. What can't the destination find?"
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0045",
@@ -2525,6 +3921,33 @@
    }
   },
   {
+   "id": "vs-0046",
+   "dx": "raid_rebuild",
+   "from": "Hyper-V cluster monitoring",
+   "subj": "All VMs on HVCL5 slow since 04:00, reads and writes",
+   "body": "Latency alerts for every CSV on HVCL5 since about 04:00. Both read and write latency are up roughly 6x. Nothing was scheduled overnight.",
+   "c": {
+    "array": "SAN-D status:\n  Controllers A/B: Online, cache OK, batteries OK\n  Disk group DG1 (RAID 6, 24 x 1.8 TB 10k): Degraded - drive 2.14 FAILED 03:58\n  Rebuild to hot spare 2.24: 23% complete, est. 11 h remaining, rebuild priority: High\n  Volume latency: read 11 ms, write 14 ms (baseline 2 ms)",
+    "perf": "HV01-HV04 PhysicalDisk(CSV*): Avg. Disk sec/Read 0.010-0.012, sec/Write 0.013-0.015, IOPS unchanged from yesterday.",
+    "cluster": "All CSVs Online, StateInfo Direct on all nodes.",
+    "paths": "MPIO: all paths Active.",
+    "change": "\"Nothing on our side.\""
+   },
+   "key": [
+    "array"
+   ],
+   "why": "A drive in the only disk group failed at 03:58 and the array is rebuilding onto a spare at high priority. Rebuild reads every surviving disk and competes with host I/O, so latency rose for every volume, reads and writes alike, with the same IOPS. Cache, paths and CSVs are healthy. Lower rebuild priority during business hours if the array allows it, and replace the failed drive.",
+   "lesson": "Sudden array-wide latency with no change in load: look for a degraded RAID group or rebuild. A rebuild is the most stressful time for the remaining drives, so avoid extra load until it finishes.",
+   "topics": [
+    "Hyper-V",
+    "SAN"
+   ],
+   "near": {
+    "cache_battery": "Cache and batteries are healthy and reads are slow too. What is the disk group doing?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0048",
    "dx": "protected_users",
    "from": "Tomas, Server admin",
@@ -2576,6 +3999,34 @@
    "near": {
     "cond_forwarder_local": "Every DC has the forwarder. It just points at servers that no longer answer."
    }
+  },
+  {
+   "id": "vs-0047",
+   "dx": "mac_conflict",
+   "from": "Network team",
+   "subj": "Two web VMs keep knocking each other offline",
+   "body": "WEB21 and WEB34 (different Hyper-V hosts) take turns being unreachable for a few minutes at a time. Our switch shows their address moving between two ports. They have different IPs.",
+   "c": {
+    "vnet": "PS> Get-VMNetworkAdapter WEB21 -ComputerName HV11 | ft VMName, MacAddress, DynamicMacAddressEnabled\nWEB21  00155D0A0B03  True\nPS> Get-VMNetworkAdapter WEB34 -ComputerName HV12 | ft ...\nWEB34  00155D0A0B03  True\nPS> Get-VMHost HV11,HV12 | ft Name, MacAddressMinimum, MacAddressMaximum\nHV11  00155D0A0B00  00155D0A0BFF\nHV12  00155D0A0B00  00155D0A0BFF",
+    "events": "Switch log: MAC 0015.5d0a.0b03 moved from Gi1/0/21 (HV11) to Gi1/0/34 (HV12) ... and back, every few minutes.",
+    "change": "\"HV12 was deployed from a disk image of HV11 last month.\"",
+    "guestlog": "WEB21 System log: no IP conflict events (different IPs). Intermittent TCP resets in IIS logs.",
+    "scope": "\"Also seen with two other VM pairs on HV11/HV12.\""
+   },
+   "key": [
+    "vnet",
+    "change"
+   ],
+   "why": "HV12 was cloned from HV11's image and kept the same dynamic MAC address pool, so both hosts hand out identical MACs. WEB21 and WEB34 got 00155D0A0B03; the physical switch keeps moving that MAC between ports and delivers traffic to whichever VM spoke last. Give each host a unique MAC range and reassign the affected VMs' MACs.",
+   "lesson": "Two hosts with the same MAC pool (cloned images, copied settings) produce duplicate VM MACs. Different IPs don't help: switches forward by MAC. Check Get-VMHost MacAddressMinimum/Maximum on every host.",
+   "topics": [
+    "Hyper-V",
+    "Networking"
+   ],
+   "near": {
+    "nic_teaming_wrong": "This MAC moves between two different hosts, not two NICs of one host."
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0050",
@@ -2683,6 +4134,34 @@
    }
   },
   {
+   "id": "vs-0049",
+   "dx": "orphaned_files",
+   "from": "Hyper-V admin",
+   "subj": "CSV usage doesn't add up to the VMs on it",
+   "body": "Volume1 on HVCL2 is 91% full. When I add up the disk sizes of all VMs in Failover Cluster Manager I get about 3 TB, but 7.6 TB is used. No checkpoints anywhere. Where is the rest?",
+   "c": {
+    "datastore": "C:\\ClusterStorage\\Volume1: 8.4 TB, used 7.6 TB.\nPS> Get-VM -ComputerName (Get-ClusterNode) | Get-VMHardDiskDrive | Get-VHD | Measure-Object FileSize -Sum -> 3.08 TB\nFolders with VHDX files but no matching VM: TESTSQL01 (1.2 TB), OLDCRM (900 GB), W2016-TPL (60 GB), BUILD-OLD01..04 (2.1 TB).",
+    "snap": "Get-VMSnapshot on all VMs: none. No .avhdx files anywhere on Volume1.",
+    "change": "\"We decommissioned a batch of old VMs in the spring. I removed them in Hyper-V Manager.\"",
+    "cluster": "CSV Volume1 Online, Direct on all nodes.",
+    "backup": "Backups of current VMs fine; repository 50% used."
+   },
+   "key": [
+    "datastore",
+    "change"
+   ],
+   "why": "Deleting a VM in Hyper-V Manager removes its configuration but leaves its VHDX files on disk. About 4.5 TB on Volume1 belongs to VMs that no longer exist, and there are no checkpoints or merges to explain the difference. Confirm nothing references them, back up if unsure, then delete the folders.",
+   "lesson": "Removing a VM in Hyper-V doesn't delete its virtual disks (and unregistering in vSphere doesn't either). Compare space used by registered VMs with what's on the volume to find orphaned disks.",
+   "topics": [
+    "Hyper-V",
+    "Storage"
+   ],
+   "near": {
+    "avhdx_merge_stuck": "There are no .avhdx files. What is in those other folders?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0053",
    "dx": "account_disabled",
    "from": "Oliver, back from leave",
@@ -2761,6 +4240,33 @@
    }
   },
   {
+   "id": "vs-0051",
+   "dx": "guest_mem_leak",
+   "from": "Service desk",
+   "subj": "Reporting server needs a reboot every Friday",
+   "body": "Every Thursday or Friday REPORT07 (Hyper-V) becomes unusable and we reboot it, then it's fine for a week. Can we just give it more memory?",
+   "c": {
+    "guestlog": "REPORT07 System log, Resource-Exhaustion-Detector Event 2004:\n  Windows successfully diagnosed a low virtual memory condition. The following programs consumed the most virtual memory: ReportSvc.exe (4120) consumed 14812344320 bytes, sqlwriter.exe (2208) consumed 41234432 bytes...\nPerfmon: Process(ReportSvc)\\Private Bytes rises ~1.9 GB per day from restart, never falls, even overnight with no reports running.",
+    "vmcfg": "REPORT07: static memory 16 GB (Dynamic Memory off), 4 virtual processors.",
+    "perf": "Host HV09: 140 GB free, no memory pressure. Get-VM REPORT07: MemoryAssigned 16 GB, Status Operating normally.",
+    "change": "\"Reporting product upgraded to 9.4 in September; the weekly reboots started soon after.\"",
+    "scope": "\"Only REPORT07; it's the only server running ReportSvc.\""
+   },
+   "key": [
+    "guestlog"
+   ],
+   "why": "One process's private memory grows steadily, ~1.9 GB a day, even when idle, until the guest runs out of memory around day 7. The host has plenty free and the VM has fixed memory with no ceiling below what's configured. It's an application leak (likely in the 9.4 upgrade). More RAM only stretches the interval; report it to the vendor and schedule a service restart meanwhile.",
+   "lesson": "Memory that only ever rises, even when idle, and resets on restart is a leak. Find the process with Private Bytes / Event 2004 before adding RAM to the VM.",
+   "topics": [
+    "Hyper-V",
+    "Windows"
+   ],
+   "near": {
+    "dynamic_memory": "Dynamic Memory is off and the VM has its full allocation. Who is consuming it?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0056",
    "dx": "machine_quota",
    "from": "Lab technician",
@@ -2837,6 +4343,35 @@
    "near": {
     "stale_dns_record": "The record isn't left behind, it's removed while still needed."
    }
+  },
+  {
+   "id": "vs-0058",
+   "dx": "guest_app_cpu",
+   "from": "Hyper-V admin",
+   "subj": "Print server pegged at 100%, adding vCPUs didn't help",
+   "body": "PRINT02 on HV05 sits at 100% CPU since Monday's driver rollout. I bumped it from 2 to 4 vCPUs and it's still pegged. Is the host starving it?",
+   "c": {
+    "perf": "HV05 perfmon: Hyper-V Hypervisor Logical Processor(_Total)\\% Total Run Time 28%.\nHyper-V Hypervisor Virtual Processor(PRINT02:Hv VP 0..3)\\% Guest Run Time 97-99% each.",
+    "vmcfg": "PS> Get-VMProcessor -VMName PRINT02 | fl Count, Maximum, Reserve\nCount   : 4\nMaximum : 100\nReserve : 0",
+    "guestlog": "Task Manager on PRINT02: PrintIsolationHost.exe 96% CPU (4 instances), started Monday 09:14. System log: Event 372 PrintService: 'The document ... failed to print' repeating every few seconds for the same queue.",
+    "change": "\"New universal print driver v5.2 rolled out to all queues Monday morning.\"",
+    "scope": "\"Other VMs on HV05 are fine.\""
+   },
+   "key": [
+    "guestlog",
+    "perf",
+    "vmcfg"
+   ],
+   "why": "The host is 72% idle and the VM has no CPU cap, so Hyper-V is giving PRINT02 all the CPU it asks for. The CPU is being burned by print driver isolation processes stuck retrying jobs since the new driver went in. More vCPUs just gave them more to burn. Roll back or fix the print driver and clear the stuck jobs.",
+   "lesson": "If a VM is busy inside and the host is idle with no limits, the problem is inside the guest. Find the process in the guest before resizing the VM.",
+   "topics": [
+    "Hyper-V",
+    "Windows"
+   ],
+   "near": {
+    "cpu_limit": "Maximum is 100% here. The VM is getting the CPU, so who is using it?"
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0059",
@@ -2974,6 +4509,34 @@
    }
   },
   {
+   "id": "vs-0062",
+   "dx": "evc_mismatch",
+   "from": "Cluster-aware updating report",
+   "subj": "Hyper-V drain fails for a few VMs after node refresh",
+   "body": "Since we added the two new nodes HV09/HV10, draining them for patching fails for some VMs. The VMs started on the old nodes move fine; ones that were restarted on the new nodes won't move back.",
+   "c": {
+    "events": "Live migration of 'Virtual Machine DB-APP3' failed.\nThe virtual machine 'DB-APP3' is using processor-specific features not supported on physical computer 'HV03'. To allow for migration of this virtual machine to physical computers with different processors, modify the virtual machine settings to limit the processor features used by the virtual machine.",
+    "vmcfg": "PS> Get-VMProcessor DB-APP3 | fl CompatibilityForMigrationEnabled\nCompatibilityForMigrationEnabled : False\nHV01-HV08: Xeon Gold 6230 (Cascade Lake). HV09-HV10: Xeon Gold 6430 (Sapphire Rapids).",
+    "vmkping": "Live migration networks tested OK; other VMs migrate between the same nodes.",
+    "change": "\"New nodes joined two weeks ago. Several VMs were rebooted on them during Patch Tuesday.\"",
+    "vnet": "Virtual switch names identical on all nodes."
+   },
+   "key": [
+    "events",
+    "vmcfg"
+   ],
+   "why": "Without processor compatibility mode, a VM that boots on the newer CPUs exposes instruction sets the older nodes lack, so Hyper-V refuses to migrate it back. Enable processor compatibility on these VMs (requires shutting them down), or keep the generations in separate clusters.",
+   "lesson": "Mixed CPU generations in a Hyper-V cluster need processor compatibility mode (vSphere's equivalent is EVC). 'Using processor-specific features not supported on physical computer' says exactly that.",
+   "topics": [
+    "Hyper-V",
+    "Live migration"
+   ],
+   "near": {
+    "port_group_missing": "The switch names match. What feature is the error message about?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0062",
    "dx": "fsrm_quota",
    "from": "Marketing team",
@@ -3025,6 +4588,34 @@
    "near": {
     "crl_expired": "The CRL itself is current. Partners just can't download it."
    }
+  },
+  {
+   "id": "vs-0063",
+   "dx": "guest_disk_full",
+   "from": "ERP helpdesk",
+   "subj": "ERP database stopped accepting orders at 11:20",
+   "body": "Order entry fails with a database error since 11:20. The DBA is on leave. The Hyper-V hosts and storage dashboards are all green, so the infra team says it's the app.",
+   "c": {
+    "guestlog": "SQLERP01 Application log 11:20:14, MSSQLSERVER Event 9002:\n  The transaction log for database 'ERP' is full due to 'LOG_BACKUP'.\nIn guest: L: (SQL logs) 200 GB, 0 bytes free. Last successful log backup: 6 days ago (SQL Agent job disabled).",
+    "datastore": "CSV Volume3 (where SQLERP01's VHDX files live): 55% used. L: VHDX is fixed size, 200 GB.",
+    "change": "\"DBA disabled the log backup job last week while testing a new backup tool.\"",
+    "backup": "Host-level VM backup succeeds nightly (crash-consistent, no log truncation configured).",
+    "perf": "Host and VM CPU/memory normal."
+   },
+   "key": [
+    "guestlog",
+    "change"
+   ],
+   "why": "Inside the guest, the SQL log drive is full because transaction log backups stopped six days ago, so SQL can't truncate the log. The CSV has plenty of space and the host is healthy; the full disk is the guest's own volume. Run a log backup (or temporarily extend L:), then re-enable the job.",
+   "lesson": "'Disk full' can be the guest's volume, the datastore/CSV, or the array. Check from the inside out, and remember a host-level backup doesn't truncate SQL logs unless it's application-aware.",
+   "topics": [
+    "Hyper-V",
+    "SQL Server"
+   ],
+   "near": {
+    "datastore_full": "The CSV has 45% free. Which disk actually filled?"
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0064",
@@ -3104,6 +4695,34 @@
    "near": {
     "dfsr_conflict": "Nothing is being overwritten, it's just arriving very late. Look at the staging events."
    }
+  },
+  {
+   "id": "vs-0069",
+   "dx": "single_path_down",
+   "from": "Server monitoring",
+   "subj": "iScsiPrt errors on HV31 every few minutes",
+   "body": "Event log alert on HV31: repeated iScsiPrt events since Saturday. VMs on HV31 are fine and no one has complained. Is it safe to ignore until the next maintenance window?",
+   "c": {
+    "events": "HV31 System log (repeating):\n  iScsiPrt Event 20: Connection to the target was lost. The initiator will attempt to retry the connection.\n  iScsiPrt Event 1: Initiator failed to connect to the target. Target IP address and TCP Port number are given in dump data.",
+    "paths": "PS> Get-IscsiSession | ft InitiatorPortalAddress, TargetNodeAddress, IsConnected\n10.40.9.31  iqn.2010-06.example:arr2.vol-hv  True\n10.40.9.31  iqn.2010-06.example:arr2.vol-hv  True\n10.40.10.31 iqn.2010-06.example:arr2.vol-hv  False\n10.40.10.31 iqn.2010-06.example:arr2.vol-hv  False\nPS> Get-NetAdapter iSCSI-B : Status Disconnected (Media disconnected)",
+    "change": "\"Cabling clean-up in rack 4 on Saturday.\"",
+    "cluster": "All CSVs Online, StateInfo Direct on all nodes.",
+    "perf": "CSV latency normal on HV31."
+   },
+   "key": [
+    "paths",
+    "events"
+   ],
+   "why": "HV31's second iSCSI NIC (subnet B) has no link since the cabling work, so both sessions through it are down while the two via iSCSI-A carry all the I/O. Nothing is broken for users, but HV31 is one cable or switch failure away from losing its storage. Fix the cable/port promptly.",
+   "lesson": "Repeating iSCSI connection-lost events with VMs still running usually means one path is gone. Count connected sessions per initiator NIC and restore redundancy before it matters.",
+   "topics": [
+    "Hyper-V",
+    "iSCSI"
+   ],
+   "near": {
+    "iscsi_mtu_mismatch": "Half the sessions are fine. What state is the iSCSI-B adapter in?"
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0067",
@@ -3187,6 +4806,35 @@
    }
   },
   {
+   "id": "vs-0072",
+   "dx": "cpu_overcommit",
+   "from": "RDS users (via service desk)",
+   "subj": "Remote desktops laggy every afternoon",
+   "body": "Users on the Hyper-V hosted remote desktop farm say typing lags and screens stutter from about 13:00 to 17:00. Mornings are fine. The RDS servers themselves show modest CPU in Task Manager.",
+   "c": {
+    "perf": "HV21 perfmon 14:30:\n  Hyper-V Hypervisor Logical Processor(_Total)\\% Total Run Time 97%\n  Hyper-V Hypervisor Virtual Processor(RDSH*)\\CPU Wait Time Per Dispatch: 145,000-210,000 (100 ns units; baseline 10:00 = 9,000)\n  Virtual processors: 176 on 32 logical processors (5.5:1)",
+    "change": "\"Training's video transcoding VMs (16 vCPU each) were moved to HV21 last month, scheduled to run from 13:00.\"",
+    "vmcfg": "RDSH VMs: 8 virtual processors each, Maximum 100, Reserve 0, RelativeWeight 100. Transcode VMs: RelativeWeight 100.",
+    "guestlog": "RDSH05 Task Manager: CPU 45%, but System\\Processor Queue Length 18-30.",
+    "array": "CSV latency 1-2 ms all afternoon."
+   },
+   "key": [
+    "perf",
+    "change"
+   ],
+   "why": "From 13:00 the transcoding VMs push the host's logical processors to ~97% busy with 5.5 virtual processors per core, so the RDS VMs' virtual processors wait 15-20 ms each time they need to run. Inside the guests that looks like modest CPU use with a long queue. Move the transcoding VMs or schedule them overnight, and keep the VP:LP ratio sensible for interactive workloads.",
+   "lesson": "On Hyper-V, 'CPU Wait Time Per Dispatch' is the counter that shows VMs waiting for a physical core, like %RDY on vSphere. Guest CPU % alone doesn't show contention on the host.",
+   "topics": [
+    "Hyper-V",
+    "CPU scheduling",
+    "RDS"
+   ],
+   "near": {
+    "guest_app_cpu": "Guest CPU is modest while the host is maxed out. Who is taking the cores?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0070",
    "dx": "dhcp_relay_missing",
    "from": "Facilities AV contractor",
@@ -3267,6 +4915,34 @@
    }
   },
   {
+   "id": "vs-0073",
+   "dx": "wrong_psp",
+   "from": "Mark, Hyper-V admin",
+   "subj": "Only one SAN port busy for the whole Hyper-V cluster",
+   "body": "The array team says one front-end port on controller A runs near 100% while the other seven ports idle, all traffic coming from our Hyper-V nodes. VM disk latency gets bad at peak. Each node has two HBAs and four paths per LUN.",
+   "c": {
+    "paths": "HV41> mpclaim -s -d 3\nMPIO Disk3: 04 Paths, Fail Over Only, Implicit Only\n    Controlling DSM: Microsoft DSM\n    Path ID          State              SCSI Address      Weight\n    0000000077030001 Active/Optimized   003|000|001|003   0\n    0000000077030002 Standby            003|000|002|003   0\n    0000000077040001 Standby            004|000|001|003   0\n    0000000077040002 Standby            004|000|002|003   0\nPS> Get-MSDSMGlobalDefaultLoadBalancePolicy -> FOO",
+    "change": "\"Nodes were rebuilt from the new golden image this year.\"",
+    "array": "Front-end port CT0-FC0 95% busy; others under 5%. Volume service time 0.4 ms; port queues full at peak.",
+    "events": "No path failures or MPIO errors in the logs.",
+    "cluster": "CSVs Direct on all nodes."
+   },
+   "key": [
+    "paths",
+    "array"
+   ],
+   "why": "The new golden image sets the Microsoft DSM's global default load-balance policy to Fail Over Only, so each LUN uses a single path and keeps the other three on standby. Every node picks the same first path, so one array port carries everything. Set the policy the array vendor recommends (usually Round Robin or Round Robin with Subset for ALUA arrays) and fix the image.",
+   "lesson": "Multipathing is not only for failover. Check the MPIO load-balance policy on Windows (mpclaim -s -d, Get-MSDSMGlobalDefaultLoadBalancePolicy) the same way you'd check the PSP on ESXi.",
+   "topics": [
+    "Hyper-V",
+    "Multipathing"
+   ],
+   "near": {
+    "queue_depth": "The queues fill on one port only. Why are the other paths idle?"
+   },
+   "set": "virt"
+  },
+  {
    "id": "ad-0073",
    "dx": "ca_cert_expired",
    "from": "Monitoring (cert inventory)",
@@ -3318,6 +4994,35 @@
    "near": {
     "svc_acct_password": "Nobody stores or changes this password: Windows fetches it. Which hosts may fetch it?"
    }
+  },
+  {
+   "id": "vs-0074",
+   "dx": "thin_overcommit",
+   "from": "Hyper-V on-call",
+   "subj": "Six VMs show Paused-Critical on HVCL6",
+   "body": "Paged at 02:40: six VMs on HVCL6 are in 'Paused-Critical'. Resuming them works for a minute then they pause again. All six live on Volume2.",
+   "c": {
+    "datastore": "C:\\ClusterStorage\\Volume2: 8.0 TB, free 0.2 GB.\nPS> Get-VM | Get-VMHardDiskDrive | ? Path -like '*Volume2*' | Get-VHD | Measure Size,FileSize -Sum\n  Size (max): 14.6 TB   FileSize (actual): 7.9 TB\nAll VHDX: Dynamic.",
+    "snap": "No checkpoints; no .avhdx files on Volume2.",
+    "events": "Hyper-V-VMMS-Admin: 'DATAWH02' has been paused because it has run out of disk space on 'C:\\ClusterStorage\\Volume2\\'.",
+    "change": "\"Data warehouse nightly load started at 01:00 as usual; volumes grow every month end.\"",
+    "array": "Array pool 52% used; Volume2 LUN is 8 TB thick."
+   },
+   "key": [
+    "datastore",
+    "snap"
+   ],
+   "why": "The dynamically expanding VHDXs on Volume2 can grow to 14.6 TB in total on an 8 TB CSV. The month-end load grew them until the volume ran out, and Hyper-V pauses VMs (Paused-Critical) when a dynamic disk can't expand. There are no checkpoints and the array has room. Free or add space on Volume2 (or move VMs) before resuming them.",
+   "lesson": "Dynamic VHDX is thin provisioning, so it can overcommit a CSV just like thin VMDKs on a datastore. Track maximum size against capacity, not just current usage.",
+   "topics": [
+    "Hyper-V",
+    "Storage"
+   ],
+   "near": {
+    "datastore_full": "The CSV is full, but why did it fill?",
+    "array_thin_pool_full": "The array pool and LUN are fine. Where is the space promised twice?"
+   },
+   "set": "virt"
   },
   {
    "id": "ad-0075",

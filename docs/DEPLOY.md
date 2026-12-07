@@ -1,4 +1,4 @@
-# Publishing Ticketdle (infrastructure as code)
+# Publishing Root Cause (infrastructure as code)
 
 Everything that exists in Azure and GitHub is defined in Terraform. After a one-time bootstrap,
 deploying is `git push`.

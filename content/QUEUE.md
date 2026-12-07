@@ -10,6 +10,18 @@ If the usage limit hits, stop and wait for the user.
 into index.json; unfinished drafts (site/packs/<new>.json not yet registered, unmerged batches) stay
 uncommitted, so every commit is playable with `npm run dev`.
 
+## 2026-12-07 restructure (user request)
+Nine packs became five: Helpdesk + A+ → Helpdesk (577), Cloud + Kubernetes → Cloud (150),
+Virtualization split (Hyper-V → Windows Server, vSphere/storage → Linux), SOC removed (still in git history).
+App renamed Root Cause; every ticket is a day.
+
+## Remaining to a full year (365 days each), one helper at a time, ~30-40 tickets per turn
+- [done] Helpdesk 577, Linux 413
+- Windows Server, AD & Hyper-V: 102 → 365 (Windows Server writer; Hyper-V via the virt set)
+- Packet Captures: 75 → 365 (Networkle founder)
+- Cloud & Kubernetes: 150 → 365 (Cloud and Kubernetes founders; k8s tickets need "set": "k8s")
+
+## History
 ## Round 1: every pack shippable (~15 tickets each)
 1. [done] Networkle (45)
 2. [done] Windows Server (15)

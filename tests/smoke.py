@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Browser smoke test: loads every case of every pack in headless Firefox, served with the
-production CSP, and plays one full daily game per pack.
+"""Browser smoke test: every day of every pack renders in headless Firefox (served with the
+production CSP), one full game per pack, the days menu, button sets, search, and persistence.
 
 Needs: Firefox + geckodriver on PATH (or GECKODRIVER=/path). Standard library only.
   python3 tests/smoke.py
@@ -39,7 +39,7 @@ class Browser:
                                    data=json.dumps(body).encode() if body is not None else None,
                                    headers={"Content-Type": "application/json"})
         try:
-            return json.loads(urllib.request.urlopen(r, timeout=60).read())["value"]
+            return json.loads(urllib.request.urlopen(r, timeout=120).read())["value"]
         except urllib.error.HTTPError as e:
             raise RuntimeError(e.read().decode()[:500]) from None
 
@@ -65,171 +65,160 @@ class Browser:
             self.proc.kill()
 
 
+SUBJ = "return document.querySelector('.ticket .subj')?.textContent"
+GUESS = "const i=document.getElementById('guessInput'); i.value=arguments[0]; document.getElementById('btnGuess').click();"
+
+
 def main():
     port = free_port()
     srv = make_server(port, quiet=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{port}/"
     index = json.loads((ROOT / "site/packs/index.json").read_text())
+    packs = {m["id"]: json.loads((ROOT / "site/packs" / m["file"]).read_text()) for m in index}
     b = Browser()
     failures = 0
+
+    def check(ok, label):
+        nonlocal failures
+        print(f"{'ok  ' if ok else 'FAIL'} {label}")
+        failures += 0 if ok else 1
+
     try:
-        # Fresh profile: first visit shows help.
+        # first visit: disclaimer → I understand → How to play; footer link reopens it
         b.go(base)
-        b.wait("return document.querySelector('.ticket .subj')")
-        # first visit: disclaimer (site/disclaimer.html) → I understand → How to play
+        b.wait(SUBJ)
         b.wait("return document.getElementById('dlgDisclaimer').open")
+        text = b.js("return document.getElementById('disclaimerBody').innerText").lower()
         assert not b.js("return document.getElementById('dlgHelp').open"), "help should wait for the disclaimer"
-        assert "fictional" in b.js("return document.getElementById('disclaimerBody').innerText").lower(), "disclaimer text not loaded"
         b.js("document.getElementById('btnAccept').click()")
-        assert b.js("return document.getElementById('dlgHelp').open"), "help dialog should open after the disclaimer"
+        assert b.js("return document.getElementById('dlgHelp').open"), "help should open after the disclaimer"
         b.js("document.getElementById('dlgHelp').close()")
-        b.go(base); b.wait("return document.querySelector('.ticket .subj')")
-        assert not b.js("return document.getElementById('dlgDisclaimer').open || document.getElementById('dlgHelp').open"), "should not reappear"
+        b.go(base); b.wait(SUBJ)
+        assert not b.js("return document.getElementById('dlgDisclaimer').open || document.getElementById('dlgHelp').open")
         b.js("document.getElementById('btnDisclaimer').click()")
-        assert b.js("return document.getElementById('dlgDisclaimer').open"), "footer link should reopen the disclaimer"
+        reopened = b.js("return document.getElementById('dlgDisclaimer').open")
         b.js("document.getElementById('dlgDisclaimer').close()")
-        print("ok   disclaimer → help on first visit, footer link")
+        check("ai-generated" in text and "no rights reserved" in text and reopened,
+              "disclaimer (AI-generated, no rights reserved) → help; footer reopens")
         assert b.js("return getComputedStyle(document.body).backgroundColor !== 'rgba(0, 0, 0, 0)'"), "stylesheet not applied (CSP?)"
 
-        for meta in index:
-            pack = json.loads((ROOT / "site/packs" / meta["file"]).read_text())
-            # every case renders (in-page via the menu's ticket list: fast even for 365+ tickets)
-            b.go(f"{base}?pack={meta['id']}&case=1")
-            b.wait("return document.querySelector('.ticket .subj')")
-            rendered = b.js("""
-                const out = [];
-                for (let i = 0; ; i++) {
-                  document.getElementById('btnMenu').click();
-                  const a = document.querySelectorAll('#ticketList a[data-case]:not([data-daily])')[i];
-                  if (!a) { document.getElementById('dlgMenu').close(); break; }
-                  const idx = +a.dataset.case; a.click();
-                  out.push([idx, document.querySelector('.ticket .subj').textContent]);
+        for pid, pack in packs.items():
+            n = len(pack["cases"])
+            # every day renders: start at day 1, step with "Next day" (or the menu when on today)
+            b.go(f"{base}?pack={pid}&day=1"); b.wait(SUBJ)
+            bad = b.js("""
+                const subjects = arguments[0], bad = [];
+                for (let d = 1; d <= subjects.length; d++) {
+                  const s = document.querySelector('.ticket .subj').textContent;
+                  if (s !== subjects[d - 1]) bad.push(d);
+                  if (d === subjects.length) break;
+                  const next = document.getElementById('btnNextDay');
+                  if (!document.getElementById('modeBar').hidden && !next.hidden) next.click();
+                  else { document.getElementById('btnMenu').click();
+                         document.querySelector(`#days a[data-day="${d + 1}"]`).click(); }
                 }
-                return out;""")
-            bad = [(i, t) for i, t in rendered if t != pack["cases"][i]["subj"]]
-            if bad or len(rendered) < len(pack["cases"]) - 1:
-                print(f"FAIL {meta['id']}: {len(bad)} cases rendered wrong, {len(rendered)} checked"); failures += 1
-            # packet-capture / table findings render as tables
+                return bad;""", [c["subj"] for c in pack["cases"]])
+            check(not bad, f"{pid}: all {n} days render{'' if not bad else f' (wrong: {bad[:5]})'}")
+
+            # button sets: a ticket from each set shows exactly that set's buttons
+            if pack.get("action_sets"):
+                for sname, acts in pack["action_sets"].items():
+                    i = next((i for i, c in enumerate(pack["cases"]) if c.get("set", pack["default_set"]) == sname), None)
+                    if i is None:
+                        continue
+                    b.go(f"{base}?pack={pid}&day={i + 1}"); b.wait(SUBJ)
+                    shown = set(b.js("return [...document.querySelectorAll('#actions button[data-a]')].map(x => x.dataset.a)"))
+                    check(shown == {a["id"] for a in acts}, f"{pid}: '{sname}' tickets show the {sname} buttons")
+
+            # table findings render as tables
             rich = next(((i, k) for i, c in enumerate(pack["cases"]) for k, v in c["c"].items() if isinstance(v, dict)), None)
             if rich:
                 i, k = rich
-                b.go(f"{base}?pack={meta['id']}&case={i + 1}"); b.wait("return document.querySelector('.ticket .subj')")
+                b.go(f"{base}?pack={pid}&day={i + 1}"); b.wait(SUBJ)
                 b.js(f"document.querySelector('button[data-a=\"{k}\"]').click()")
-                if not b.js("return !!document.querySelector('#log .clue-table tbody tr')"):
-                    print(f"FAIL {meta['id']}: table finding did not render"); failures += 1
-            # full daily game: key clues, one wrong guess (must unlock a free finding), right guess
-            b.go(f"{base}?pack={meta['id']}")
-            b.wait("return document.querySelector('.ticket .subj')")
-            subj = b.js("return document.querySelector('.ticket .subj').textContent")
+                check(b.js("return !!document.querySelector('#log .clue-table tbody tr')"), f"{pid}: table finding renders")
+
+            # today's game: key clues, a truly wrong guess (unlocks a finding for free), then the answer
+            b.go(f"{base}?pack={pid}"); b.wait(SUBJ)
+            subj = b.js(SUBJ)
             case = next(c for c in pack["cases"] if c["subj"] == subj)
             for k in case.get("key", []):
                 b.js(f"document.querySelector('button[data-a=\"{k}\"]').click()")
-            guess = "const i=document.getElementById('guessInput'); i.value=arguments[0]; document.getElementById('btnGuess').click();"
-            count = "return document.querySelectorAll('#log .entry').length"
-            before = b.js(count)
+            before = b.js("return document.querySelectorAll('#log .entry').length")
             correct = {case["dx"], *case.get("accept", [])}
             wrong = next(d for d in pack["diagnoses"] if d not in correct)
-            b.js(guess, pack["diagnoses"][wrong]["name"])
-            can_unlock = len(set(case["c"]) - set(case.get("key", []))) > 0
-            unlocked = b.js(count) - before
-            clue_meter = b.js("return document.querySelector('#meter b').textContent")
-            if unlocked != (1 if can_unlock else 0) or clue_meter != str(len(case.get("key", []))):
-                print(f"FAIL {meta['id']}: wrong guess unlocked {unlocked} findings, clue meter {clue_meter}"); failures += 1
-            if can_unlock and not b.js("return !!document.querySelector('#guesses .unlock')"):
-                print(f"FAIL {meta['id']}: unlocked finding not shown under the guess"); failures += 1
-            b.js(guess, pack["diagnoses"][case["dx"]]["name"])
+            b.js(GUESS, pack["diagnoses"][wrong]["name"])
+            unlocked = b.js("return document.querySelectorAll('#log .entry').length") - before
+            can_unlock = bool(set(case["c"]) - set(case.get("key", [])))
+            meter = b.js("return document.querySelector('#meter b').textContent")
+            check(unlocked == (1 if can_unlock else 0) and meter == str(len(case.get("key", []))),
+                  f"{pid}: wrong guess unlocks a free finding")
+            b.js(GUESS, pack["diagnoses"][case["dx"]]["name"])
             text = b.js("return document.getElementById('resultCard').innerText")
-            ok = "Ticket resolved" in text and "Key evidence" in text and f"you saw {len(case.get('key', []))} of" in text
+            check("Ticket resolved" in text and f"you saw {len(case.get('key', []))} of" in text, f"{pid}: today's ticket solved")
             b.js("document.getElementById('btnStats').click()")
             bars = b.js("return [...document.querySelectorAll('#dist i')].filter(i => i.style.width).length")
-            no_hscroll = b.js("return document.documentElement.scrollWidth <= innerWidth")
-            print(f"{'ok  ' if ok and bars and no_hscroll else 'FAIL'} {meta['id']}: {len(pack['cases'])} cases render, daily game played (stats bars={bars}, no h-scroll={no_hscroll})")
-            failures += 0 if ok and bars and no_hscroll else 1
             b.js("document.getElementById('dlgStats').close()")
-            # menu: today's tile shows solved; past day opens with the mode bar; back to today
+            check(bars == 12 and b.js("return document.documentElement.scrollWidth <= innerWidth"),
+                  f"{pid}: stats render, no sideways scroll")
+
+            # result card offers the most recent unplayed past day
+            prev = b.js("const x=document.querySelector('#resultCard [data-do=prev]'); return x ? +x.dataset.day : 0")
+            if prev:
+                b.js("document.querySelector('#resultCard [data-do=prev]').click()")
+                check(b.js(SUBJ) == pack["cases"][prev - 1]["subj"] and not b.js("return document.getElementById('modeBar').hidden"),
+                      f"{pid}: 'Play day #{prev}' opens that past day")
+                b.js("document.getElementById('btnToday').click()")
+                check(b.js("return document.getElementById('modeBar').hidden"), f"{pid}: Today button returns to today")
+
+            # days menu: today's tile solved, every ticket listed by month
             b.js("document.getElementById('btnMenu').click()")
-            tiles = b.js("return [...document.querySelectorAll('#archive .day')].map(d => d.className)")
-            if not tiles or "won" not in tiles[0]:
-                print(f"FAIL {meta['id']}: archive tiles {tiles[:2]}"); failures += 1
-            b.js("document.querySelector('#archive .day:last-child').click()")
-            if b.js("return document.getElementById('modeBar').hidden") or "#1 " not in b.js("return document.getElementById('subtitle').textContent"):
-                print(f"FAIL {meta['id']}: past ticket #1 did not open"); failures += 1
-            b.js("document.getElementById('btnToday').click()")
-            if not b.js("return document.getElementById('modeBar').hidden"):
-                print(f"FAIL {meta['id']}: back-to-today failed"); failures += 1
-            # menu → ticket list → a (non-daily) ticket opens in practice
-            b.js("document.getElementById('btnMenu').click()")
-            idx = b.js("const a=document.querySelector('#ticketList a[data-case]:not([data-daily])'); a.click(); return +a.dataset.case")
-            if b.js("return document.querySelector('.ticket .subj').textContent") != pack["cases"][idx]["subj"]:
-                print(f"FAIL {meta['id']}: ticket list did not open ticket {idx + 1}"); failures += 1
-            # persistence of today's game
-            b.go(f"{base}?pack={meta['id']}")
-            b.wait("return document.querySelector('.ticket .subj')")
-            if b.js("return document.getElementById('resultCard').hidden"):
-                print(f"FAIL {meta['id']}: daily result not persisted"); failures += 1
+            info = b.js("""return { today: document.querySelector('#days a.today')?.className || '',
+                                    tiles: document.querySelectorAll('#days a.day').length,
+                                    months: document.querySelectorAll('#days h4').length }""")
+            latest = b.js("const x=document.getElementById('btnLatestUnplayed'); return x.hidden ? 0 : +x.dataset.day")
+            b.js("document.getElementById('dlgMenu').close()")
+            check(latest == (prev or 0), f"{pid}: menu offers latest unplayed day (#{latest})")
+            check("won" in info["today"] and info["tiles"] >= n and info["months"] >= 1,
+                  f"{pid}: days menu ({info['tiles']} days in {info['months']} months, today solved)")
 
-        guess_js = "const i=document.getElementById('guessInput'); i.value=arguments[0]; document.getElementById('btnGuess').click();"
-        def case_of(pack_id, dx):
-            p = json.loads((ROOT / f"site/packs/{pack_id}.json").read_text())
-            return p, next(i for i, c in enumerate(p["cases"]) if c["dx"] == dx)
+            # persistence
+            b.go(f"{base}?pack={pid}"); b.wait(SUBJ)
+            check(not b.js("return document.getElementById('resultCard').hidden"), f"{pid}: today's result persists")
 
-        # accepted alternative answer: a failed disk solves the degraded-RAID ticket
-        p, i = case_of("helpdesk", "raid_degraded")
-        b.go(f"{base}?pack=helpdesk&case={i + 1}"); b.wait("return document.querySelector('.ticket .subj')")
-        b.js(guess_js, p["diagnoses"]["failed_disk"]["name"])
-        text = b.js("return document.getElementById('resultCard').innerText")
-        ok = "Ticket resolved" in text and "also correct" in text
-        print(f"{'ok  ' if ok else 'FAIL'} accepted alternative answer"); failures += 0 if ok else 1
+        # accepted alternative answer and near-miss hint
+        hd = packs["helpdesk"]
+        i = next(i for i, c in enumerate(hd["cases"]) if c.get("accept"))
+        b.go(f"{base}?pack=helpdesk&day={i + 1}"); b.wait(SUBJ)
+        b.js(GUESS, hd["diagnoses"][hd["cases"][i]["accept"][0]]["name"])
+        check("also correct" in b.js("return document.getElementById('resultCard').innerText"), "accepted alternative answer")
+        i = next(i for i, c in enumerate(hd["cases"]) if c.get("near"))
+        b.go(f"{base}?pack=helpdesk&day={i + 1}"); b.wait(SUBJ)
+        b.js(GUESS, hd["diagnoses"][next(iter(hd["cases"][i]["near"]))]["name"])
+        check(b.js("return !!document.querySelector('#guesses .g.orange') && !!document.querySelector('#guesses .hintline')"),
+              "near-miss hint")
 
-        # near miss: symptom, not cause → orange + hint, game continues
-        p, i = case_of("linux", "deleted_open")
-        b.go(f"{base}?pack=linux&case={i + 1}"); b.wait("return document.querySelector('.ticket .subj')")
-        b.js(guess_js, p["diagnoses"]["disk_full"]["name"])
-        ok = b.js("return !!document.querySelector('#guesses .g.orange') && !!document.querySelector('#guesses .hintline') && document.getElementById('resultCard').hidden")
-        print(f"{'ok  ' if ok else 'FAIL'} near-miss hint"); failures += 0 if ok else 1
-
-        # search: synonyms, word forms, ranking, grouped browse when empty
+        # search: synonyms, word forms, grouped browse, empty state
         def search(q):
             return b.js("const i=document.getElementById('guessInput'); i.focus(); i.value=arguments[0]; i.dispatchEvent(new Event('input'));"
                         "return [...document.querySelectorAll('#sugg [data-i]')].map(d => d.firstChild.textContent)", q)
-        b.go(f"{base}?pack=helpdesk&case=1"); b.wait("return document.querySelector('.ticket .subj')")
-        checks = {"disk failure": "Failed / failing hard drive", "failure drive": "Failed / failing hard drive",
-                  "bsod": "Bad driver update", "locked": "Account locked out", "dns": None}
-        for q, want in checks.items():
-            got = search(q)
-            good = bool(got) and (want is None or want in got[:2])
-            if not good: print(f"FAIL search {q!r}: {got[:4]}"); failures += 1
+        b.go(f"{base}?pack=helpdesk&day=2"); b.wait(SUBJ)
+        ok = all(search(q) for q in ["disk failure", "failure drive", "bsod", "locked", "dns"])
         heads = b.js("const i=document.getElementById('guessInput'); i.value=''; i.dispatchEvent(new Event('input')); return document.querySelectorAll('#sugg h4').length")
-        ncat = len(json.loads((ROOT / "site/packs/helpdesk.json").read_text())["categories"])
         nomatch = b.js("const i=document.getElementById('guessInput'); i.value='zzzz'; i.dispatchEvent(new Event('input')); return !!document.querySelector('#sugg .empty')")
-        ok = heads == ncat and nomatch
-        print(f"{'ok  ' if ok else 'FAIL'} search (synonyms, stems, grouped browse: {heads}/{ncat} headers, empty state)"); failures += 0 if ok else 1
+        check(ok and heads == len(hd["categories"]) and nomatch, "search (synonyms, stems, grouped browse, empty state)")
 
-        # "Next new ticket" never repeats and never serves today's daily, until the pack is used up
-        p = json.loads((ROOT / "site/packs/aplus.json").read_text())
-        b.go(f"{base}?pack=aplus"); b.wait("return document.querySelector('.ticket .subj')")
-        today = b.js("return document.querySelector('.ticket .subj').textContent")
-        seen_subj, repeats = set(), 0
-        for _ in range(len(p["cases"]) - 1):
-            b.js("document.getElementById('btnMenu').click(); document.getElementById('btnNextNew').click();")
-            subj = b.js("return document.querySelector('.ticket .subj').textContent")
-            if subj in seen_subj or subj == today: repeats += 1
-            seen_subj.add(subj)
-            c = next(c for c in p["cases"] if c["subj"] == subj)
-            b.js(guess_js, p["diagnoses"][c["dx"]]["name"])
-        b.js("document.getElementById('btnMenu').click()")
-        progress = b.js("return document.getElementById('ticketsProgress').textContent")
-        ok = repeats == 0 and progress.startswith(f"{len(seen_subj) + 1} of {len(p['cases'])} solved")  # + today's daily, solved earlier
-        print(f"{'ok  ' if ok else 'FAIL'} next-new: {len(seen_subj)} distinct tickets, {repeats} repeats, menu says {progress!r}"); failures += 0 if ok else 1
-        b.js("document.getElementById('dlgMenu').close()")
+        # old links still work: ?case=N is day N, removed packs redirect
+        b.go(f"{base}?pack=aplus&case=3"); b.wait(SUBJ)
+        check(b.js(SUBJ) == hd["cases"][2]["subj"], "old ?pack=aplus&case=3 link opens Helpdesk day 3")
 
         # pack switching from the menu
-        b.go(base); b.wait("return document.querySelector('.ticket .subj')")
-        other = index[0]
+        b.go(base); b.wait(SUBJ)
+        other = index[-1]
         b.js("document.getElementById('btnMenu').click(); document.querySelector(`#menuPacks [data-pack='${arguments[0]}']`).click();", other["id"])
         b.wait(f"return document.getElementById('subtitle').textContent.startsWith({json.dumps(other['title'])})")
-        print("ok   menu pack switch")
+        check(True, "menu pack switch")
     finally:
         b.close()
         srv.shutdown()

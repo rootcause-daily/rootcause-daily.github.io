@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ticketdle</title>
+<title>Root Cause</title>
 <meta name="description" content="A daily IT troubleshooting puzzle. Read the ticket, gather clues, find the root cause.">
-<!-- Public URL included in shared results. Leave empty to omit. e.g. https://ticketdle.example.com/ -->
-<meta name="ticketdle:share-url" content="">
-<meta property="og:title" content="Ticketdle">
+<!-- Public URL included in shared results. Leave empty to omit. e.g. https://rootcause.example.com/ -->
+<meta name="app:share-url" content="">
+<meta property="og:title" content="Root Cause">
 <meta property="og:description" content="A daily IT troubleshooting puzzle for helpdesk techs, sysadmins and students.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#2457d6">
@@ -18,9 +18,9 @@
 <body>
 <header class="top">
   <div class="topin">
-    <button class="icon" id="btnMenu" aria-label="Menu: packs and past tickets" title="Packs & past tickets">☰</button>
+    <button class="icon" id="btnMenu" aria-label="Menu: packs and all days" title="Packs & all days">☰</button>
     <div class="brand">
-      <h1>Ticket<span>dle</span></h1>
+      <h1>Root<span>Cause</span></h1>
       <div class="sub" id="subtitle">Loading…</div>
     </div>
     <div class="right">
@@ -33,7 +33,11 @@
 <div class="wrap">
   <div class="modebar" id="modeBar" hidden>
     <span id="modeText"></span>
-    <button id="btnToday">Back to today</button>
+    <div class="modenav">
+      <button id="btnPrevDay" aria-label="Previous day">◀ Previous day</button>
+      <button id="btnToday">Today</button>
+      <button id="btnNextDay" aria-label="Next day">Next day ▶</button>
+    </div>
   </div>
 
   <section class="card ticket" id="ticket"></section>
@@ -63,26 +67,25 @@
 
   <footer>
     <span id="disclaimer"></span>
-    Fictional tickets, real pain. A new ticket every day at midnight, your local time.
+    Fictional tickets, real pain. One ticket per day, new at midnight your local time.
+    Entirely AI-generated. No rights reserved.
     <button class="linkbtn" id="btnDisclaimer" hidden>Disclaimer</button>
   </footer>
 </div>
 
 <dialog id="dlgMenu" class="sheet" aria-labelledby="menuTitle">
-  <div class="sheethead"><h2 id="menuTitle">Ticket queue</h2><button class="icon" data-close aria-label="Close">✕</button></div>
+  <div class="sheethead"><h2 id="menuTitle">Root Cause</h2><button class="icon" data-close aria-label="Close">✕</button></div>
   <h3>Pack</h3>
   <div class="packlist" id="menuPacks"></div>
   <p class="hint" id="menuBlurb"></p>
-  <h3 id="archiveTitle">Daily tickets</h3>
-  <div class="archive" id="archive"></div>
-  <h3 id="ticketsTitle">All tickets</h3>
+  <h3 id="daysTitle">Days</h3>
+  <p class="hint" id="daysSummary"></p>
   <div class="row tickhead">
-    <span class="hint" id="ticketsProgress"></span>
-    <button class="primary" id="btnNextNew">Next new ticket</button>
+    <button class="primary" id="btnMenuToday">Today's ticket</button>
+    <button id="btnLatestUnplayed">Latest day I haven't played</button>
   </div>
-  <input class="tickfilter" id="ticketFilter" type="search" placeholder="Filter tickets (e.g. dns, new, solved)" aria-label="Filter tickets" autocomplete="off">
-  <div class="ticketlist" id="ticketList"></div>
-  <p class="hint">Only today's daily counts toward your streak. Everything else is practice, and your results are remembered.</p>
+  <div class="days" id="days"></div>
+  <p class="hint">Every ticket belongs to a day. Only today's counts toward your streak; past and upcoming days are yours to play anytime.</p>
 </dialog>
 
 <dialog id="dlgDisclaimer" aria-labelledby="disclaimerTitle">
@@ -92,7 +95,7 @@
 
 <dialog id="dlgHelp">
   <h2>How to play</h2>
-  <p>A ticket lands in your queue. Find the <b>root cause</b>.</p>
+  <p>Every day there's a new ticket in your queue. Find the <b>root cause</b>.</p>
   <ul>
     <li><b>Troubleshoot</b>: each step costs <b>1 clue</b>. Some return real evidence, some are dead ends (that's information too).</li>
     <li><b>Diagnose</b>: pick from the list of root causes. You get <b>5 guesses</b>.
@@ -103,7 +106,8 @@
       <span class="sw sw-grey"></span>wrong category</li>
     <li>Score = clues you paid for + wrong guesses. <b>Lower is better.</b></li>
     <li>Some tickets accept more than one answer when they describe the same fault (e.g. a failed disk behind a degraded RAID).</li>
-    <li>Use <b>☰</b> to switch packs (helpdesk, A+, Linux, networking, Windows Server, SOC, cloud, Kubernetes, virtualization), replay past days or pick any ticket. Instructors can copy a ticket's link from that list.</li>
+    <li>Use <b>☰</b> to switch packs (Helpdesk, Linux, Windows Server, Packet Captures, Cloud) and play any day, past or upcoming.
+      Only today's ticket counts toward your streak. Instructors can share a day's link from that list.</li>
   </ul>
   <p class="hint" id="helpCats"></p>
   <div class="row"><button class="primary" data-close>Open the queue</button></div>
@@ -118,6 +122,6 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<noscript><p class="wrap">Ticketdle needs JavaScript.</p></noscript>
+<noscript><p class="wrap">Root Cause needs JavaScript.</p></noscript>
 </body>
 </html>

@@ -1,4 +1,4 @@
-# Ticketdle
+# Root Cause
 
 A daily IT troubleshooting puzzle, in the spirit of Doctordle. A ticket lands in your queue: spend
 **clues** on troubleshooting steps (ask the user, ping, check logs, look up the account...) and then
@@ -9,13 +9,20 @@ Score = clues you paid for + wrong guesses, lower is better.
 After each ticket the game shows the **key evidence** (and which of it you checked), a
 **takeaway**, and topic tags, so it works as a study and teaching aid as well as a daily game.
 
-| Pack | Tickets | Audience |
+| Pack | Days | Covers |
 |---|---|---|
-| Helpdesk & Sysadmin | 46 | Working helpdesk / sysadmins |
-| A+ Style: Bench Tech | 20 | A+ students: hardware, OS, mobile, security, printers |
-| Linux Admin | 19 | Linux+/LPIC/RHCSA-level admins: systemd, filesystems, permissions, SELinux, networking |
+| Helpdesk & Desktop Support | 577 | End users, PCs, printers, Microsoft 365, office network, A+-style bench tickets |
+| Linux & vSphere | 413 | Linux servers, plus VMware vSphere hosts, datastores and storage paths |
+| Windows Server, AD & Hyper-V | 102 | AD, Group Policy, Kerberos, PKI, file services, Hyper-V clusters |
+| Packet Captures | 75 | Network troubleshooting from Wireshark-style captures |
+| Cloud & Kubernetes | 150 | Azure, AWS and Kubernetes |
 
-The A+ pack is *in the style of* the exam topics. It is not affiliated with or sourced from CompTIA.
+Every ticket is a day (day 1 = 1 Dec 2026). ☰ lists every day by month: play today's, catch up on
+past days, or play ahead. Only today's ticket counts toward your streak.
+
+Entirely AI-generated, from the website to every ticket. **No rights reserved**: see [LICENSE](LICENSE).
+If you can make a better one, please do.
+
 
 ## Layout
 

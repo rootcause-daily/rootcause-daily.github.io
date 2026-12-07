@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Ticketdle content packs and (re)build site/packs/index.json.
+"""Validate Root Cause content packs and (re)build site/packs/index.json.
 
 Usage:
   python3 tools/validate.py            # check packs + index, exit 1 on errors
@@ -17,9 +17,9 @@ from giveaways import giveaways, STOP  # noqa: E402
 PACKS = Path(__file__).resolve().parent.parent / "site" / "packs"
 ID_RE = re.compile(r"^[a-z0-9_]+$")
 CASE_ID_RE = re.compile(r"^[a-z0-9]+-\d{4}$")
-CASE_FIELDS = {"id", "dx", "from", "subj", "body", "c", "why", "key", "lesson", "topics", "p1", "accept", "near"}
+CASE_FIELDS = {"id", "set", "dx", "from", "subj", "body", "c", "why", "key", "lesson", "topics", "p1", "accept", "near"}
 REQUIRED_CASE = ("id", "dx", "from", "subj", "body", "c", "why")
-TOP_FIELDS = ("id", "id_prefix", "title", "blurb", "categories", "actions", "diagnoses", "cases")
+TOP_FIELDS = ("id", "id_prefix", "title", "blurb", "categories", "diagnoses", "cases")
 SIMILAR = 0.55          # Jaccard similarity of ticket wording that counts as a near-duplicate
 
 
@@ -67,6 +67,8 @@ def check_pack(p, name=None, only=None):
     for f in TOP_FIELDS:
         if f not in p:
             errs.append(f"missing top-level field '{f}'")
+    if ("actions" in p) == ("action_sets" in p):
+        errs.append("give either 'actions' (one button set) or 'action_sets' + 'default_set'")
     if errs:
         return errs, warns
     if name and p["id"] != name:
@@ -74,17 +76,25 @@ def check_pack(p, name=None, only=None):
     mine = (lambda i: True) if only is None else (lambda i: i in only)
 
     cats = p["categories"]
-    act_ids = [a.get("id") for a in p["actions"]]
-    for i, a in enumerate(p["actions"]):
-        for f in ("id", "label", "group", "default"):
-            if not a.get(f):
-                errs.append(f"action #{i} missing '{f}'")
-    if len(set(act_ids)) != len(act_ids):
-        errs.append("duplicate action ids")
-    act_ids = set(act_ids)
+    # Button sets: a pack has one ('actions') or several ('action_sets'); each case uses its 'set'
+    # (default: 'default_set'). Every set is checked like a standalone action list.
+    sets = p.get("action_sets") or {"": p.get("actions", [])}
+    default_set = p.get("default_set", "")
+    if "action_sets" in p and default_set not in sets:
+        errs.append(f"default_set '{default_set}' is not one of action_sets")
+    set_ids = {}
+    for sname, acts in sets.items():
+        ids = [a.get("id") for a in acts]
+        for i, a in enumerate(acts):
+            for f in ("id", "label", "group", "default"):
+                if not a.get(f):
+                    errs.append(f"action set '{sname}' #{i} missing '{f}'")
+        if len(set(ids)) != len(ids):
+            errs.append(f"duplicate action ids in set '{sname}'")
+        set_ids[sname] = set(ids)
     required = p.get("required_clues", [])
     for r in required:
-        if r not in act_ids:
+        if not any(r in ids for ids in set_ids.values()):
             errs.append(f"required_clues names unknown action '{r}'")
 
     for k, d in p["diagnoses"].items():
@@ -137,6 +147,10 @@ def check_pack(p, name=None, only=None):
             if not str(hint).strip():
                 e.append(f"{where}: near '{n_}' needs a hint")
         clues = c.get("c", {})
+        cset = c.get("set", default_set)
+        if cset not in set_ids:
+            e.append(f"{where}: unknown action set '{cset}'")
+        act_ids = set_ids.get(cset, set())
         for k, v in clues.items():
             if k not in act_ids:
                 e.append(f"{where}: clue for unknown action '{k}'")

@@ -24,6 +24,13 @@ renaming a pack, run `python3 tools/validate.py --write` to update `packs/index.
 }
 ```
 
+## Button sets (packs that cover more than one area)
+A pack can have several sets of troubleshooting buttons instead of one `actions` list:
+`"action_sets": {"linux": [...], "virt": [...]}` plus `"default_set": "linux"`. A ticket uses the
+default set unless it says `"set": "virt"`; its clues must use that set's action ids. Merged packs today:
+Helpdesk (`helpdesk`, `aplus`), Linux (`linux`, `virt`), Windows Server (`winserver`, `virt`),
+Cloud (`cloud`, `k8s`).
+
 ## A ticket
 
 ```jsonc

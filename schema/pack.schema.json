@@ -1,13 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Ticketdle content pack",
+  "title": "Root Cause content pack",
   "type": "object",
   "required": [
     "id",
     "title",
     "blurb",
     "categories",
-    "actions",
     "diagnoses",
     "cases"
   ],
@@ -174,8 +173,66 @@
               "type": "string"
             },
             "description": "Diagnosis id \u2192 hint. Shown in orange: a symptom, not the root cause. Counts as a wrong guess."
+          },
+          "id": {
+            "type": "string",
+            "description": "Permanent id, assigned at merge."
+          },
+          "set": {
+            "type": "string",
+            "description": "Which action set this ticket uses (packs with action_sets)."
           }
         }
+      }
+    },
+    "action_sets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "label",
+            "group",
+            "default"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]+$"
+            },
+            "label": {
+              "type": "string",
+              "description": "Button text."
+            },
+            "group": {
+              "type": "string",
+              "description": "Buttons are grouped under this heading."
+            },
+            "default": {
+              "type": "string",
+              "description": "Shown when a case has no specific clue for this action. Should read as 'normal'."
+            }
+          }
+        }
+      },
+      "description": "Several button sets; each ticket picks one with 'set'."
+    },
+    "default_set": {
+      "type": "string",
+      "description": "Set used by tickets without 'set'."
+    },
+    "id_prefix": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+$"
+    },
+    "required_clues": {
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     }
   }

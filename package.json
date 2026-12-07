@@ -1,5 +1,5 @@
 {
-  "name": "ticketdle",
+  "name": "root-cause",
   "private": true,
   "description": "Daily IT troubleshooting puzzle. Static site in ./site; Python tools need no install.",
   "scripts": {
