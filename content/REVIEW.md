@@ -87,3 +87,12 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Approximate technique mappings in synonyms: BEC→T1656, legacy auth→T1078, personal email exfil→T1048.003, T1136.
 - Pentest ticket's evidence is Kerberoasting; deciding clue is the change record (kerberoasting set as "near"). Confirm teaching choice.
 - impossible_travel_real is named "Account takeover with stolen password"; overlaps somewhat with mfa_fatigue / phishing stories.
+
+## Virtualization & Storage (founder, 15 tickets)
+- APD/PDL vmkernel.log lines from memory; line numbers (StorageApdHandler:1066, nmp_ThrottleLogForDevice:3893) illustrative;
+  140 s APD timeout and PDL sense 0x5 0x25 0x0 believed correct.
+- Kerberos delegation: 0x8009030E and cifs / "Microsoft Virtual System Migration Service" targets; no VMMS event ID used.
+- VSS: SQLWRITER 24583 and vssadmin format real; error 32768 for failed recovery checkpoint as in common backup logs;
+  "odd collation" trigger is just a plausible story.
+- esxtop: %RDY as VM group totals; memory/disk tables show a subset of real columns.
+- EVC error text paraphrased; Skylake/Ice Lake used as generations; array "ACME" and naa. IDs fictional.

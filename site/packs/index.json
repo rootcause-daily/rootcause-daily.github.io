@@ -40,5 +40,12 @@
   "blurb": "The SIEM is screaming. Pentest, password spray, or just Dave on holiday with the VPN on? Pull the logs and make the call.",
   "file": "soc.json",
   "cases": 15
+ },
+ {
+  "id": "virtualization",
+  "title": "Virtualization & Storage",
+  "blurb": "Clusters that won't cluster. vSphere and Hyper-V hosts, SAN paths, datastores, snapshots and the backup that ran all night.",
+  "file": "virtualization.json",
+  "cases": 15
  }
 ]

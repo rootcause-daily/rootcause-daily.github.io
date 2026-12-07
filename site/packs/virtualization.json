@@ -1,0 +1,1362 @@
+{
+ "id": "virtualization",
+ "id_prefix": "vs",
+ "title": "Virtualization & Storage",
+ "blurb": "Clusters that won't cluster. vSphere and Hyper-V hosts, SAN paths, datastores, snapshots and the backup that ran all night.",
+ "disclaimer": "Fictional practice scenarios. VMware, vSphere, ESXi, vCenter, vMotion, Hyper-V, Windows Server and other product names are trademarks of their respective owners. This pack is not affiliated with or endorsed by them.",
+ "categories": {
+  "cpu": "Compute contention",
+  "mem": "Memory",
+  "path": "Storage paths & protocols",
+  "ds": "Datastores, arrays & capacity",
+  "snap": "Snapshots & backups",
+  "net": "Virtual networking & migration",
+  "ha": "Clusters & HA",
+  "guest": "Guest & tools"
+ },
+ "actions": [
+  {
+   "id": "change",
+   "label": "What changed recently?",
+   "group": "Ask",
+   "default": "\"Nothing on our side that I know of. No changes logged this week.\""
+  },
+  {
+   "id": "scope",
+   "label": "Who / what else is affected?",
+   "group": "Ask",
+   "default": "\"Just this one VM as far as I can tell.\""
+  },
+  {
+   "id": "perf",
+   "label": "Performance charts / esxtop / perfmon",
+   "group": "Host & VM",
+   "default": "CPU ready under 2% per vCPU, co-stop ~0, no ballooning or host swapping, disk latency (DAVG/GAVG) under 5 ms."
+  },
+  {
+   "id": "vmcfg",
+   "label": "VM settings (vCPU, RAM, limits, reservations)",
+   "group": "Host & VM",
+   "default": "Sized sensibly for its workload. No CPU or memory limits; reservations and shares at defaults."
+  },
+  {
+   "id": "events",
+   "label": "Host events, alarms & logs (vCenter, vmkernel.log, Hyper-V-VMMS)",
+   "group": "Host & VM",
+   "default": "No active alarms. vmkernel.log / Hyper-V event logs show only routine messages."
+  },
+  {
+   "id": "cluster",
+   "label": "Cluster events & validation (HA/DRS, failover cluster)",
+   "group": "Host & VM",
+   "default": "HA configured without errors, DRS fully automated and balanced. Failover cluster: all nodes Up, quorum healthy, validation report clean."
+  },
+  {
+   "id": "paths",
+   "label": "Storage paths & multipathing (esxcli / MPIO)",
+   "group": "Storage",
+   "default": "All paths active, path selection policy as recommended by the array vendor, no dead or standby-only paths."
+  },
+  {
+   "id": "datastore",
+   "label": "Datastore / CSV capacity",
+   "group": "Storage",
+   "default": "All datastores and CSVs below 70% used; provisioned space within normal ratios."
+  },
+  {
+   "id": "array",
+   "label": "Storage array GUI (latency, cache, controllers)",
+   "group": "Storage",
+   "default": "Both controllers healthy, write cache enabled and mirrored, volume latency under 2 ms, pools under 70% used."
+  },
+  {
+   "id": "snap",
+   "label": "Snapshot / checkpoint manager",
+   "group": "Data protection",
+   "default": "No snapshots or checkpoints present. No consolidation needed. Disk files are base disks."
+  },
+  {
+   "id": "backup",
+   "label": "Backup job log",
+   "group": "Data protection",
+   "default": "Last night's jobs succeeded; incrementals using CBT/RCT, transport mode as designed, repository 55% used."
+  },
+  {
+   "id": "vnet",
+   "label": "vSwitch / port group / Hyper-V virtual switch config",
+   "group": "Network",
+   "default": "Port groups / virtual switches, VLAN IDs, uplinks and teaming consistent on all hosts. MTU 9000 on storage and vMotion networks, 1500 elsewhere."
+  },
+  {
+   "id": "vmkping",
+   "label": "vmkping / host-to-host network tests",
+   "group": "Network",
+   "default": "vmkping to peer vmkernel ports (including -d -s 8972 on jumbo networks) succeeds with sub-millisecond latency."
+  },
+  {
+   "id": "tools",
+   "label": "VMware Tools / integration services status",
+   "group": "Guest",
+   "default": "Tools running and current; integration services up to date. Time sync configured per standard policy."
+  },
+  {
+   "id": "guestlog",
+   "label": "Guest OS event log / syslog",
+   "group": "Guest",
+   "default": "No relevant application or system errors in the guest around the reported time."
+  }
+ ],
+ "diagnoses": {
+  "cpu_overcommit": {
+   "name": "CPU ready from host vCPU overcommit",
+   "cat": "cpu",
+   "aka": [
+    "cpu ready",
+    "%rdy",
+    "ready time",
+    "overcommit",
+    "vcpu ratio",
+    "slow vm",
+    "sluggish"
+   ]
+  },
+  "wide_vm_costop": {
+   "name": "Oversized VM co-stop (too many vCPUs)",
+   "cat": "cpu",
+   "aka": [
+    "co-stop",
+    "%cstp",
+    "costop",
+    "vcpu",
+    "oversized",
+    "wide vm",
+    "slow vm",
+    "sluggish"
+   ]
+  },
+  "cpu_limit": {
+   "name": "CPU limit set on VM or resource pool",
+   "cat": "cpu",
+   "aka": [
+    "limit",
+    "vcpu",
+    "%mlmtd",
+    "max limited",
+    "resource pool",
+    "cpu cap",
+    "virtual machine limit",
+    "slow vm"
+   ]
+  },
+  "power_policy": {
+   "name": "Host power management throttling CPUs",
+   "cat": "cpu",
+   "aka": [
+    "power policy",
+    "balanced",
+    "c-states",
+    "bios",
+    "high performance",
+    "clock speed",
+    "slow vm"
+   ]
+  },
+  "numa_misaligned": {
+   "name": "vNUMA / NUMA misalignment (VM spans nodes)",
+   "cat": "cpu",
+   "aka": [
+    "numa",
+    "vnuma",
+    "vcpu",
+    "remote memory",
+    "n%l",
+    "cores per socket",
+    "slow vm"
+   ]
+  },
+  "resource_pool_shares": {
+   "name": "Resource pool shares starving VMs",
+   "cat": "cpu",
+   "aka": [
+    "shares",
+    "resource pool",
+    "pool",
+    "contention",
+    "slow vm",
+    "priority"
+   ]
+  },
+  "guest_app_cpu": {
+   "name": "Process inside the guest burning CPU (not host contention)",
+   "cat": "cpu",
+   "aka": [
+    "cpu",
+    "process",
+    "task manager",
+    "top",
+    "guest",
+    "runaway",
+    "100% cpu",
+    "slow vm"
+   ]
+  },
+  "balloon": {
+   "name": "Memory ballooning from host overcommit",
+   "cat": "mem",
+   "aka": [
+    "balloon",
+    "mctlsz",
+    "vmmemctl",
+    "overcommit",
+    "memory pressure",
+    "paging"
+   ]
+  },
+  "host_swap": {
+   "name": "Host-level swapping of VM memory",
+   "cat": "mem",
+   "aka": [
+    "swap",
+    "swcur",
+    "swr/s",
+    "vswp",
+    "host swap",
+    "memory pressure",
+    "paging"
+   ]
+  },
+  "mem_limit": {
+   "name": "Memory limit set below configured RAM",
+   "cat": "mem",
+   "aka": [
+    "limit",
+    "memory limit",
+    "balloon",
+    "swap",
+    "paging"
+   ]
+  },
+  "mem_reservation": {
+   "name": "Memory reservation exceeds available pool resources",
+   "cat": "mem",
+   "aka": [
+    "reservation",
+    "insufficient resources",
+    "power on",
+    "resource pool",
+    "admission"
+   ]
+  },
+  "dynamic_memory": {
+   "name": "Hyper-V Dynamic Memory maximum too low",
+   "cat": "mem",
+   "aka": [
+    "dynamic memory",
+    "startup ram",
+    "maximum ram",
+    "memory demand",
+    "hyper-v",
+    "paging"
+   ]
+  },
+  "guest_mem_leak": {
+   "name": "Application memory leak inside the guest",
+   "cat": "mem",
+   "aka": [
+    "memory leak",
+    "guest",
+    "paging",
+    "committed",
+    "private bytes",
+    "out of memory"
+   ]
+  },
+  "apd": {
+   "name": "All Paths Down (APD) on a LUN",
+   "cat": "path",
+   "aka": [
+    "apd",
+    "iscsi",
+    "all paths down",
+    "dead path",
+    "storage lost",
+    "lun",
+    "inaccessible",
+    "hang"
+   ]
+  },
+  "pdl": {
+   "name": "Permanent Device Loss (PDL): LUN removed or unmapped",
+   "cat": "path",
+   "aka": [
+    "pdl",
+    "permanent device loss",
+    "lun removed",
+    "unmapped",
+    "sense data",
+    "lun",
+    "inaccessible"
+   ]
+  },
+  "single_path_down": {
+   "name": "Single failed path (redundancy lost)",
+   "cat": "path",
+   "aka": [
+    "path down",
+    "dead path",
+    "redundancy",
+    "hba",
+    "cable",
+    "sfp",
+    "lun"
+   ]
+  },
+  "wrong_psp": {
+   "name": "Wrong path selection policy (MRU/Fixed instead of Round Robin)",
+   "cat": "path",
+   "aka": [
+    "psp",
+    "redundancy",
+    "round robin",
+    "mru",
+    "fixed",
+    "multipathing",
+    "mpio",
+    "path policy",
+    "nmp",
+    "lun",
+    "latency"
+   ]
+  },
+  "iscsi_mtu_mismatch": {
+   "name": "Jumbo-frame MTU mismatch on the storage network",
+   "cat": "path",
+   "aka": [
+    "mtu",
+    "jumbo",
+    "9000",
+    "8972",
+    "iscsi",
+    "nfs",
+    "fragment",
+    "latency"
+   ]
+  },
+  "iscsi_port_binding": {
+   "name": "iSCSI port binding misconfigured",
+   "cat": "path",
+   "aka": [
+    "port binding",
+    "redundancy",
+    "iscsi",
+    "software iscsi",
+    "vmk",
+    "network port binding",
+    "paths"
+   ]
+  },
+  "fc_zoning": {
+   "name": "FC zoning / LUN masking missing for a host",
+   "cat": "path",
+   "aka": [
+    "zoning",
+    "masking",
+    "fc",
+    "fibre channel",
+    "wwn",
+    "wwpn",
+    "host group",
+    "lun",
+    "new host"
+   ]
+  },
+  "queue_depth": {
+   "name": "HBA / device queue depth too low",
+   "cat": "path",
+   "aka": [
+    "queue depth",
+    "qfull",
+    "kavg",
+    "qavg",
+    "dqlen",
+    "hba",
+    "latency"
+   ]
+  },
+  "nfs_export_perms": {
+   "name": "NFS export permissions wrong (datastore read-only or inaccessible)",
+   "cat": "path",
+   "aka": [
+    "nfs",
+    "export",
+    "root squash",
+    "no_root_squash",
+    "read-only",
+    "inaccessible"
+   ]
+  },
+  "datastore_full": {
+   "name": "Datastore or CSV out of space (VMs paused)",
+   "cat": "ds",
+   "aka": [
+    "datastore full",
+    "hang",
+    "no space",
+    "out of space",
+    "vm question",
+    "paused",
+    "capacity",
+    "csv"
+   ]
+  },
+  "thin_overcommit": {
+   "name": "Thin provisioning overcommit on a datastore",
+   "cat": "ds",
+   "aka": [
+    "thin",
+    "growth",
+    "overprovisioned",
+    "provisioned space",
+    "overcommit",
+    "capacity",
+    "paused"
+   ]
+  },
+  "array_thin_pool_full": {
+   "name": "Array thin pool full (out of space on the array)",
+   "cat": "ds",
+   "aka": [
+    "thin pool",
+    "array",
+    "out of space",
+    "0x7 0x27 0x7",
+    "capacity",
+    "paused"
+   ]
+  },
+  "vmfs_lock": {
+   "name": "VMFS file lock held by another host",
+   "cat": "ds",
+   "aka": [
+    "lock",
+    "locked",
+    "file lock",
+    "vmkfstools",
+    "owner",
+    "failed to lock",
+    "power on"
+   ]
+  },
+  "unmap_not_reclaiming": {
+   "name": "Deleted space not reclaimed (UNMAP / TRIM)",
+   "cat": "ds",
+   "aka": [
+    "unmap",
+    "trim",
+    "reclaim",
+    "space reclamation",
+    "capacity",
+    "array"
+   ]
+  },
+  "vswp_space": {
+   "name": "VM swap files (.vswp) consuming datastore space",
+   "cat": "ds",
+   "aka": [
+    "vswp",
+    "swap file",
+    "reservation",
+    "capacity",
+    "power on"
+   ]
+  },
+  "orphaned_files": {
+   "name": "Orphaned VMDK / VHDX files wasting space",
+   "cat": "ds",
+   "aka": [
+    "orphaned",
+    "unregistered",
+    "vmdk",
+    "vhdx",
+    "capacity",
+    "stale files"
+   ]
+  },
+  "cache_battery": {
+   "name": "Array controller cache battery failed (write-through mode)",
+   "cat": "ds",
+   "aka": [
+    "bbu",
+    "cache battery",
+    "write-through",
+    "write cache",
+    "raid controller",
+    "latency",
+    "slow storage"
+   ]
+  },
+  "dedupe_latency": {
+   "name": "Array inline dedupe/compression overloading controllers",
+   "cat": "ds",
+   "aka": [
+    "dedupe",
+    "deduplication",
+    "compression",
+    "data reduction",
+    "latency",
+    "slow storage",
+    "array cpu"
+   ]
+  },
+  "noisy_neighbor": {
+   "name": "Noisy neighbour VM saturating a shared datastore",
+   "cat": "ds",
+   "aka": [
+    "noisy neighbor",
+    "noisy neighbour",
+    "iops",
+    "sioc",
+    "latency",
+    "slow storage"
+   ]
+  },
+  "raid_rebuild": {
+   "name": "RAID rebuild after a failed drive degrading performance",
+   "cat": "ds",
+   "aka": [
+    "rebuild",
+    "raid",
+    "failed drive",
+    "degraded",
+    "latency",
+    "slow storage",
+    "array"
+   ]
+  },
+  "snap_chain_growth": {
+   "name": "Forgotten snapshot / checkpoint growing for months",
+   "cat": "snap",
+   "aka": [
+    "snapshot",
+    "checkpoint",
+    "delta",
+    "-000001.vmdk",
+    "avhdx",
+    "growth",
+    "forgotten"
+   ]
+  },
+  "consolidation_needed": {
+   "name": "Snapshot consolidation needed (orphaned delta disks)",
+   "cat": "snap",
+   "aka": [
+    "consolidate",
+    "consolidation needed",
+    "snapshot",
+    "delta",
+    "orphaned"
+   ]
+  },
+  "stun_on_removal": {
+   "name": "VM stun during snapshot removal / commit",
+   "cat": "snap",
+   "aka": [
+    "stun",
+    "snapshot",
+    "freeze",
+    "hang",
+    "commit",
+    "removal",
+    "pause",
+    "unstun"
+   ]
+  },
+  "vss_writer_fail": {
+   "name": "VSS writer failure inside the guest",
+   "cat": "snap",
+   "aka": [
+    "vss",
+    "writer",
+    "quiesce",
+    "shadow copy",
+    "application consistent",
+    "backup",
+    "checkpoint"
+   ]
+  },
+  "cbt_corrupt": {
+   "name": "Changed Block Tracking (CBT) corruption / reset needed",
+   "cat": "snap",
+   "aka": [
+    "cbt",
+    "changed block tracking",
+    "ctk",
+    "incremental",
+    "backup",
+    "rct",
+    "full read"
+   ]
+  },
+  "transport_mode": {
+   "name": "Backup proxy falling back to network (NBD) transport",
+   "cat": "snap",
+   "aka": [
+    "transport mode",
+    "nbd",
+    "hotadd",
+    "hot-add",
+    "san mode",
+    "proxy",
+    "backup",
+    "slow backup"
+   ]
+  },
+  "avhdx_merge_stuck": {
+   "name": "Hyper-V AVHDX merge never completed",
+   "cat": "snap",
+   "aka": [
+    "avhdx",
+    "checkpoint",
+    "merge",
+    "hyper-v",
+    "differencing disk",
+    "snapshot"
+   ]
+  },
+  "backup_repo_full": {
+   "name": "Backup repository full",
+   "cat": "snap",
+   "aka": [
+    "repository",
+    "growth",
+    "backup",
+    "no space",
+    "retention",
+    "capacity",
+    "target"
+   ]
+  },
+  "vmotion_vmk_down": {
+   "name": "vMotion vmkernel network broken (VLAN / uplink / IP)",
+   "cat": "net",
+   "aka": [
+    "vmotion",
+    "vmkernel",
+    "vmk",
+    "migration",
+    "vlan",
+    "timeout"
+   ]
+  },
+  "evc_mismatch": {
+   "name": "CPU compatibility mismatch (EVC / processor compatibility)",
+   "cat": "net",
+   "aka": [
+    "evc",
+    "cpu compatibility",
+    "cpuid",
+    "processor compatibility",
+    "migration",
+    "vmotion",
+    "live migration",
+    "new host"
+   ]
+  },
+  "kerberos_delegation": {
+   "name": "Live migration Kerberos constrained delegation missing",
+   "cat": "net",
+   "aka": [
+    "kerberos",
+    "delegation",
+    "constrained delegation",
+    "live migration",
+    "credssp",
+    "authentication",
+    "hyper-v",
+    "migration"
+   ]
+  },
+  "vlan_mismatch": {
+   "name": "VLAN ID mismatch / trunk missing the VLAN",
+   "cat": "net",
+   "aka": [
+    "vlan",
+    "port group",
+    "trunk",
+    "no network",
+    "vlan id",
+    "access",
+    "migration"
+   ]
+  },
+  "nic_teaming_wrong": {
+   "name": "NIC teaming policy mismatched with the physical switch",
+   "cat": "net",
+   "aka": [
+    "teaming",
+    "ip hash",
+    "lacp",
+    "etherchannel",
+    "flapping",
+    "load balancing",
+    "intermittent",
+    "packet loss"
+   ]
+  },
+  "vswitch_security_policy": {
+   "name": "Port group security policy blocking (promiscuous / forged transmits / MAC spoofing)",
+   "cat": "net",
+   "aka": [
+    "promiscuous",
+    "forged transmits",
+    "mac address changes",
+    "mac spoofing",
+    "security policy",
+    "nested",
+    "mac"
+   ]
+  },
+  "port_group_missing": {
+   "name": "Port group / virtual switch missing or misnamed on a host",
+   "cat": "net",
+   "aka": [
+    "port group",
+    "network label",
+    "virtual switch",
+    "switch name",
+    "migration",
+    "vmotion",
+    "no network"
+   ]
+  },
+  "mac_conflict": {
+   "name": "Duplicate MAC address (clone / overlapping MAC pool)",
+   "cat": "net",
+   "aka": [
+    "mac",
+    "duplicate mac",
+    "clone",
+    "static mac",
+    "mac pool",
+    "conflict",
+    "intermittent"
+   ]
+  },
+  "ha_isolation": {
+   "name": "HA host isolation response triggered",
+   "cat": "ha",
+   "aka": [
+    "isolation",
+    "isolation address",
+    "isolation response",
+    "ha",
+    "management network",
+    "restarted"
+   ]
+  },
+  "heartbeat_ds": {
+   "name": "HA datastore heartbeating insufficient",
+   "cat": "ha",
+   "aka": [
+    "heartbeat datastore",
+    "heartbeat",
+    "ha",
+    "datastore heartbeating",
+    "fdm",
+    "configuration issue"
+   ]
+  },
+  "admission_control": {
+   "name": "HA admission control blocking power-on",
+   "cat": "ha",
+   "aka": [
+    "admission control",
+    "insufficient resources",
+    "failover capacity",
+    "ha",
+    "power on",
+    "failover level"
+   ]
+  },
+  "drs_rule_conflict": {
+   "name": "DRS VM-Host / anti-affinity rule blocking evacuation",
+   "cat": "ha",
+   "aka": [
+    "drs",
+    "affinity",
+    "anti-affinity",
+    "rules",
+    "vm-host rule",
+    "maintenance mode",
+    "stuck"
+   ]
+  },
+  "drs_manual": {
+   "name": "DRS set to manual / partially automated",
+   "cat": "ha",
+   "aka": [
+    "drs",
+    "manual",
+    "partially automated",
+    "imbalance",
+    "recommendations",
+    "maintenance mode",
+    "stuck"
+   ]
+  },
+  "csv_redirected": {
+   "name": "CSV in redirected access mode",
+   "cat": "ha",
+   "aka": [
+    "csv",
+    "redirected",
+    "redirected access",
+    "cluster shared volume",
+    "coordinator",
+    "slow"
+   ]
+  },
+  "quorum_loss": {
+   "name": "Failover cluster quorum lost (votes / witness)",
+   "cat": "ha",
+   "aka": [
+    "quorum",
+    "votes",
+    "node weight",
+    "1177",
+    "node majority",
+    "cluster down",
+    "witness"
+   ]
+  },
+  "witness_unreachable": {
+   "name": "Cluster witness unavailable (file share / cloud / disk)",
+   "cat": "ha",
+   "aka": [
+    "witness",
+    "file share witness",
+    "cloud witness",
+    "quorum",
+    "1564",
+    "1069"
+   ]
+  },
+  "cluster_network_partition": {
+   "name": "Cluster heartbeat lost / node evicted (network partition)",
+   "cat": "ha",
+   "aka": [
+    "cluster network",
+    "heartbeat",
+    "1135",
+    "removed from membership",
+    "partition",
+    "evicted",
+    "failover"
+   ]
+  },
+  "host_disconnected": {
+   "name": "Host not responding in vCenter (management agents)",
+   "cat": "ha",
+   "aka": [
+    "disconnected",
+    "not responding",
+    "hostd",
+    "vpxa",
+    "management agents",
+    "vcenter"
+   ]
+  },
+  "tools_outdated": {
+   "name": "VMware Tools not running / outdated",
+   "cat": "guest",
+   "aka": [
+    "vmware tools",
+    "tools",
+    "vmtoolsd",
+    "guest heartbeat",
+    "vm monitoring",
+    "drivers"
+   ]
+  },
+  "ics_outdated": {
+   "name": "Hyper-V integration services outdated / disabled",
+   "cat": "guest",
+   "aka": [
+    "integration services",
+    "integration components",
+    "heartbeat",
+    "hyper-v",
+    "kvp",
+    "update required"
+   ]
+  },
+  "time_drift": {
+   "name": "Guest clock drift from host/guest time sync conflict",
+   "cat": "guest",
+   "aka": [
+    "time",
+    "clock",
+    "ntp",
+    "time sync",
+    "w32time",
+    "drift",
+    "skew"
+   ]
+  },
+  "host_ntp_wrong": {
+   "name": "Hypervisor host clock wrong (host NTP broken)",
+   "cat": "guest",
+   "aka": [
+    "ntp",
+    "host time",
+    "clock",
+    "time sync",
+    "drift",
+    "time",
+    "skew"
+   ]
+  },
+  "guest_disk_full": {
+   "name": "Guest filesystem full (not the datastore)",
+   "cat": "guest",
+   "aka": [
+    "disk full",
+    "c: drive",
+    "guest disk",
+    "volume full",
+    "space",
+    "capacity"
+   ]
+  },
+  "vnic_e1000": {
+   "name": "Legacy E1000 vNIC dropping packets under load",
+   "cat": "guest",
+   "aka": [
+    "e1000",
+    "vmxnet3",
+    "nic",
+    "adapter",
+    "packet loss",
+    "rx ring",
+    "drops"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "vs-0001",
+   "dx": "host_swap",
+   "from": "Night operator",
+   "subj": "Every VM on esx05 is unbearably slow",
+   "body": "Monitoring went amber for all 40-odd VMs on esx05 at 01:10. RDP takes a minute to draw the desktop. The other hosts in the cluster are fine.",
+   "c": {
+    "perf": "esxtop (memory view, esx05): PMEM/MB: 262038 total, 2310 free; state: hard\n  NAME      MEMSZ  MCTLSZ  SWCUR   SWR/s  SWW/s\n  WEB14      8192     0.0  3911    48.2   12.7\n  APP31     16384     0.0  6020    61.9   20.4\n  RPT02     12288     0.0  4877    55.1    9.3\nDisk view: datastore with .vswp files at DAVG 32 ms.",
+    "tools": "Most VMs on esx05: VMware Tools 'Not installed'. They were imported from the old platform last week (P2V/V2V batch 3).",
+    "cluster": "DRS: Partially automated on cluster LEGACY. 14 migration recommendations pending since Monday.",
+    "change": "\"Batch 3 of the migration landed on esx05 last week.\"",
+    "array": "Array healthy; the busy volume is DS-LEGACY-02 where the VM swap files live."
+   },
+   "key": [
+    "perf",
+    "tools"
+   ],
+   "why": "esx05 is in the 'hard' memory state and actively swapping guest memory to .vswp files (SWCUR/SWR/s high). Ballooning is zero because the imported VMs have no VMware Tools, so the gentle reclaim mechanism isn't available and the host goes straight to swapping. Pending DRS recommendations were never applied.",
+   "lesson": "SWCUR and SWR/s above zero are the worst memory case: the host is paging VM memory to disk. Install Tools (balloon driver) on every VM and keep hosts out of the hard state by balancing or adding RAM.",
+   "topics": [
+    "vSphere",
+    "Memory"
+   ],
+   "near": {
+    "balloon": "Is MCTLSZ actually doing anything here? What does the host use instead?",
+    "drs_manual": "DRS being manual let this build up, but what is the host doing to its VMs right now?"
+   }
+  },
+  {
+   "id": "vs-0002",
+   "dx": "iscsi_mtu_mismatch",
+   "from": "Leah, Infrastructure",
+   "subj": "Storage fine for small stuff, chokes on big copies",
+   "body": "Since the core switch replacement the VMs on our iSCSI datastores are OK idle but freeze for seconds during backups and big file copies. vmkernel.log is full of iSCSI errors.",
+   "c": {
+    "vmkping": "[root@esx11:~] vmkping -I vmk2 -d -s 8972 10.40.8.20\nPING 10.40.8.20 (10.40.8.20): 8972 data bytes\n\n--- 10.40.8.20 ping statistics ---\n3 packets transmitted, 0 packets received, 100% packet loss\n[root@esx11:~] vmkping -I vmk2 -d -s 1472 10.40.8.20\n3 packets transmitted, 3 packets received, 0% packet loss",
+    "vnet": "vSwitch2 (iSCSI): MTU 9000. vmk2 / vmk3: MTU 9000. Array iSCSI ports: MTU 9000.",
+    "events": "vmkernel.log: iscsi_vmk: iscsivmk_ConnNetRegister... WARNING: iscsi_vmk: iscsivmk_StopConnection: vmhba64:CH:0 T:0 CN:0: iSCSI connection is being marked \"OFFLINE\" (Event:4)\nRepeated during heavy I/O.",
+    "change": "\"Core switches swapped last Saturday. Config was migrated by the network partner.\"",
+    "paths": "Paths flap between active and dead under load; all active when idle."
+   },
+   "key": [
+    "vmkping",
+    "change"
+   ],
+   "why": "ESXi and the array send 9000-byte frames, but the new switches pass only 1500 (vmkping with don't-fragment at 8972 fails, 1472 works). Small I/O fits in standard frames; large transfers get dropped, so sessions time out. Set MTU 9000 (or the platform's jumbo maximum) on every switch port and VLAN in the path.",
+   "lesson": "Test jumbo frames end to end with 'vmkping -d -s 8972' (9000 minus 28 bytes of IP/ICMP headers). MTU must match on vmk, vSwitch, every physical switch hop and the target.",
+   "topics": [
+    "vSphere",
+    "iSCSI",
+    "Networking"
+   ],
+   "near": {
+    "apd": "The paths drop under load, but what makes big transfers fail while small ones work?"
+   }
+  },
+  {
+   "id": "vs-0003",
+   "dx": "cpu_overcommit",
+   "from": "Priya, Finance Systems",
+   "subj": "Month-end close crawling on the ledger servers",
+   "body": "Every month-end morning the ledger app servers (FIN-APP01..03) take ages to post batches. The VMs themselves say they're only at 40% CPU, so it can't be CPU, right? The app vendor blames our storage.",
+   "c": {
+    "perf": "esxtop (CPU view, host esx07), 09:12, values are per-VM group totals:\n  NAME        NWLD  %USED  %RDY   %CSTP  %MLMTD\n  FIN-APP01    12   148.2   71.4   0.6    0.0    (4 vCPU -> ~17.9% ready per vCPU)\n  FIN-APP02    12   139.8   66.0   0.4    0.0    (4 vCPU -> ~16.5%)\n  FIN-APP03    12   141.1   69.2   0.5    0.0\nHost: 2 x 12 cores, 98 vCPUs powered on, PCPU UTIL 94%.",
+    "change": "\"Nothing for finance. Infra did move the new BI cluster (12 VMs, 8 vCPU each) onto the same hosts last month to free up the old blades.\"",
+    "vmcfg": "FIN-APP01-03: 4 vCPU, 16 GB. No limits or reservations. Shares Normal.",
+    "array": "Volume FIN-DS01: 1.1 ms average latency during the close, controllers idle at 18%.",
+    "guestlog": "Guest perfmon: Processor % Processor Time ~40%, Processor Queue Length 9-14 on 4 vCPUs."
+   },
+   "key": [
+    "perf",
+    "change"
+   ],
+   "why": "The VMs spend ~17% of their time per vCPU ready to run but waiting for a physical core, because the host is running ~4 vCPUs per core after the BI VMs moved in. Inside the guest this looks like modest CPU use with a long run queue. Co-stop and limits are zero, and the array is fast, so storage is ruled out.",
+   "lesson": "Guest CPU % only measures time the VM actually got. Check %RDY: above ~5% per vCPU is worth a look, above 10% is real contention. Fix with fewer vCPUs per core (DRS, more hosts, right-size VMs).",
+   "topics": [
+    "vSphere",
+    "CPU scheduling"
+   ],
+   "near": {
+    "wide_vm_costop": "Look at %CSTP. Is it the VM's width or the host's crowding that hurts here?"
+   }
+  },
+  {
+   "id": "vs-0004",
+   "dx": "evc_mismatch",
+   "from": "Ahmed, Server team",
+   "subj": "vMotion only works in one direction",
+   "body": "We added esx41 and esx42 (new hardware) to cluster PROD-C. VMs can move from the old hosts to the new ones fine, but anything that has been rebooted on the new hosts won't vMotion back. Maintenance on the new hosts is now a pain.",
+   "c": {
+    "events": "Migration check for APP-17 (esx41 -> esx33):\n  The target host does not support the virtual machine's current hardware requirements.\n  Use a cluster with Enhanced vMotion Compatibility (EVC) enabled to create a uniform set of CPU features across the cluster, or use per-VM EVC for a consistent set of CPU features for a virtual machine and allow the virtual machine to be moved to a host capable of supporting that set of CPU features.",
+    "cluster": "PROD-C: EVC mode Disabled. Hosts esx31-36: Intel Xeon Gold 6148 (Skylake). esx41-42: Intel Xeon Gold 6338 (Ice Lake).",
+    "vmkping": "vmkping -I vmk1 between esx41 and esx33 vMotion addresses: 0% loss, 0.2 ms.",
+    "vnet": "vMotion port group, VLAN 220, MTU 9000 on all hosts; same port groups everywhere.",
+    "change": "\"New hosts added two weeks ago, no other changes.\""
+   },
+   "key": [
+    "events",
+    "cluster"
+   ],
+   "why": "With EVC disabled, a VM that powers on on an Ice Lake host sees newer CPU features than the Skylake hosts offer, so vMotion back to them is refused. Old-to-new works because new CPUs support the older feature set. Enable EVC at the Skylake baseline (VMs need a power cycle to drop to it) or use per-VM EVC.",
+   "lesson": "Mixed CPU generations in one cluster need EVC (or Hyper-V processor compatibility mode). 'Works one way only' and 'only after a reboot on the new host' point to CPU feature masks, not the network.",
+   "topics": [
+    "vSphere",
+    "vMotion"
+   ],
+   "near": {
+    "vmotion_vmk_down": "The vMotion network tests pass. What is the migration check actually complaining about?"
+   }
+  },
+  {
+   "id": "vs-0005",
+   "dx": "wrong_psp",
+   "from": "Jonas, VMware admin",
+   "subj": "New datastore slower than the old ones, same array",
+   "body": "We added DS-SQL-05 on the same all-flash array as DS-SQL-01..04. VMs moved there see roughly double the latency under load, and the array team swears the volume is identical.",
+   "c": {
+    "paths": "esxcli storage nmp device list -d naa.624a93701c2b3d4e5f6a7b8c00011205\n   Device Display Name: ACME Fibre Channel Disk (naa.624a93701c2b3d4e5f6a7b8c00011205)\n   Storage Array Type: VMW_SATP_ALUA\n   Path Selection Policy: VMW_PSP_MRU\n   Working Paths: vmhba2:C0:T0:L5\n(DS-SQL-01..04: Path Selection Policy: VMW_PSP_RR, Working Paths: 4 paths)",
+    "perf": "esxtop disk device view under load: naa...205 DAVG/cmd 3.8 ms, ACTV 64, QUED 21; naa...201 DAVG 0.9 ms, QUED 0.",
+    "array": "Array front-end ports: CT0.FC0 82% busy; CT0.FC1, CT1.FC0, CT1.FC1 under 10%. Volume latency at the array 0.4 ms.",
+    "change": "\"I created DS-SQL-05 from the vSphere client this time instead of the array plugin.\"",
+    "events": "No path state changes, no dead paths."
+   },
+   "key": [
+    "paths",
+    "array"
+   ],
+   "why": "The new LUN got the default MRU policy, so all I/O goes down one path to one array port while the other three paths idle. The older LUNs were set to Round Robin by the array plugin. Set VMW_PSP_RR (ideally with a SATP claim rule so new LUNs get it automatically).",
+   "lesson": "When one LUN behaves worse than its siblings on the same array, compare 'esxcli storage nmp device list'. Use the array vendor's recommended PSP, and set it with a claim rule, not by hand per LUN.",
+   "topics": [
+    "vSphere",
+    "Multipathing"
+   ],
+   "near": {
+    "queue_depth": "Queuing is a symptom here. Why is it all piling onto one path?"
+   }
+  },
+  {
+   "id": "vs-0006",
+   "dx": "wide_vm_costop",
+   "from": "Marco, DBA",
+   "subj": "Gave SQL more cores and it got slower",
+   "body": "Our reporting SQL VM was a bit slow so I asked for it to go from 8 to 24 vCPUs. Now queries are slower than before and the VM barely uses its CPUs. Can we have 32?",
+   "c": {
+    "perf": "esxtop (CPU view, expanded 'e' for SQLRPT01, host esx12):\n  NAME          %USED  %RDY  %CSTP  %MLMTD\n  vmx-vcpu-0     31.2   2.1   14.8   0.0\n  vmx-vcpu-1     12.4   2.0   15.3   0.0\n  ...\n  vmx-vcpu-23     9.7   1.9   15.1   0.0\nHost: 2 sockets x 14 cores, PCPU UTIL 41%.",
+    "vmcfg": "SQLRPT01: 24 vCPU (24 sockets x 1 core), 96 GB RAM. No limits. Host has 28 physical cores, 14 per NUMA node.",
+    "change": "\"Ticket CHG-4411 last Tuesday: vCPU 8 -> 24 for SQLRPT01.\"",
+    "guestlog": "Task Manager in guest: overall CPU 11%. A few cores busy, most nearly idle. SQL MAXDOP 0.",
+    "array": "Datastore latency 1-2 ms, no queuing."
+   },
+   "key": [
+    "perf",
+    "vmcfg"
+   ],
+   "why": "Ready time is low, so the host isn't overcrowded; instead every vCPU shows ~15% co-stop. A 24-vCPU VM on a 28-core host must keep its vCPUs roughly in step, so idle vCPUs hold back busy ones. The VM is also wider than one NUMA node. More vCPUs would make it worse.",
+   "lesson": "High %CSTP with low %RDY means the VM is too wide, not the host too busy. Right-size vCPUs to what the workload actually uses and keep large VMs within a NUMA node where possible.",
+   "topics": [
+    "vSphere",
+    "CPU scheduling",
+    "SQL Server"
+   ],
+   "near": {
+    "cpu_overcommit": "Is %RDY actually high here, or is a different counter standing out?"
+   }
+  },
+  {
+   "id": "vs-0007",
+   "dx": "vss_writer_fail",
+   "from": "Backup admin",
+   "subj": "SQL02 backup failing every night with 32768",
+   "body": "Host-level backup of SQL02 (Hyper-V cluster HVCL1) fails nightly since Friday. All other VMs back up fine. It just says error 32768 and something about a checkpoint.",
+   "c": {
+    "backup": "Job 'HV-Tier1' 2026-11-24 22:04:\n  SQL02: Failed to create VM recovery checkpoint (ID 6E1F...). Error code: '32768'.\n  Failed to create VM recovery snapshot, VM ID 6e1f... Retrying in 600 sec...\n  SQL02: Error: Job failed after 3 retries.",
+    "guestlog": "Inside SQL02:\nC:\\> vssadmin list writers\nWriter name: 'SqlServerWriter'\n   Writer Id: {a65faa63-5ea8-4ebc-9dbd-a0c4db26912a}\n   State: [8] Failed\n   Last error: Non-retryable error\nWriter name: 'System Writer'\n   State: [1] Stable\n   Last error: No error\nApplication log: SQLWRITER 24583 'Sqllib error: OLE DB Error encountered calling ICommandText::Execute. hr = 0x80040e14.'",
+    "tools": "Get-VMIntegrationService SQL02: Backup (volume shadow copy) Enabled True, PrimaryStatusDescription OK.",
+    "change": "\"DBA restored a database named 'Reporting Old' with a space in an odd collation on Friday.\"",
+    "datastore": "CSV Volume2: 38% used."
+   },
+   "key": [
+    "guestlog",
+    "backup"
+   ],
+   "why": "The Hyper-V backup integration is fine, but inside the guest the SQL Server VSS writer is in a Failed state, so the in-guest shadow copy (and therefore the production/recovery checkpoint) fails with 32768. The writer started failing after Friday's database restore. Fix the database issue and restart the SQL Writer service, then confirm writers are Stable.",
+   "lesson": "Application-consistent backup of a VM depends on VSS inside the guest. When one VM fails and others succeed, run 'vssadmin list writers' in that guest and look for a writer not in [1] Stable.",
+   "topics": [
+    "Hyper-V",
+    "Backup",
+    "VSS"
+   ],
+   "near": {
+    "ics_outdated": "The backup integration service reports OK. Look one layer further in."
+   }
+  },
+  {
+   "id": "vs-0008",
+   "dx": "balloon",
+   "from": "Dana, Application Support",
+   "subj": "Java app pausing, guest shows memory full",
+   "body": "Our Tomcat VMs on cluster PROD-B started paging and garbage-collecting like mad yesterday afternoon. Nothing changed in the app. The guests report almost all RAM in use but the heap is the same size as always.",
+   "c": {
+    "perf": "esxtop (memory view, host esx21), MEM overcommit avg: 1.21; state: soft\n  NAME       MEMSZ   GRANT   MCTLSZ  MCTLTGT  SWCUR  SWR/s\n  TOMCAT01   16384   10140   6102    6240      0.0   0.00\n  TOMCAT02   16384    9877   6350    6400      0.0   0.00\n  TOMCAT03   16384   10322   5890    6012      0.0   0.00\n(MB)",
+    "cluster": "Event 15:40 yesterday: Host esx22 entered maintenance mode (firmware update, not exited). DRS moved 31 VMs to esx20/esx21.",
+    "vmcfg": "TOMCAT01-03: 16 GB, no memory limit, no reservation.",
+    "tools": "VMware Tools running, current. vmmemctl balloon driver loaded.",
+    "guestlog": "TOMCAT02 syslog: kernel: [vmmemctl] balloon target 6400 MB; GC log: Full GC every 40 s."
+   },
+   "key": [
+    "perf",
+    "cluster"
+   ],
+   "why": "With esx22 left in maintenance mode, the remaining hosts are overcommitted (memory state soft) and the balloon driver is reclaiming ~6 GB from each Tomcat guest. The guest sees that memory as used, so it pages and the JVM struggles. No limit is set, so this is host pressure, not configuration.",
+   "lesson": "MCTLSZ > 0 means the host is reclaiming guest memory via the balloon driver. If there's no limit on the VM, ballooning means host memory pressure: add capacity or rebalance before it turns into host swapping.",
+   "topics": [
+    "vSphere",
+    "Memory"
+   ],
+   "near": {
+    "guest_mem_leak": "The heap size is unchanged. Who is actually taking the memory away?",
+    "mem_limit": "Check the VM settings: is there a limit, or is the host short?"
+   }
+  },
+  {
+   "id": "vs-0009",
+   "dx": "pdl",
+   "from": "Eva, Storage team",
+   "subj": "Two hosts complaining after my cleanup",
+   "body": "I tidied up some volumes on the SAN that the CMDB said were decommissioned. Now esx31 and esx32 are throwing storage alarms and a VM called LEGACYHR has gone grey. I only removed unused stuff!",
+   "c": {
+    "events": "vmkernel.log (esx31):\n2026-11-20T15:02:11Z cpu7)NMP: nmp_ThrottleLogForDevice:3893: Cmd 0x2a (0x45d8c1a2b3c0, 0) to dev \"naa.60060e80123456000001234500000117\" on path \"vmhba2:C0:T3:L17\" Failed:\n2026-11-20T15:02:11Z cpu7)NMP: nmp_ThrottleLogForDevice:3898: H:0x0 D:0x2 P:0x0 Valid sense data: 0x5 0x25 0x0. Act:FAILOVER\n2026-11-20T15:02:12Z cpu7)ScsiDevice: 8726: Device naa.60060e80123456000001234500000117 is permanently inaccessible. Affected datastores (if any): \"DS-HR-OLD\".",
+    "paths": "esxcli storage core path list -d naa.60060e80123456000001234500000117: 4 paths, State: dead on all 4.",
+    "array": "Array audit log: 15:01:58 admin 'eva' unmapped volume HR_OLD_01 from host group ESX-CL3 (2 hosts). Volume moved to recycle bin.",
+    "scope": "\"Only LEGACYHR. It's the payroll archive, HR still opens it at month end.\"",
+    "datastore": "DS-HR-OLD: inaccessible. Was 61% used before."
+   },
+   "key": [
+    "events",
+    "array"
+   ],
+   "why": "The array answered with sense data 0x5 0x25 0x0 (LOGICAL UNIT NOT SUPPORTED): the LUN was unmapped, so ESXi declares Permanent Device Loss rather than waiting as it would for APD. The CMDB was wrong and LEGACYHR still lived there. Re-map the volume from the recycle bin.",
+   "lesson": "Sense 0x5 0x25 0x0 = the array says 'no such LUN': PDL. Before unmapping, check from the hypervisor side (datastore VMs, files, storage views), never just from the CMDB.",
+   "topics": [
+    "vSphere",
+    "SAN"
+   ],
+   "near": {
+    "apd": "APD is when paths die silently. What did the array actually say this time?"
+   }
+  },
+  {
+   "id": "vs-0010",
+   "dx": "snap_chain_growth",
+   "from": "Ops dashboard",
+   "subj": "DS-ERP-02 at 94% and climbing",
+   "body": "Capacity alert: DS-ERP-02 went from 71% to 94% used in three weeks. No new VMs were deployed there. Can storage just grow the LUN?",
+   "c": {
+    "snap": "Snapshot manager, ERP-DB01:\n  Before SP4 upgrade   created 2026-02-03 by j.wills   'test rollback, delete after go-live'\n    You are here\nDatastore browser: ERP-DB01-000001.vmdk 1.31 TB (base ERP-DB01.vmdk 1.5 TB thick).",
+    "datastore": "DS-ERP-02: capacity 4 TB, free 245 GB. Largest file: ERP-DB01-000001.vmdk.",
+    "change": "\"Year-end archiving job started three weeks ago, it rewrites a lot of tables.\"",
+    "backup": "Nightly backup OK. Backup snapshots are created and removed each night as expected.",
+    "perf": "ERP-DB01 GAVG 6 ms, slightly higher than siblings."
+   },
+   "key": [
+    "snap",
+    "datastore"
+   ],
+   "why": "A snapshot taken ten months ago for an upgrade rollback was never deleted. Every write since then lands in the delta disk, which has grown to 1.3 TB; the archiving job's rewrites accelerated it. Delete (commit) the snapshot during a quiet window, with enough free space.",
+   "lesson": "Snapshots are not backups and should live hours or days, not months. A growing -00000N.vmdk / .avhdx is the first place to look when a datastore fills with no new VMs.",
+   "topics": [
+    "vSphere",
+    "Snapshots"
+   ],
+   "near": {
+    "datastore_full": "The datastore is filling, but what is eating the space?",
+    "thin_overcommit": "Look at what grew: a thin disk, or something else?"
+   }
+  },
+  {
+   "id": "vs-0011",
+   "dx": "kerberos_delegation",
+   "from": "Chris, Windows infrastructure",
+   "subj": "Shared-nothing Move-VM fails from my admin box",
+   "body": "Trying to move a VM between two standalone Hyper-V hosts (HVSA01 -> HVSA02) from my management workstation. It fails straight away with a credentials error. My account is a Hyper-V admin on both.",
+   "c": {
+    "events": "PS> Move-VM -ComputerName HVSA01 -Name WEBTEST3 -DestinationHost HVSA02 -IncludeStorage -DestinationStoragePath D:\\VMs\\WEBTEST3\nMove-VM : Virtual machine migration operation for 'WEBTEST3' failed at migration source 'HVSA01'.\nFailed to establish a connection with host 'HVSA02': No credentials are available in the security package (0x8009030E).",
+    "cluster": "Standalone hosts, no failover cluster.\nPS> Get-VMHost HVSA01 | fl VirtualMachineMigrationEnabled, VirtualMachineMigrationAuthenticationType\nVirtualMachineMigrationEnabled            : True\nVirtualMachineMigrationAuthenticationType : Kerberos",
+    "vmkping": "Test-NetConnection HVSA02 -Port 6600 from HVSA01: TcpTestSucceeded True. Ping OK.",
+    "change": "\"HVSA02 was rebuilt and rejoined to the domain last week.\"",
+    "guestlog": "AD: computer object HVSA01, Delegation tab: 'Trust this computer for delegation to specified services only' lists cifs/HVSA02-OLD and 'Microsoft Virtual System Migration Service'/HVSA02-OLD only."
+   },
+   "key": [
+    "events",
+    "guestlog",
+    "cluster"
+   ],
+   "why": "With Kerberos as the live-migration auth type and the move started remotely, the source host must delegate your credentials to the destination's 'Microsoft Virtual System Migration Service' and cifs services. HVSA01's constrained delegation still points at the old computer object, so there's no ticket to forward: 0x8009030E. Add delegation entries for the new HVSA02.",
+   "lesson": "Remote live migration between non-clustered Hyper-V hosts with Kerberos needs constrained delegation on each source host to the destination's migration and cifs services. CredSSP works only when you are logged on to the source host.",
+   "topics": [
+    "Hyper-V",
+    "Live migration",
+    "Active Directory"
+   ],
+   "near": {
+    "vmotion_vmk_down": "The port is reachable. The error is about credentials, not the network."
+   }
+  },
+  {
+   "id": "vs-0012",
+   "dx": "mem_limit",
+   "from": "Tom, Linux team",
+   "subj": "New monitoring VM swapping though the host has loads free",
+   "body": "Built MON05 with 32 GB because Prometheus is hungry. It's swapping hard inside Linux, but vCenter says the host is only 45% memory used. Bad template?",
+   "c": {
+    "vmcfg": "MON05: 8 vCPU, Memory 32 GB. Memory resource allocation: Reservation 0 MB, Limit 8192 MB, Shares Normal.",
+    "perf": "esxtop (memory view, esx16), state: high\n  NAME    MEMSZ   GRANT   MCTLSZ   SWCUR\n  MON05   32768    8190   22140    2380\nHost: PMEM free 141 GB.",
+    "change": "\"Cloned from the old 'small-linux' template, which used to be 8 GB.\"",
+    "guestlog": "MON05 syslog: kswapd0 busy; free -m shows 31 GB total but most consumed by vmmemctl; prometheus OOM-killed once.",
+    "cluster": "No HA/DRS warnings, cluster memory 45% used."
+   },
+   "key": [
+    "vmcfg",
+    "perf"
+   ],
+   "why": "The VM inherited an 8 GB limit from its template. Even though the host has 141 GB free, ESXi won't grant MON05 more than 8 GB, so it balloons ~22 GB and swaps the rest. Remove the limit.",
+   "lesson": "Ballooning or swapping on a host in the 'high' (no pressure) state points to a per-VM or pool limit. Limits survive cloning: check templates for them.",
+   "topics": [
+    "vSphere",
+    "Memory"
+   ],
+   "near": {
+    "balloon": "The balloon is inflated, but is the host under any pressure at all?"
+   }
+  },
+  {
+   "id": "vs-0013",
+   "dx": "apd",
+   "from": "Service desk",
+   "subj": "Dozens of servers frozen, can't even open console",
+   "body": "Lots of calls: file shares, the intranet and the CRM are all hanging. In vCenter the VMs show as running but the console is black and nothing responds. Some ESXi hosts show warnings.",
+   "c": {
+    "events": "vmkernel.log (esx03):\n2026-11-12T08:14:07Z cpu12)StorageApdHandler: 1066: Device or filesystem with identifier [naa.6000d31000a1b2000000000000000041] has entered the All Paths Down state.\n2026-11-12T08:16:27Z cpu4)StorageApdHandler: 609: APD timeout event for 0x430b2a1c40d0 [naa.6000d31000a1b2000000000000000041]\n2026-11-12T08:16:27Z cpu4)StorageApdHandler: 1149: Device or filesystem with identifier [naa.6000d31000a1b2000000000000000041] has entered the All Paths Down Timeout state after being in the All Paths Down state for 140 seconds. I/Os will now be fast failed.",
+    "paths": "esxcli storage core path list -d naa.6000d31000a1b2000000000000000041 | grep -E 'Runtime|State:'\n   Runtime Name: vmhba64:C0:T0:L41\n   State: dead\n   Runtime Name: vmhba64:C1:T0:L41\n   State: dead\n   Runtime Name: vmhba64:C2:T1:L41\n   State: dead\n   Runtime Name: vmhba64:C3:T1:L41\n   State: dead",
+    "scope": "\"Only VMs on datastore DS-GEN-04 are hung. VMs on DS-GEN-01..03 are fine.\"",
+    "change": "\"Network team was doing a firmware upgrade on the iSCSI switch stack this morning. They said it's 'non-disruptive'.\"",
+    "array": "Array GUI: volume DS-GEN-04 online and mapped to all hosts. Controller B rebooted at 08:13 (on its own?), iSCSI sessions from hosts to target IQN ...:gen04 = 0."
+   },
+   "key": [
+    "events",
+    "paths"
+   ],
+   "why": "Every path to the LUN went dead with no SCSI sense data from the array, so ESXi treats it as All Paths Down (possibly temporary) and keeps retrying, then fast-fails I/O after the 140 s APD timeout. The trigger was the iSCSI switch work dropping the sessions to that target. The LUN is still mapped, which rules out PDL.",
+   "lesson": "APD = all paths gone with no explanation from the array (could come back). PDL = the array says the device is gone (SCSI sense 0x5 0x25 0x0). Check 'esxcli storage core path list' and vmkernel.log for which one it is.",
+   "topics": [
+    "vSphere",
+    "iSCSI",
+    "Storage"
+   ],
+   "near": {
+    "pdl": "Did the array send sense data saying the device is gone, or did it simply stop answering?",
+    "single_path_down": "How many of the paths are dead?"
+   }
+  },
+  {
+   "id": "vs-0014",
+   "dx": "cpu_limit",
+   "from": "Hyper-V monitoring (SCOM)",
+   "subj": "ALERT: BUILD04 processor queue length critical",
+   "body": "Processor Queue Length > 20 for 30 minutes on BUILD04 (Windows Server 2022 guest on cluster HVCL2). Build pipeline jobs timing out.",
+   "c": {
+    "vmcfg": "PS> Get-VMProcessor -VMName BUILD04 | fl Count, Reserve, Maximum, RelativeWeight\nCount          : 8\nReserve        : 0\nMaximum        : 25\nRelativeWeight : 100",
+    "perf": "Host HV03 perfmon: Hyper-V Hypervisor Logical Processor(_Total)\\% Total Run Time = 31%.\nHyper-V Hypervisor Virtual Processor(BUILD04:Hv VP 0..7)\\% Guest Run Time = 24.6-25.0% each, flat-lined.",
+    "guestlog": "Inside BUILD04: Task Manager shows CPU pinned at 100%, msbuild.exe and cl.exe busy.",
+    "change": "\"BUILD04 was cloned from the old lab template, the one we used for the student lab VMs.\"",
+    "scope": "\"Other VMs on HV03 are fine. The host is mostly idle.\""
+   },
+   "key": [
+    "vmcfg",
+    "perf"
+   ],
+   "why": "The VM's processor Maximum (virtual machine limit) is 25%, inherited from a lab template. Each virtual processor flat-lines at exactly 25% guest run time while the host is mostly idle, so the guest sees itself pegged at 100%. Remove the limit (Set-VMProcessor -Maximum 100).",
+   "lesson": "A VM pegged at 100% inside while the host is idle smells of a limit. Counters that flat-line at a round number (25%, 2000 MHz) are the giveaway; check limits on the VM and its parent resource pool.",
+   "topics": [
+    "Hyper-V",
+    "CPU scheduling"
+   ],
+   "near": {
+    "guest_app_cpu": "The build tools are busy, but why can't they use the idle host?"
+   }
+  },
+  {
+   "id": "vs-0015",
+   "dx": "single_path_down",
+   "from": "vCenter alarm email",
+   "subj": "Alarm: Storage path redundancy degraded on esx09",
+   "body": "[VMware vCenter - Alarm] Degraded storage path redundancy. Target: esx09.corp.example. No user complaints. Is this urgent or can it wait until Monday?",
+   "c": {
+    "events": "vCenter event: Path redundancy to storage device naa.600a098038303053453f4a6f4c2d3843 degraded. Path vmhba3:C0:T1:L8 is down. Affected datastores: DS-PRD-08.\nvmkernel.log: qlnativefc: vmhba3(af:0.1): Loop down - waiting for link.",
+    "paths": "esxcli storage core path list -d naa.600a098038303053453f4a6f4c2d3843 | grep -E 'Runtime|State:'\n   Runtime Name: vmhba2:C0:T0:L8\n   State: active\n   Runtime Name: vmhba2:C0:T1:L8\n   State: active\n   Runtime Name: vmhba3:C0:T0:L8\n   State: dead\n   Runtime Name: vmhba3:C0:T1:L8\n   State: dead",
+    "perf": "DAVG 1.4 ms on DS-PRD-08, no latency change.",
+    "change": "\"Datacentre team re-patched rack R14 on Thursday.\"",
+    "array": "Array: host esx09 initiators: WWPN ...:5a online, WWPN ...:5b offline."
+   },
+   "key": [
+    "paths",
+    "events"
+   ],
+   "why": "Both paths through vmhba3 are dead (link down on that HBA port), while vmhba2's paths are active. VMs still run because the other fabric carries I/O, but the host has no redundancy left. Likely a cable or SFP disturbed in the re-patch.",
+   "lesson": "One HBA's paths dead while the rest are active = lost redundancy, not an outage. Fix it promptly: the next single failure becomes an APD.",
+   "topics": [
+    "vSphere",
+    "Fibre Channel"
+   ],
+   "near": {
+    "apd": "Are all paths down, or only some?"
+   }
+  }
+ ]
+}
