@@ -260,3 +260,13 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Lambda "Runtime exited with error: signal: killed" real; behaviour varies by runtime.
 - S3 expired presigned URL XML and InvalidObjectState wording from memory; BPA RestrictPublicBuckets behaviour confident.
 - Cost usage types / Azure meter names close but may differ. Subnet-full arithmetic simplified.
+
+## Linux (linux-d, turn 2: 40 tickets)
+- mv'd binary keeps user_home_t → systemd 203/EXEC (widely reported; AVC line reconstructed).
+- NetworkManager 'unmanaged-user-conf' reason for NM_CONTROLLED=no (from memory); RHEL 9 lacks network-scripts (solid).
+- From memory: MariaDB max_open_files message; filebeat harvester permission denied; 'Job type reload is not applicable';
+  Debian "invoke-rc.d: policy-rc.d denied execution of start."
+- pstore file names (dmesg-efi-*) and log prefix approximate.
+- fdinfo flags 0100001 (O_LARGEFILE + O_WRONLY, no append): worth a glance.
+- ninja default jobs: nproc+2 on >2 CPUs (34 on a 32-core box).
+- Central AuthorizedKeysFile /etc/ssh/keys/%u classed as sshd_no_pubkey (near: ssh_key_missing). Confirm category.

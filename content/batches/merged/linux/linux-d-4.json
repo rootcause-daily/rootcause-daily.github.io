@@ -1,0 +1,589 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxd_mem_leak": {
+   "name": "Application memory leak",
+   "cat": "proc",
+   "aka": [
+    "memory leak",
+    "leak",
+    "rss",
+    "memory",
+    "growing memory"
+   ]
+  },
+  "lxd_initramfs": {
+   "name": "Initramfs missing storage drivers (dracut shell)",
+   "cat": "boot",
+   "aka": [
+    "initramfs",
+    "dracut",
+    "initrd",
+    "kernel",
+    "update",
+    "emergency shell"
+   ]
+  },
+  "lxd_kmod_missing": {
+   "name": "Kernel module not built for the new kernel",
+   "cat": "boot",
+   "aka": [
+    "kernel",
+    "module",
+    "dkms",
+    "modprobe",
+    "driver",
+    "update"
+   ]
+  },
+  "lxd_selinux_bool": {
+   "name": "SELinux boolean not enabled",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "setsebool",
+    "getsebool",
+    "boolean",
+    "avc"
+   ]
+  },
+  "lxd_selinux_port": {
+   "name": "SELinux port type not allowed",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "semanage port",
+    "port",
+    "avc",
+    "bind"
+   ]
+  },
+  "lxd_journal_size": {
+   "name": "systemd journal not size-capped",
+   "cat": "fs",
+   "aka": [
+    "journald",
+    "journal",
+    "/var/log",
+    "logs",
+    "disk space",
+    "systemmaxuse"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "sshd_no_pubkey",
+   "subj": "Since the new VPN pool, jump host wants a password",
+   "body": "Since Monday, when we connect through the VPN and SSH to jump01, it asks for a password instead of using our keys. In the office it works with keys as always. The network team says they only changed the VPN address pool.",
+   "c": {
+    "history": "tail -4 /etc/ssh/sshd_config\nMatch Address *,!10.0.0.0/8,!192.168.50.0/24\n    PubkeyAuthentication no\n    PasswordAuthentication yes\n    MaxAuthTries 3\n(192.168.50.0/24 = old VPN pool)",
+    "error": "sshd -T -C user=ines,host=vpn,addr=172.18.4.20 | grep -E 'pubkeyauth|passwordauth'\npubkeyauthentication no\npasswordauthentication yes",
+    "change": "\"VPN pool moved from 192.168.50.0/24 to 172.18.0.0/16 on Monday.\"",
+    "perms": "authorized_keys for the affected users: present, 600, fingerprints match.",
+    "fw": "Port 22 reachable from the new pool; the prompt appears quickly."
+   },
+   "key": [
+    "history",
+    "error"
+   ],
+   "why": "A Match block turns key authentication off for every address outside the office and the old VPN pool. When the VPN moved to 172.18.0.0/16, remote users fell into that block, so sshd stopped accepting keys for them. Keys, files and the firewall are all fine.",
+   "lesson": "Match Address rules silently depend on IP ranges that other teams can change. Test effective settings per source with 'sshd -T -C addr=<ip>,user=<u>,host=<h>', and review sshd Match blocks when network ranges change.",
+   "topics": [
+    "SSH",
+    "VPN"
+   ],
+   "near": {
+    "lxb_upstream_fw": "Nothing blocks the connection: sshd answers and prompts. It just won't take keys from these addresses."
+   },
+   "from": "Remote engineers"
+  },
+  {
+   "dx": "sshd_no_pubkey",
+   "subj": "Keys ignored on hosts built from the CIS template",
+   "body": "Engineers' keys work on all old hosts but not on anything built from the new CIS template. The keys are in ~/.ssh/authorized_keys on the new hosts, Ansible put them there exactly like everywhere else.",
+   "c": {
+    "history": "sshd -T | grep -E '^(pubkeyauthentication|authorizedkeysfile)'\npubkeyauthentication yes\nauthorizedkeysfile /etc/ssh/keys/%u\nls /etc/ssh/keys/ → root",
+    "perms": "/home/*/.ssh 700, authorized_keys 600, owned by each user. Keys match.",
+    "error": "ssh -v: Offering public key: ... ED25519 ... → Authentications that can continue: publickey,password",
+    "journal": "No 'Authentication refused' (permission) messages in the ssh journal for these users.",
+    "change": "\"The template centralises keys 'so users can't add their own'. Nobody told the Ansible team.\""
+   },
+   "key": [
+    "history",
+    "perms"
+   ],
+   "why": "The template points AuthorizedKeysFile at /etc/ssh/keys/%u, so sshd never looks in users' ~/.ssh/authorized_keys. Only root has a file there. The keys Ansible deployed are valid but sit where this sshd doesn't read them.",
+   "lesson": "'sshd -T | grep authorizedkeysfile' shows where keys are actually read from. When hardening moves keys to a central path, the deployment tooling has to follow.",
+   "topics": [
+    "SSH",
+    "Hardening"
+   ],
+   "near": {
+    "ssh_perms": "The .ssh modes are correct and sshd logs no ownership complaints. It isn't looking there at all."
+   },
+   "from": "Ops manager"
+  },
+  {
+   "dx": "fd_limit",
+   "subj": "MariaDB errors on table open after the hardening rollout",
+   "body": "Our shop database (900 tables per tenant, lots of tenants) throws 'errno: 24' on random queries since Friday. The security team rolled out a 'service hardening' package to all servers on Thursday.",
+   "c": {
+    "journal": "mariadbd[1203]: [Warning] Could not increase number of max_open_files to more than 1024 (request: 32190)\nmariadbd[1203]: [ERROR] mariadbd: Can't open file: './tenant_0412/orders.frm' (errno: 24 \"Too many open files\")",
+    "systemctl": "systemctl cat mariadb | tail -3\n# /etc/systemd/system/mariadb.service.d/99-hardening.conf\n[Service]\nLimitNOFILE=1024",
+    "proc": "grep 'open files' /proc/$(pidof mariadbd)/limits → Max open files 1024 1024 files",
+    "change": "\"Hardening package installed Thursday. It sets the same drop-in on every service.\"",
+    "df": "Data disk 48% used; inodes 3%."
+   },
+   "key": [
+    "journal",
+    "systemctl"
+   ],
+   "why": "The hardening drop-in caps every service at 1024 open files, overriding the 32768 MariaDB's own unit sets. MariaDB couldn't raise its open-files setting at start-up (the warning) and now fails to open tables under load with errno 24.",
+   "lesson": "Errno 24 = EMFILE, too many open files for this process. Read the daemon's start-up warnings and 'systemctl cat <unit>' to see which drop-in wins. Blanket limits from 'hardening' packages need per-service exceptions.",
+   "topics": [
+    "Processes",
+    "MariaDB"
+   ],
+   "from": "E-commerce DBA"
+  },
+  {
+   "dx": "swap_thrash",
+   "subj": "Jump box unusable every afternoon",
+   "body": "jump02 is our shared jump host. Every afternoon typing lags by seconds, tab completion freezes and new SSH sessions take ages. Mornings are fine. It has 16 GB and about 40 of us use it.",
+   "c": {
+    "proc": "free -m\n               total        used        free      shared  buff/cache   available\nMem:           15990       15610         96         40         284         88\nSwap:          16383       11904        4479\nps -eo user,rss,cmd --sort=-rss | head -4 → 31 users each running a remote-editor server (node), 350-600 MB RSS each\nvmstat 1: si 2000-5000, so 1800-4800",
+    "change": "\"Lots of people started using the remote editor extension in their IDE this autumn instead of plain SSH.\"",
+    "dmesg": "No OOM-killer messages.",
+    "others": "\"In the morning only a handful of us are connected.\"",
+    "systemctl": "No single process grows over the day; each user's editor server is a stable size."
+   },
+   "key": [
+    "proc",
+    "change"
+   ],
+   "why": "Each IDE remote server costs 350-600 MB, and with 30+ people connected in the afternoon the total exceeds 16 GB. The kernel keeps paging the idle editors out and back in, so every keystroke waits on disk. No single process is leaking; there are just more of them than fit.",
+   "lesson": "Multi-user hosts need RAM per concurrent user. When 'used' ≈ total, swap is large and si/so are both busy, find out who uses the memory (ps by RSS/user) and cap it (systemd user slices with MemoryMax) or add capacity.",
+   "topics": [
+    "Memory",
+    "Multi-user systems"
+   ],
+   "near": {
+    "lxd_mem_leak": "Each process is a stable size; there are just many of them."
+   },
+   "from": "Jump host users"
+  },
+  {
+   "dx": "swap_thrash",
+   "subj": "Database server grinds after consultant's tuning",
+   "body": "Since the consultant tuned the reporting database last week, the morning reports take an hour instead of 10 minutes, and the server barely responds while they run. Before that it was fine for years.",
+   "c": {
+    "history": "postgresql.conf diff (last week):\n-shared_buffers = 4GB\n+shared_buffers = 12GB\n-work_mem = 32MB\n+work_mem = 512MB\nServer RAM: 16 GB. Morning reports run 12 parallel queries.",
+    "proc": "vmstat 5 (during reports)\nprocs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n 4 17 6912240  70812   1210 380144 8211 9420 21340 11202 3810 5121 14  9  4 73  0",
+    "dmesg": "No OOM-killer messages.",
+    "journal": "postgres log: no errors, just very long query durations.",
+    "df": "Data disk 52% used; no I/O errors."
+   },
+   "key": [
+    "history",
+    "proc"
+   ],
+   "why": "12 GB of shared buffers plus up to 512 MB of work_mem per sort/hash in 12 parallel queries asks for far more than 16 GB. During reports the OS pages database memory to swap and back constantly (si/so in the thousands, wa 73%). The settings, not the queries, changed.",
+   "lesson": "Database memory settings must add up to less than physical RAM: shared buffers + (work_mem × concurrent operations) + OS. When performance collapses after tuning, check vmstat for paging before blaming queries or disks.",
+   "topics": [
+    "Memory",
+    "PostgreSQL",
+    "Performance"
+   ],
+   "near": {
+    "io_saturation": "The disk is busy, but mostly with paging (si/so), not with database reads. Ask why it's paging."
+   },
+   "from": "Reporting users"
+  },
+  {
+   "dx": "svc_not_running",
+   "subj": "Wiki down every morning until someone fixes it",
+   "body": "The team wiki has been unavailable when we arrive on three mornings this week. Whoever is first in asks IT and it's back within minutes. Is the server too old?",
+   "c": {
+    "history": "/usr/local/sbin/wiki-backup.sh (cron 02:00):\nset -e\nsystemctl stop wiki\ntar czf /backup/wiki-$(date +%F).tgz /srv/wiki\nsystemctl start wiki\n/var/log/wiki-backup.log: 'tar: /backup/wiki-2026-12-06.tgz: Cannot write: No space left on device'",
+    "systemctl": "● wiki.service - Team wiki\n     Loaded: loaded (/etc/systemd/system/wiki.service; enabled; preset: disabled)\n     Active: inactive (dead) since Sun 2026-12-06 02:00:03 UTC; 6h ago",
+    "journal": "Dec 06 02:00:02 wiki01 systemd[1]: Stopping wiki.service - Team wiki...\nDec 06 02:00:03 wiki01 systemd[1]: Stopped wiki.service - Team wiki.\n(no start after that)",
+    "df": "/ 41% used. /backup (NFS) 100% used.",
+    "proc": "Load 0.1 on 4 CPUs, plenty of free RAM. The hardware is not the problem."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "The nightly backup script stops the wiki, but with 'set -e' the script aborts when tar fails on the full backup share, so the 'systemctl start' line never runs. The wiki stays down until someone starts it in the morning. The server itself has plenty of resources.",
+   "lesson": "Scripts that stop a service must restart it on every path: use a trap (trap 'systemctl start wiki' EXIT), and alert on backup failures. 'inactive (dead)' with a clean 'Stopped' in the journal means something asked it to stop.",
+   "topics": [
+    "systemd",
+    "Scripting",
+    "Backups"
+   ],
+   "near": {
+    "disk_full": "The full backup share breaks the backup, but users see the wiki down. Why is it still down?"
+   },
+   "from": "Wiki users"
+  },
+  {
+   "dx": "svc_not_running",
+   "subj": "My test API disappears when I disconnect",
+   "body": "I run my team's test API as a systemd --user service on dev03 so I don't need root. It works while I'm connected, but every time I close my SSH session it's gone and colleagues can't reach it.",
+   "c": {
+    "journal": "journalctl _UID=1001 --since -1h | tail -4\nDec 06 17:42:10 dev03 systemd[2101]: Stopping testapi.service - Test API...\nDec 06 17:42:10 dev03 systemd[2101]: Stopped testapi.service - Test API.\nDec 06 17:42:10 dev03 systemd[1]: Stopping user@1001.service - User Manager for UID 1001...\nDec 06 17:42:10 dev03 systemd[1]: Stopped user@1001.service - User Manager for UID 1001.",
+    "systemctl": "loginctl show-user jonas -p Linger\nLinger=no\nsystemctl --user is-enabled testapi → enabled",
+    "ss": "While connected: ss -tlnp shows testapi on 0.0.0.0:8081. After disconnect: nothing on 8081.",
+    "fw": "ufw allows 8081 from 10.0.0.0/8.",
+    "dmesg": "No OOM or kill messages."
+   },
+   "key": [
+    "journal",
+    "systemctl"
+   ],
+   "why": "Without lingering, a user's systemd manager (and every --user service in it) only lives while that user has a session. When Jonas disconnects, systemd stops user@1001.service and the API with it. The firewall and the API itself are fine.",
+   "lesson": "User services need 'loginctl enable-linger <user>' to start at boot and survive logout. If something should run for others, a system service with User= is usually the better choice.",
+   "topics": [
+    "systemd"
+   ],
+   "near": {
+    "not_enabled": "The user unit is enabled. Its whole user manager goes away when the session ends."
+   },
+   "from": "Jonas, developer"
+  },
+  {
+   "dx": "svc_not_running",
+   "subj": "Technician app can't sync since Friday evening",
+   "body": "Field technicians get 'server unavailable' when syncing work orders. The sync endpoint on fs-api02 port 9443 gives an instant error from the office too. Friday afternoon our contractor was 'testing something' on that server.",
+   "c": {
+    "systemctl": "● fsync.service - Field sync API\n     Loaded: loaded (/etc/systemd/system/fsync.service; enabled; preset: disabled)\n     Active: inactive (dead) since Fri 2026-12-04 15:31:08 UTC; 2 days ago",
+    "history": "contractor's .bash_history:\nsudo systemctl stop fsync\ncd /opt/fsync && sudo -u fsync ./fsync --config conf/fsync.yaml --debug\n(ran inside tmux)\ntmux list-sessions → no server running on /tmp/tmux-1004/default",
+    "journal": "Dec 04 15:31:08 fs-api02 systemd[1]: Stopped fsync.service - Field sync API.\nDec 04 18:02:44 fs-api02 systemd-logind[701]: Removed session 412.",
+    "ss": "ss -tlnp | grep 9443 → (nothing)",
+    "ip": "fs-api02 reachable, other services on it answer."
+   },
+   "key": [
+    "systemctl",
+    "history",
+    "ss"
+   ],
+   "why": "The contractor stopped the unit and ran the API by hand in a tmux session for debugging. When that session ended on Friday evening, the hand-started process died with it, and the real unit was never started again. Nothing listens on 9443, which is why clients fail instantly.",
+   "lesson": "After debugging a service in the foreground, put it back under systemd ('systemctl start' and check 'systemctl status'). A process started by hand is only as alive as the session that owns it.",
+   "topics": [
+    "systemd",
+    "Change management"
+   ],
+   "from": "Field service app support"
+  },
+  {
+   "dx": "dir_traverse",
+   "subj": "No logs from the orders app in the log platform",
+   "body": "All hosts ship their logs fine except orders01: nothing from the orders app since we redeployed it with the new installer. The shipper's own heartbeat from orders01 still arrives.",
+   "c": {
+    "journal": "journalctl -u filebeat | tail -2\nfilebeat[811]: Harvester could not be started on new file: /var/log/orders/app.log, Err: error setting up harvester: Harvester setup failed. Unexpected file opening error: Failed opening /var/log/orders/app.log: open /var/log/orders/app.log: permission denied",
+    "perms": "namei -l /var/log/orders/app.log\nf: /var/log/orders/app.log\ndr-xr-xr-x root   root   /\ndrwxr-xr-x root   root   var\ndrwxrwxr-x root   syslog log\ndrwxr-x--- orders orders orders\n-rw-r--r-- orders orders app.log\nid filebeat → uid=997(filebeat) gid=996(filebeat) groups=996(filebeat),4(adm)",
+    "change": "\"New installer creates /var/log/orders with 0750. The old one used 0755.\"",
+    "selinux": "Ubuntu, AppArmor: no profile for filebeat. No DENIED messages.",
+    "systemctl": "filebeat.service active (running); other inputs on the same host work."
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "The new installer creates /var/log/orders as 0750 orders:orders. The shipper runs as filebeat (groups filebeat, adm), so it can't enter the folder, even though app.log itself is world-readable. Other logs ship fine because their folders are traversable.",
+   "lesson": "A readable file is useless if a parent directory blocks the path. For log folders, either give the shipper's group access (e.g. group adm with 0750) or keep 0755; check with 'namei -l' as the shipper's user ('sudo -u filebeat cat <file>').",
+   "topics": [
+    "Permissions",
+    "Logging"
+   ],
+   "near": {
+    "svc_not_running": "The shipper is up and sending heartbeats and other logs. It just can't open this one."
+   },
+   "from": "Observability team"
+  },
+  {
+   "dx": "cron_timezone",
+   "subj": "Daily usage rollup only contains 19 hours of data",
+   "body": "The daily usage rollup is supposed to cover a whole day in US Eastern time, but every day's file is missing the last few hours of the evening. The query itself looks right to us.",
+   "c": {
+    "history": "crontab -l -u etl\n# after midnight Eastern, roll up 'yesterday'\n15 0 * * * /opt/etl/rollup.sh --day yesterday",
+    "systemctl": "timedatectl on etl03 → Time zone: Etc/UTC (UTC, +0000), System clock synchronized: yes",
+    "journal": "grep rollup /var/log/syslog → Dec  6 00:15:01 etl03 CRON[14402]: (etl) CMD (/opt/etl/rollup.sh --day yesterday)\nrollup.sh: 'day=yesterday (America/New_York) → 2026-12-04', ran at 19:15 Eastern on Dec 5",
+    "change": "\"Moved from the old ETL box (US Eastern) to etl03 last month.\"",
+    "error": "\"No error. Row counts are just low, and the last rows are always around 19:00.\""
+   },
+   "key": [
+    "history",
+    "systemctl",
+    "journal"
+   ],
+   "why": "The entry is meant to run just after midnight Eastern, but etl03 runs in UTC, so '15 0' fires at 00:15 UTC = 19:15 Eastern the previous evening. The script thinks 'yesterday' in Eastern time is still the day before, and today's evening hours haven't happened yet when it runs. On the old Eastern box the same line was correct.",
+   "lesson": "When a data job runs 'after midnight', ask whose midnight. Cron uses the server's zone; derive date windows in the same zone the schedule uses, or run in UTC end to end.",
+   "topics": [
+    "Cron",
+    "Time",
+    "Data"
+   ],
+   "near": {
+    "lxa_tz_wrong": "UTC is a fine zone for the server. The schedule was written for the old server's zone."
+   },
+   "from": "Data engineering"
+  },
+  {
+   "dx": "cron_timezone",
+   "subj": "Price import fires at a different hour on every regional server",
+   "body": "We deploy one Ansible cron entry for the 08:00 UTC price import to app servers in Frankfurt, Singapore and Virginia. Frankfurt imports at 08:00 UTC, but Singapore and Virginia import at completely different times, and their prices are stale for hours.",
+   "c": {
+    "history": "Ansible cron task (all regions):\nminute: '0'  hour: '8'  job: '/opt/pricing/import.sh'\n→ crontab: 0 8 * * * /opt/pricing/import.sh",
+    "systemctl": "timedatectl:\nfra-app01: Time zone: Etc/UTC (UTC, +0000)\nsin-app01: Time zone: Asia/Singapore (+08, +0800)\niad-app01: Time zone: America/New_York (EST, -0500)",
+    "journal": "Import log start times (UTC): fra 08:00, sin 00:00, iad 13:00",
+    "others": "\"The import feed is published at 07:45 UTC.\"",
+    "dig": "Price feed host resolves in all regions."
+   },
+   "key": [
+    "history",
+    "systemctl",
+    "journal"
+   ],
+   "why": "The same cron line means 08:00 local time on each server, and the regions run in different zones. Singapore fires at 00:00 UTC, before the feed exists, and Virginia at 13:00 UTC. Only the Frankfurt servers, which run UTC, do what was intended.",
+   "lesson": "A crontab has no time zone of its own. If a schedule must be in UTC everywhere, run the servers in UTC (or use CRON_TZ with cronie, or systemd timers with an explicit zone in OnCalendar).",
+   "topics": [
+    "Cron",
+    "Time",
+    "Automation"
+   ],
+   "from": "Pricing team"
+  },
+  {
+   "dx": "docker_disk",
+   "subj": "Jenkins agent agent-12 keeps running out of disk",
+   "body": "agent-12 hit 100% on / again. We wipe the workspace folder every night so it can't be that. The other agents run the same pipelines with no problem.",
+   "c": {
+    "df": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1       150G  150G     0 100% /",
+    "history": "docker ps -a --filter status=exited -q | wc -l → 3412\ndocker system df\nTYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE\nImages          31        3         19.6GB    14.0GB (71%)\nContainers      3415      3         97.4GB    97.4GB (99%)\nLocal Volumes   6         3         1.1GB     0B (0%)\nBuild Cache     0         0         0B        0B",
+    "change": "\"agent-12 runs our integration-test pipeline, which uses 'docker run' for each test suite. The others use our shared library that adds --rm.\"",
+    "proc": "du -sh /var/lib/jenkins/workspace → 1.9G (wiped nightly).",
+    "journal": "journalctl --disk-usage → 512M."
+   },
+   "key": [
+    "history",
+    "change"
+   ],
+   "why": "Each test suite starts a container without --rm. When it exits it stays on disk with its writable layer, and 3400 exited containers now hold 97 GB. The workspace and the journal are small.",
+   "lesson": "'docker run' keeps exited containers unless you pass --rm. 'docker ps -a' and 'docker system df' show them; 'docker container prune' clears them. Make --rm the default in CI wrappers.",
+   "topics": [
+    "Docker",
+    "CI/CD"
+   ],
+   "near": {
+    "disk_full": "Yes it's full; find out what keeps refilling it."
+   },
+   "from": "Jenkins admin"
+  },
+  {
+   "dx": "docker_disk",
+   "subj": "GPU server out of space, can't pull the new model version",
+   "body": "Pulling our new model-serving release on gpu01 fails halfway with 'no space left on device'. Our datasets live on the big /data array, which is only half full, so where did the space go?",
+   "c": {
+    "df": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p2  900G  893G  6.5G 100% /\n/dev/md0         14T  7.1T  6.9T  51% /data",
+    "history": "docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep model-serve | head -4\nregistry.corp.example/ml/model-serve:2026.12.1 21.4GB\nregistry.corp.example/ml/model-serve:2026.11.3 21.3GB\nregistry.corp.example/ml/model-serve:2026.11.2 21.1GB\nregistry.corp.example/ml/model-serve:2026.11.1 20.9GB\n(38 tags in total, plus CUDA base images)",
+    "proc": "du -xsh /var/lib/docker → 861G",
+    "change": "\"We release twice a week and never delete old versions, in case we need to roll back.\"",
+    "dmesg": "No disk errors."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "Each model-serving release is a 21 GB image (CUDA libraries and weights baked in), and 38 old versions have been kept on the root disk under /var/lib/docker. The big /data array is a separate filesystem and isn't involved.",
+   "lesson": "Container images live in /var/lib/docker (or containerd's root), usually on /, not on your data disk. Keep a few versions locally and pull older ones from the registry when needed; move data-root to a big volume on image-heavy hosts.",
+   "topics": [
+    "Docker",
+    "Storage",
+    "Machine learning"
+   ],
+   "near": {
+    "disk_full": "/ is full. Find out what is filling it."
+   },
+   "from": "Data science team"
+  },
+  {
+   "dx": "logrotate_broken",
+   "subj": "df says 97% used, du only finds 40% on proxy05",
+   "body": "/var on proxy05 is at 97% per df, but du on /var adds up to about 40%. We compress old logs nightly. Is the filesystem broken?",
+   "c": {
+    "proc": "lsof +L1 | head -3\nCOMMAND  PID  USER   FD   TYPE DEVICE   SIZE/OFF NLINK    NODE NAME\nsquid   1408 proxy    9w   REG  253,2 27917287424     0  131330 /var/log/squid/access.log.1 (deleted)",
+    "history": "cat /etc/logrotate.d/squid\n/var/log/squid/*.log {\n    daily\n    rotate 5\n    compress\n    postrotate\n        systemctl reload squid >/dev/null 2>&1 || true\n    endscript\n}",
+    "journal": "Dec 06 00:00:04 proxy05 systemctl[71533]: Failed to reload squid.service: Job type reload is not applicable for unit squid.service.\n(squid.service here is a custom unit without ExecReload=)",
+    "df": "/dev/mapper/vg-var  100G   97G  3.1G  97% /var",
+    "dmesg": "No filesystem errors."
+   },
+   "key": [
+    "proc",
+    "history",
+    "journal"
+   ],
+   "why": "The postrotate reload fails because this custom squid unit has no ExecReload, and '|| true' hides the error. Squid never reopens its log, keeps writing to access.log.1, and when logrotate compresses and deletes that file the space stays held by the open handle. That's the df/du gap.",
+   "lesson": "Don't silence postrotate errors with '|| true': test the reload command yourself. A df/du gap means deleted-but-open files ('lsof +L1'); for logs that points to a rotation that didn't make the writer reopen its file.",
+   "topics": [
+    "Logging",
+    "logrotate"
+   ],
+   "near": {
+    "deleted_open": "Yes, a deleted file is held open. Why does it happen again after every rotation?"
+   },
+   "from": "Ops on-call"
+  },
+  {
+   "dx": "logrotate_broken",
+   "subj": "Web server keeps a year of uncompressed access logs",
+   "body": "For our audit I checked web07: /var/log/nginx has over 700 access and error logs, all plain text, filling most of /var. Policy says 30 days, compressed.",
+   "c": {
+    "history": "cat /etc/logrotate.d/nginx\n/var/log/nginx/*.log {\n    daily\n    rotate 365\n    dateext\n    missingok\n    notifempty\n    create 0640 www-data adm\n    sharedscripts\n    postrotate\n        invoke-rc.d nginx rotate >/dev/null 2>&1\n    endscript\n}\n(no 'compress'; package default had 'rotate 14' and 'compress')",
+    "perms": "ls /var/log/nginx | wc -l → 731; ls /var/log/nginx | grep -c '\\.gz$' → 0",
+    "df": "/var 88% used, /var/log/nginx 61G.",
+    "journal": "logrotate runs nightly without errors.",
+    "change": "\"Someone raised the retention during an incident investigation last year.\""
+   },
+   "key": [
+    "history",
+    "perms"
+   ],
+   "why": "The nginx stanza was edited to keep 365 rotations and lost its 'compress' line, so a full year of logs is kept as plain text. logrotate works exactly as configured; the configuration is wrong for the policy.",
+   "lesson": "logrotate does exactly what the stanza says: 'rotate N' × period = retention, and nothing is compressed without 'compress'. Review retention edits made during incidents, and keep logrotate files under version control.",
+   "topics": [
+    "Logging",
+    "logrotate",
+    "Compliance"
+   ],
+   "from": "Compliance analyst"
+  },
+  {
+   "dx": "conntrack_full",
+   "subj": "Our weekly network scan suddenly shows everything as filtered",
+   "body": "The weekly scan from scan01 reported thousands of hosts with every port 'filtered'. Spot checks by hand from scan01 also hang now and then. Nothing changed on the target networks.",
+   "c": {
+    "dmesg": "scan01:\n[Sun Dec  6 02:14:33 2026] nf_conntrack: nf_conntrack: table full, dropping packet\n[Sun Dec  6 02:14:38 2026] net_ratelimit: 9121 callbacks suppressed",
+    "proc": "sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max\nnet.netfilter.nf_conntrack_count = 32768\nnet.netfilter.nf_conntrack_max = 32768",
+    "change": "\"scan01 was rebuilt last week on our new standard image, which enables firewalld. The old scan box had no firewall.\"",
+    "fw": "firewalld active, default zone public: ssh only inbound; outbound unrestricted.",
+    "ip": "Routing and gateway fine; scan01 reaches all target networks."
+   },
+   "key": [
+    "dmesg",
+    "proc",
+    "change"
+   ],
+   "why": "A scanner opens huge numbers of short connections. With firewalld now enabled, every probe and every reply gets a conntrack entry, the 32768-entry table fills within seconds, and the kernel drops packets, which the scanner reports as 'filtered'. The targets didn't change; the scanning host did.",
+   "lesson": "Scanners, load generators and proxies need conntrack sized for them, or 'notrack' rules for their traffic. 'Filtered' everywhere after a rebuild → check the scanning host's own dmesg first.",
+   "topics": [
+    "Networking",
+    "Security"
+   ],
+   "near": {
+    "fw_block": "The rules allow all outbound traffic. The drops come from the tracking table, not a rule."
+   },
+   "from": "Security team"
+  },
+  {
+   "dx": "conntrack_full",
+   "subj": "Proxy rebuilt from template now fails at peak",
+   "body": "We rebuilt rp03 from our new VM template last week. Same nginx config as rp01/rp02, same traffic share, but at peak some visitors get timeouts from rp03. rp01 and rp02 are fine.",
+   "c": {
+    "dmesg": "[Sat Dec  5 20:31:09 2026] nf_conntrack: nf_conntrack: table full, dropping packet",
+    "history": "grep -r conntrack /etc/sysctl.d/\n/etc/sysctl.d/90-template.conf:net.netfilter.nf_conntrack_max = 8192\n(rp01/rp02: nf_conntrack_max = 524288)",
+    "proc": "conntrack -C at peak: 8192. Load 0.9, memory 30% used.",
+    "systemctl": "nginx.service active, no errors besides upstream timeouts at the same minutes.",
+    "change": "\"The template's sysctl file came from a small-VM tuning guide.\""
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The template's sysctl file sets nf_conntrack_max to 8192, far below what a busy reverse proxy needs. At peak rp03's table fills and new connections are dropped. rp01/rp02 run with 524288 and the same nginx config, which rules out nginx.",
+   "lesson": "Compare kernel tunables when one of several 'identical' servers misbehaves: 'sysctl -a' diffs find template drift. Size conntrack for the role (proxies need hundreds of thousands of entries).",
+   "topics": [
+    "Networking",
+    "netfilter"
+   ],
+   "from": "Platform team"
+  },
+  {
+   "dx": "iface_down",
+   "subj": "Storage network dead on two hosts after the RHEL 9 upgrade",
+   "body": "We in-place upgraded db05 and db06 from RHEL 8 to 9 with leapp. Front-end networking works, but the 10G storage network on both hosts is gone: no address, can't reach the NFS filer.",
+   "c": {
+    "ip": "nmcli device status\nDEVICE  TYPE      STATE      CONNECTION\nens1f0  ethernet  connected  ens1f0\nens1f1  ethernet  unmanaged  --\nlo      loopback  unmanaged  --\nip -br link show ens1f1 → ens1f1 DOWN",
+    "history": "cat /etc/sysconfig/network-scripts/ifcfg-ens1f1\nDEVICE=ens1f1\nNM_CONTROLLED=no\nONBOOT=yes\nBOOTPROTO=none\nIPADDR=172.31.8.15\nPREFIX=24\nMTU=9000",
+    "change": "\"On RHEL 8 that NIC was handled by the legacy network-scripts service; it isn't available on RHEL 9.\"",
+    "fw": "firewalld zone 'storage' still lists ens1f1 and nfs.",
+    "journal": "NetworkManager: device (ens1f1): state change: unavailable -> unmanaged (reason 'unmanaged-user-conf')"
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The storage port's ifcfg file says NM_CONTROLLED=no, so NetworkManager ignores it. On RHEL 8 the legacy network-scripts service brought it up; RHEL 9 no longer has that, so nothing configures ens1f1 and it stays down without an address. The firewall zone is fine.",
+   "lesson": "'unmanaged' in nmcli means NetworkManager won't touch the interface. Before/after major upgrades, migrate legacy ifcfg settings (remove NM_CONTROLLED=no, or convert to keyfiles) and check 'nmcli device status' on every NIC.",
+   "topics": [
+    "Networking",
+    "RHEL",
+    "Upgrades"
+   ],
+   "near": {
+    "static_ip_wrong": "The address in the file is correct. Nothing is applying it."
+   },
+   "from": "Lin, Linux admin"
+  },
+  {
+   "dx": "iface_down",
+   "subj": "Failover test left lb02 without its backend leg",
+   "body": "During Thursday's failover test I disconnected the backend port on lb02 with nmcli to simulate a failure, then rebooted lb02 at the end to 'reset everything'. Now lb02 has no path to the backends while lb01 is fine.",
+   "c": {
+    "ip": "nmcli device status\nDEVICE  TYPE      STATE         CONNECTION\nens3    ethernet  connected     frontend\nens4    ethernet  disconnected  --\nnmcli -f connection.autoconnect connection show backend → connection.autoconnect: no",
+    "history": "lb02 shell history (Thursday):\nnmcli device disconnect ens4\nnmcli connection modify backend connection.autoconnect no   # 'so it stays down for the test'\n...\nsudo reboot",
+    "dmesg": "virtio_net virtio1 ens4: link is up on the hypervisor side; no errors.",
+    "fw": "nft rules identical on lb01 and lb02.",
+    "systemctl": "haproxy active; all backends DOWN (layer4 timeout)."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "To keep the port down during the test, autoconnect was switched off on the 'backend' connection. A reboot doesn't undo that, so NetworkManager leaves ens4 disconnected and HAProxy can't reach any backend. The link itself and the firewall are fine.",
+   "lesson": "Undo test changes explicitly ('nmcli connection modify backend connection.autoconnect yes; nmcli connection up backend'). A reboot restores what's saved, including temporary breakage you saved by mistake.",
+   "topics": [
+    "Networking",
+    "NetworkManager"
+   ],
+   "from": "Network engineer"
+  },
+  {
+   "dx": "selinux_context",
+   "subj": "Scans share on files03 shows empty and won't accept files",
+   "body": "The new \\\\files03\\scans share opens but appears empty, and the copier can't save scans to it ('access denied'). Our IT partner set up the new server on Rocky Linux last week. The old server worked.",
+   "c": {
+    "selinux": "ausearch -m AVC -c smbd -ts today | tail -1\ntype=AVC msg=audit(1765025120.418:771): avc:  denied  { read } for  pid=3304 comm=\"smbd\" name=\"scans\" dev=\"dm-2\" ino=131 scontext=system_u:system_r:smbd_t:s0 tcontext=unconfined_u:object_r:var_t:s0 tclass=dir permissive=0",
+    "perms": "ls -ldZ /srv/scans\ndrwxrwsr-x. 2 root office unconfined_u:object_r:var_t:s0 4096 Dec  1 09:12 /srv/scans\nid copier → groups=1001(copier),2000(office)",
+    "history": "testparm -s: [scans] path = /srv/scans, valid users = @office, writable = yes",
+    "journal": "smbd: Copier connects and authenticates successfully (session setup ok).",
+    "fw": "firewall-cmd --list-services → samba ssh"
+   },
+   "key": [
+    "selinux",
+    "perms"
+   ],
+   "why": "/srv/scans was created by hand and carries the generic var_t type. smbd_t may not read or write var_t directories, so Samba authenticates the copier but sees an empty folder and refuses writes. Unix permissions and group membership are correct.",
+   "lesson": "Samba shares on SELinux systems need samba_share_t: 'semanage fcontext -a -t samba_share_t \"/srv/scans(/.*)?\"' then 'restorecon -Rv /srv/scans'. Prefer this over broad booleans like samba_export_all_rw.",
+   "topics": [
+    "SELinux",
+    "Samba"
+   ],
+   "near": {
+    "lxd_selinux_bool": "A blanket boolean could hide this, but the denial is about the type on this one folder: fix that."
+   },
+   "from": "Office staff (via helpdesk)"
+  }
+ ]
+}

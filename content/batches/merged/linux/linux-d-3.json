@@ -1,0 +1,594 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxd_mem_leak": {
+   "name": "Application memory leak",
+   "cat": "proc",
+   "aka": [
+    "memory leak",
+    "leak",
+    "rss",
+    "memory",
+    "growing memory"
+   ]
+  },
+  "lxd_initramfs": {
+   "name": "Initramfs missing storage drivers (dracut shell)",
+   "cat": "boot",
+   "aka": [
+    "initramfs",
+    "dracut",
+    "initrd",
+    "kernel",
+    "update",
+    "emergency shell"
+   ]
+  },
+  "lxd_kmod_missing": {
+   "name": "Kernel module not built for the new kernel",
+   "cat": "boot",
+   "aka": [
+    "kernel",
+    "module",
+    "dkms",
+    "modprobe",
+    "driver",
+    "update"
+   ]
+  },
+  "lxd_selinux_bool": {
+   "name": "SELinux boolean not enabled",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "setsebool",
+    "getsebool",
+    "boolean",
+    "avc"
+   ]
+  },
+  "lxd_selinux_port": {
+   "name": "SELinux port type not allowed",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "semanage port",
+    "port",
+    "avc",
+    "bind"
+   ]
+  },
+  "lxd_journal_size": {
+   "name": "systemd journal not size-capped",
+   "cat": "fs",
+   "aka": [
+    "journald",
+    "journal",
+    "/var/log",
+    "logs",
+    "disk space",
+    "systemmaxuse"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "sshd_no_pubkey",
+   "subj": "Offsite sync scripts broke the day MFA went live",
+   "body": "Since the MFA rollout on the bastion hosts on Wednesday, our rsync-over-SSH backup scripts fail. They use a passphrase-less key and have never needed a person. Humans log in fine with the phone prompt.",
+   "c": {
+    "error": "ssh -v -i /etc/backup/id_ed25519 backup@bastion01\n...\ndebug1: Authentications that can continue: keyboard-interactive\ndebug1: Next authentication method: keyboard-interactive\n(Verification code:)",
+    "history": "sshd -T | grep -E '^(authenticationmethods|pubkeyauthentication)'\npubkeyauthentication yes\nauthenticationmethods keyboard-interactive\n(set by the MFA vendor's install guide in /etc/ssh/sshd_config.d/20-mfa.conf)",
+    "perms": "~backup/.ssh 700, authorized_keys 600, backup:backup, key fingerprint matches /etc/backup/id_ed25519.pub.",
+    "change": "\"MFA module installed and the drop-in added on Wednesday morning, exactly as in the vendor guide.\"",
+    "others": "\"All four bastions, only for key-based automation.\""
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "'AuthenticationMethods keyboard-interactive' makes the PAM/MFA prompt the only accepted way in, so the server no longer offers publickey at all ('can continue: keyboard-interactive'). The key and its permissions are fine; it simply isn't an allowed method any more.",
+   "lesson": "The 'Authentications that can continue' line tells you what the server accepts. For automation under MFA, use a Match block for service accounts (e.g. AuthenticationMethods publickey) or 'publickey,keyboard-interactive' for people, instead of one global method.",
+   "topics": [
+    "SSH",
+    "MFA"
+   ],
+   "near": {
+    "ssh_key_missing": "The key is installed and matches. The server isn't even offering key authentication."
+   },
+   "from": "Backup team"
+  },
+  {
+   "dx": "sshd_no_pubkey",
+   "subj": "After Saturday's reboot nobody's SSH key works on log02",
+   "body": "log02 was rebooted Saturday for a firmware update. Since then everyone gets asked for a password, which most of us don't have. Nobody has changed anything on log02 in weeks, I checked the change calendar.",
+   "c": {
+    "history": "ls -l --time-style=long-iso /etc/ssh/sshd_config\n-rw------- 1 root root 3412 2026-11-03 14:22 /etc/ssh/sshd_config\ngrep -n Pubkey /etc/ssh/sshd_config → 38:PubkeyAuthentication no\nAnsible log 2026-11-03: role 'bastion-hardening' applied to group 'all' (intended: 'bastions')",
+    "journal": "journalctl -u ssh | grep 'Server listening' | tail -2\nDec 05 06:12:31 log02 sshd[812]: Server listening on 0.0.0.0 port 22.\nPrevious 'Server listening' line: Oct 18 (last restart before the reboot).",
+    "error": "ssh -v: Authentications that can continue: password\n(publickey is not even listed)",
+    "perms": "~/.ssh 700 and authorized_keys 600 for all users checked; files untouched since summer.",
+    "dmesg": "Firmware update applied cleanly; no hardware warnings."
+   },
+   "key": [
+    "history",
+    "journal"
+   ],
+   "why": "An Ansible run on 3 November wrote 'PubkeyAuthentication no' to every host's sshd_config, but its handler never restarted the SSH daemon on log02. The old settings stayed in memory until Saturday's reboot made sshd read the file. The firmware update had nothing to do with it.",
+   "lesson": "sshd only reads its settings at (re)start, so a bad edit can lie dormant for weeks. Validate with 'sshd -t' and reload after every change, and when something breaks after a reboot, check what changed since the service last started, not just since yesterday.",
+   "topics": [
+    "SSH",
+    "Configuration management"
+   ],
+   "near": {
+    "ssh_perms": "The .ssh modes are correct and haven't changed. The server no longer offers publickey at all."
+   },
+   "from": "Pieter, Linux admin"
+  },
+  {
+   "dx": "fd_limit",
+   "subj": "Edge proxy sheds connections during the product launch",
+   "body": "During the launch stream, many visitors got errors from edge01 while CPU was only at 30%. nginx error.log is huge. We have worker_connections 16384, so it should cope.",
+   "c": {
+    "journal": "/var/log/nginx/error.log\n2026/12/06 19:02:11 [crit] 1312#1312: accept4() failed (24: Too many open files)\n2026/12/06 19:02:11 [alert] 1314#1314: socket() failed (24: Too many open files) while connecting to upstream, client: 198.51.100.24, server: www.example.com",
+    "proc": "grep 'open files' /proc/1312/limits\nMax open files            1024                 524288               files\nls /proc/1312/fd | wc -l → 1024",
+    "history": "nginx.conf: worker_processes auto; events { worker_connections 16384; } (no worker_rlimit_nofile)",
+    "systemctl": "nginx.service active since 3 days; unit from the package, no LimitNOFILE drop-in.",
+    "fw": "Firewall allows 80/443; no drops counted."
+   },
+   "key": [
+    "journal",
+    "proc"
+   ],
+   "why": "Each nginx worker may hold up to 16384 connections, and each proxied request uses two descriptors, but the workers run with a soft limit of 1024 open files. At launch traffic they hit 1024 and accept()/socket() fail with errno 24. CPU and the firewall are fine.",
+   "lesson": "worker_connections means nothing beyond the process's descriptor limit. Set 'worker_rlimit_nofile' (or LimitNOFILE= in the unit) to at least twice worker_connections, and check /proc/<pid>/limits on a worker, not your shell.",
+   "topics": [
+    "Processes",
+    "nginx"
+   ],
+   "from": "Platform on-call"
+  },
+  {
+   "dx": "fd_limit",
+   "subj": "Kafka broker 3 keeps dying with IOException, we already fixed it",
+   "body": "broker3 crashes under load with java.io.IOException. We raised the open file setting for the service to 100000 last week as the vendor said, and restarted it. Still crashing.",
+   "c": {
+    "systemctl": "systemctl status kafka\nWarning: The unit file, source configuration file or drop-ins of kafka.service changed on disk. Run 'systemctl daemon-reload' to reload units.\n● kafka.service - Apache Kafka\n    Drop-In: /etc/systemd/system/kafka.service.d\n             └─nofile.conf\n     Active: active (running) since Sat 2026-12-05 21:40:02 UTC; 13h ago",
+    "proc": "grep 'open files' /proc/$(pgrep -f kafka.Kafka)/limits\nMax open files            4096                 4096                 files\nls /proc/$(pgrep -f kafka.Kafka)/fd | wc -l → 4093",
+    "journal": "ERROR Error while accepting connection (kafka.network.Acceptor)\njava.io.IOException: Too many open files\n\tat java.base/sun.nio.ch.Net.accept(Native Method)",
+    "history": "cat /etc/systemd/system/kafka.service.d/nofile.conf\n[Service]\nLimitNOFILE=100000\nshell history: 'vi .../nofile.conf', 'systemctl restart kafka' (no daemon-reload)",
+    "df": "Log dirs 55% used. Thousands of segment files across 900 partitions."
+   },
+   "key": [
+    "systemctl",
+    "proc"
+   ],
+   "why": "The drop-in is correct, but systemd never re-read it: without 'systemctl daemon-reload' a restart uses the old unit definition, so Kafka still runs with 4096 descriptors. With 900 partitions of segment files plus client sockets it uses them all.",
+   "lesson": "After editing a unit or drop-in: 'systemctl daemon-reload', then restart. The 'changed on disk' warning in 'systemctl status' is the giveaway. Always confirm the live value in /proc/<pid>/limits.",
+   "topics": [
+    "Processes",
+    "systemd",
+    "Kafka"
+   ],
+   "from": "Streaming team"
+  },
+  {
+   "dx": "fd_limit",
+   "subj": "Gradle builds fail only on the new build agent",
+   "body": "Our big monorepo build fails on build-agent-07 with 'Too many open files' during the test phase. The same commit builds on agents 01-06. Agent 07 is a fresh install with more CPU and RAM than the others.",
+   "c": {
+    "error": "> Task :core:test FAILED\njava.io.FileNotFoundException: /var/lib/ci/work/core/build/test-results/... (Too many open files)",
+    "systemctl": "systemctl show ci-agent -p LimitNOFILE\nLimitNOFILE=1024\n(agents 01-06: LimitNOFILE=65536, set by a drop-in from the old provisioning script)",
+    "proc": "free -m: 64 GB, 50 GB available. Load fine.",
+    "change": "\"Agent 07 was provisioned with the new Ansible role. We didn't port every tweak from the old shell script.\"",
+    "history": "/etc/security/limits.conf on agent 07: 'ci soft nofile 65536'. 'ulimit -n' as ci in an SSH session → 65536."
+   },
+   "key": [
+    "error",
+    "systemctl"
+   ],
+   "why": "The CI agent runs as a systemd service, which ignores limits.conf (that only applies to PAM login sessions, which is why 'ulimit -n' over SSH looks right). The new role didn't include the LimitNOFILE drop-in, so builds run with 1024 descriptors and the parallel test tasks run out.",
+   "lesson": "Your SSH session's 'ulimit -n' says nothing about a service's limit. Check 'systemctl show <unit> -p LimitNOFILE', and make sure tuning from old build scripts makes it into new configuration management.",
+   "topics": [
+    "Processes",
+    "CI/CD"
+   ],
+   "near": {
+    "lxb_tasksmax": "The error is about open files, not about creating threads or processes."
+   },
+   "from": "Release engineering"
+  },
+  {
+   "dx": "swap_thrash",
+   "subj": "git server crawling since last night",
+   "body": "Pushing to git.corp.example takes minutes, the web UI times out, and SSH to the box took 40 seconds to give a prompt. It was fine yesterday afternoon. We haven't changed anything.",
+   "c": {
+    "proc": "free -m\n               total        used        free      shared  buff/cache   available\nMem:            3921        3802          48          71          70           25\nSwap:           8191        5402        2789\nvmstat 1 → si 3100-6800, so 2900-7400, wa 60-80%",
+    "change": "\"Capacity team 'right-sized' a batch of VMs overnight. Ours went from 16 GB to 4 GB because average usage looked low.\"",
+    "dmesg": "No OOM-killer messages.",
+    "systemctl": "All git server services active; puma and sidekiq memory usage stable over the week (no growth).",
+    "df": "Repositories disk 61% used, no I/O errors."
+   },
+   "key": [
+    "proc",
+    "change"
+   ],
+   "why": "The VM was shrunk from 16 GB to 4 GB, but the git server's normal working set is far bigger than that. The kernel now constantly pages it in and out of swap, so everything waits on disk. Memory use isn't growing, so it's not a leak, and nothing was killed.",
+   "lesson": "Average memory usage is a bad sizing metric: a working set that doesn't fit in RAM turns into constant paging (vmstat si/so non-zero together). Size VMs for peak working set plus page cache.",
+   "topics": [
+    "Memory",
+    "Virtualization"
+   ],
+   "near": {
+    "lxd_mem_leak": "Process sizes are stable over the week. The RAM under them shrank."
+   },
+   "from": "Developers (via Slack)"
+  },
+  {
+   "dx": "swap_thrash",
+   "subj": "Analytics box becomes unusable when I run my exports",
+   "body": "When I generate the quarterly exports on ana01 (8 GB), the whole server grinds to a halt for everyone, even though my export script only uses about 1 GB according to top. It got worse every quarter.",
+   "c": {
+    "df": "df -h /tmp\nFilesystem      Size  Used Avail Use% Mounted on\ntmpfs           3.9G  3.7G  200M  95% /tmp\n(export script writes its intermediate CSVs to /tmp)",
+    "proc": "free -m\n               total        used        free      shared  buff/cache   available\nMem:            7823        2140         81        3790        5602          95\nSwap:           4095        2911       1184\ntop: export.py RES 1.1g; load 11; wa 55%",
+    "dmesg": "No OOM-killer messages.",
+    "history": "mount | grep /tmp → tmpfs on /tmp type tmpfs (rw,nosuid,nodev,size=4G) (tmp.mount enabled at the OS upgrade in spring)",
+    "change": "\"The OS upgrade in spring. The data grows every quarter.\""
+   },
+   "key": [
+    "df",
+    "proc",
+    "history"
+   ],
+   "why": "Since the spring upgrade /tmp is a tmpfs, which lives in RAM (and swap). The export's temporary CSVs put 3.7 GB into /tmp, shown as 'shared' in free, which leaves too little RAM for everything else, so the box pages constantly. top only shows the script's own 1 GB, which hides it.",
+   "lesson": "tmpfs contents count as memory (the 'shared' column in free). Big temporary files belong on disk (/var/tmp or a scratch volume). When free memory vanishes but no process looks big, check tmpfs mounts and /dev/shm.",
+   "topics": [
+    "Memory",
+    "Filesystems"
+   ],
+   "near": {
+    "disk_full": "/tmp being nearly full is a clue, but /tmp is in RAM here. What does that do to the rest of the box?"
+   },
+   "from": "Mira, data analyst"
+  },
+  {
+   "dx": "swap_thrash",
+   "subj": "cpp-build03 stops answering during the nightly C++ build",
+   "body": "Every night around 01:30 cpp-build03 misses its health checks for 20-40 minutes. The build eventually finishes but takes 3x longer than on cpp-build01, which has the same CPU.",
+   "c": {
+    "proc": "During the build:\nvmstat 2 3\nprocs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n 9 31 7720184  92112    880  61204 14120 15876 15710 16302 7921 9112 18 11  4 67  0\n 6 33 7809932  88400    872  58836 13410 12932 14988 13880 7716 8904 16 12  3 69  0\nps: 34 'ld' and 'cc1plus' processes, 600 MB - 2.4 GB RSS each",
+    "history": "Build command: 'ninja' (no -j). nproc = 32. cpp-build03 RAM: 16 GB. cpp-build01 RAM: 64 GB.",
+    "dmesg": "No OOM-killer messages.",
+    "change": "\"03 got the same 32-core CPU as 01 in the summer refresh, but kept its old RAM.\"",
+    "systemctl": "Build agent and node exporter active; the misses are timeouts, not service failures."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "ninja defaults to roughly one job per CPU (plus 2), so 34 compiler and linker processes run at once, each needing up to 2.4 GB. That's far more than 16 GB, so the box pages constantly (si/so in the thousands, b=31) and health checks time out. cpp-build01 has 64 GB, which is why it copes.",
+   "lesson": "Parallel builds should be sized by memory per job, not just CPU count: -j ≈ min(cores, RAM / peak job size), and limit link jobs separately. Many processes in state 'b' with steady si/so = thrashing.",
+   "topics": [
+    "Memory",
+    "Build systems"
+   ],
+   "near": {
+    "cpu_runaway": "CPU is mostly in wa (waiting), not user time. The jobs are blocked, not computing."
+   },
+   "from": "Build farm monitoring"
+  },
+  {
+   "dx": "svc_not_running",
+   "subj": "Room booking site shows 502 after the power test",
+   "body": "After the planned power test on Saturday everything came back except the room booking site: nginx says 502 Bad Gateway. The booking app is enabled at boot, we checked that after the last outage.",
+   "c": {
+    "systemctl": "● booking.service - Room booking app\n     Loaded: loaded (/etc/systemd/system/booking.service; enabled; preset: disabled)\n     Active: failed (Result: exit-code) since Sat 2026-12-05 08:03:41 UTC; 1 day ago\n    Process: 1022 ExecStart=/opt/booking/bin/booking (code=exited, status=1/FAILURE)",
+    "journal": "Dec 05 08:03:29 book01 booking[981]: FATAL: could not connect to db02.corp.example:5432: connection timed out\nDec 05 08:03:41 book01 systemd[1]: booking.service: Scheduled restart job, restart counter is at 5.\nDec 05 08:03:41 book01 systemd[1]: booking.service: Start request repeated too quickly.\nDec 05 08:03:41 book01 systemd[1]: booking.service: Failed with result 'exit-code'.\nDec 05 08:03:41 book01 systemd[1]: Failed to start booking.service - Room booking app.",
+    "others": "\"db02 took about 10 minutes longer to come back than book01.\" psql to db02 from book01 works now.",
+    "ss": "ss -tlnp: nginx on :80/:443, nothing on 127.0.0.1:8000 (the app).",
+    "history": "Unit: Restart=on-failure, RestartSec=2, default start limits (5 starts in 10 s)."
+   },
+   "key": [
+    "systemctl",
+    "journal"
+   ],
+   "why": "At boot the app couldn't reach the database yet, crashed, and systemd restarted it five times in quick succession. That tripped the start rate limit, so systemd gave up and left the unit failed. The database is fine now, but nothing ever retried.",
+   "lesson": "'Start request repeated too quickly' means systemd stopped retrying. Fix the immediate issue with 'systemctl reset-failed <unit>' + start, then make the unit resilient (longer RestartSec, or wait for the dependency).",
+   "topics": [
+    "systemd"
+   ],
+   "near": {
+    "not_enabled": "It is enabled and did try to start at boot. Look at why it gave up."
+   },
+   "from": "Facilities app support"
+  },
+  {
+   "dx": "svc_not_running",
+   "subj": "New monitoring relay never forwards any alert e-mails",
+   "body": "We built mailrelay03 from the golden image and installed the mail server package. Monitoring is configured to use it, but no alert e-mails arrive and the monitoring log says it can't connect on port 25. The old relay still works.",
+   "c": {
+    "history": "/var/log/apt/term.log (install):\nSetting up postfix (3.7.11-0+deb12u1) ...\ninvoke-rc.d: policy-rc.d denied execution of start.\nls -l /usr/sbin/policy-rc.d → -rwxr-xr-x root root 31 ... (contents: 'exit 101')",
+    "systemctl": "● postfix.service - Postfix Mail Transport Agent\n     Loaded: loaded (/lib/systemd/system/postfix.service; enabled; preset: enabled)\n     Active: inactive (dead)",
+    "ss": "ss -tlnp | grep ':25 ' → (nothing)",
+    "fw": "nft: tcp dport 25 accept from 10.0.0.0/8.",
+    "change": "\"The golden image is made by our image build pipeline. First server we've built from it that needs a daemon.\""
+   },
+   "key": [
+    "history",
+    "systemctl"
+   ],
+   "why": "The image build left /usr/sbin/policy-rc.d in place (it returns 101 to stop services starting inside the build chroot). So when postfix was installed, its start was blocked: the unit is enabled but has never been started, and nothing listens on 25. The firewall allows the port.",
+   "lesson": "On Debian/Ubuntu, policy-rc.d controls whether package scripts may start services. Image pipelines must remove it at the end. When a package 'installs fine' but doesn't listen, check 'systemctl status' and the apt log.",
+   "topics": [
+    "systemd",
+    "Debian",
+    "Mail"
+   ],
+   "near": {
+    "not_enabled": "It is enabled. It just has never been started since installation."
+   },
+   "from": "Helpdesk"
+  },
+  {
+   "dx": "svc_not_running",
+   "subj": "All Grafana panels show 'No data' since 14:10",
+   "body": "Every dashboard went blank at 14:10. Grafana itself loads fine and we can log in. Someone in the infra team was 'debugging something' on mon02 around that time.",
+   "c": {
+    "systemctl": "● prometheus.service - Prometheus\n     Loaded: loaded (/etc/systemd/system/prometheus.service; enabled; preset: disabled)\n     Active: failed (Result: signal) since Sun 2026-12-06 14:09:58 UTC; 52min ago\n   Main PID: 2210 (code=killed, signal=KILL)",
+    "journal": "Dec 06 14:09:58 mon02 systemd[1]: prometheus.service: Main process exited, code=killed, status=9/KILL\nDec 06 14:09:58 mon02 systemd[1]: prometheus.service: Failed with result 'signal'.",
+    "history": "auth.log: 14:09:57 sudo: ahmed : COMMAND=/usr/bin/kill -9 2210 (meant for a stuck script with PID 22106)\nUnit file: no Restart= line (default Restart=no).",
+    "dmesg": "No OOM-killer messages; the KILL came from userspace.",
+    "dig": "Grafana's data source prometheus.corp.example resolves to mon02 correctly."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "An admin mistyped a PID and sent SIGKILL to Prometheus. The unit has no Restart= policy, so systemd recorded the failure and left it down. There's no OOM message, so the kernel didn't kill it, and Grafana and DNS are fine.",
+   "lesson": "'code=killed, signal=KILL' with no OOM line in dmesg means someone or something sent kill -9. Give important daemons Restart=on-failure, and double-check PIDs (or use pkill -f with a precise pattern) before killing.",
+   "topics": [
+    "systemd",
+    "Monitoring"
+   ],
+   "near": {
+    "oom": "dmesg has no OOM-killer entry. The KILL signal came from a user."
+   },
+   "from": "NOC"
+  },
+  {
+   "dx": "dir_traverse",
+   "subj": "Database refuses to import my CSV, file is world-readable",
+   "body": "Running COPY sales FROM '/home/hamid/exports/sales.csv' in psql on db-ana01 fails with permission denied. I made the CSV 644 and even the exports folder 755. It's Ubuntu 24.04.",
+   "c": {
+    "error": "ERROR:  could not open file \"/home/hamid/exports/sales.csv\" for reading: Permission denied\nHINT:  COPY FROM instructs the PostgreSQL server process to read a file. You may want a client-side facility such as psql's \\copy.",
+    "perms": "namei -l /home/hamid/exports/sales.csv\nf: /home/hamid/exports/sales.csv\ndrwxr-xr-x root  root  /\ndrwxr-xr-x root  root  home\ndrwxr-x--- hamid hamid hamid\ndrwxr-xr-x hamid hamid exports\n-rw-r--r-- hamid hamid sales.csv",
+    "selinux": "Ubuntu: AppArmor has no profile for postgres. No DENIED lines.",
+    "change": "\"New laptop image and a fresh server account last month.\"",
+    "history": "Ubuntu 21.04+ creates home directories with mode 750 by default."
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "Server-side COPY is executed by the postgres user, which isn't hamid and isn't in hamid's group. /home/hamid is 750, so postgres can't get through it to reach the readable file below. The 644 and 755 below don't help if a parent blocks the path.",
+   "lesson": "Every directory on the way needs x for the user actually opening the file, and for server-side features that user is the service account, not you. Use client-side '\\copy' or put shared files in a path the service can reach.",
+   "topics": [
+    "Permissions",
+    "PostgreSQL"
+   ],
+   "near": {
+    "pg_hba_reject": "You're connected and the query runs. The failure is opening a file on the server."
+   },
+   "from": "Analytics team"
+  },
+  {
+   "dx": "dir_traverse",
+   "subj": "Billing service fails at start after reinstall",
+   "body": "We reinstalled the billing service package on bill02 and now it dies at startup with a permission error on its own settings file. The settings file is owned by the billing user, so how can it not read its own file?",
+   "c": {
+    "journal": "billing[3021]: fatal: open /opt/billing/conf/app.yaml: permission denied\nsystemd[1]: billing.service: Main process exited, code=exited, status=1/FAILURE",
+    "perms": "namei -l /opt/billing/conf/app.yaml\nf: /opt/billing/conf/app.yaml\ndr-xr-xr-x root    root    /\ndrwxr-xr-x root    root    opt\ndrwxr-x--- root    root    billing\ndrwxr-x--- billing billing conf\n-rw-r----- billing billing app.yaml\nid billing → uid=995(billing) gid=993(billing) groups=993(billing)",
+    "history": "dnf history: billing-agent reinstalled 2026-12-06 10:14. The new package's %files lists '%dir %attr(0750,root,root) /opt/billing'.",
+    "selinux": "No AVC denials (ausearch -m AVC -ts today: <no matches>).",
+    "systemctl": "billing.service: User=billing, failed (exit-code)."
+   },
+   "key": [
+    "perms",
+    "journal"
+   ],
+   "why": "The reinstalled package now ships /opt/billing as 0750 root:root. The service runs as 'billing', which is neither root nor in the root group, so it can't pass through /opt/billing to reach conf/ even though it owns conf/ and app.yaml. No SELinux denials, so it's plain Unix permissions.",
+   "lesson": "Owning a file isn't enough: the user also needs x on every parent directory. When 'permission denied' hits a file you own, run 'namei -l' on the full path and look for the first directory that blocks you.",
+   "topics": [
+    "Permissions",
+    "Packaging"
+   ],
+   "near": {
+    "wrong_owner": "The settings file and its folder belong to the right user. The block is higher up."
+   },
+   "from": "Billing team"
+  },
+  {
+   "dx": "kernel_panic",
+   "subj": "Supermicro host boot-loops on the new kernel, fine on the old one",
+   "body": "hv-store01 (Ubuntu 24.04, bare metal) went into a reboot loop after last night's update. I got it up by choosing the previous kernel in GRUB. The journal for the failed boots is just empty. How do I find out what happened?",
+   "c": {
+    "journal": "journalctl --list-boots shows only the current boot and earlier good boots; the failed boots never got far enough to write a persistent journal.",
+    "history": "ls /var/lib/systemd/pstore/\n1765002163/\n  dmesg-efi-176500216301001\n  dmesg-efi-176500216302001\ngrep -h -E 'Kernel panic|Comm:|RIP' /var/lib/systemd/pstore/*/dmesg-efi-*\n<1>[    6.412204] Oops: general protection fault, probably for non-canonical address 0x6b6b6b6b6b6b6b6b: 0000 [#1] PREEMPT SMP NOPTI\n<4>[    6.412391] CPU: 12 PID: 418 Comm: kworker/u130:2 Not tainted 6.8.0-51-generic #52-Ubuntu\n<0>[    6.414889] Kernel panic - not syncing: Fatal exception",
+    "change": "\"unattended-upgrades pulled 6.8.0-51 and the box rebooted itself at 04:00 as configured.\"",
+    "perms": "ls /boot: initrd.img and vmlinuz present for both 6.8.0-50 and 6.8.0-51; /boot 41% used.",
+    "others": "\"Our two Dell hosts took the same kernel fine.\""
+   },
+   "key": [
+    "history",
+    "change"
+   ],
+   "why": "The panic happened in early boot, before the journal was written to disk, but the kernel saved its last messages to the firmware's pstore and systemd-pstore archived them on the next good boot. They show 6.8.0-51 dying with a fatal exception. The initrd exists and the old kernel works, so it's this kernel on this hardware, not a broken install.",
+   "lesson": "When a crash leaves no journal, look in /var/lib/systemd/pstore (EFI pstore), kdump's /var/crash, or a serial console. Then pin the last good kernel (GRUB_DEFAULT / apt-mark hold) until a fixed version is out.",
+   "topics": [
+    "Boot",
+    "Kernel"
+   ],
+   "near": {
+    "lxd_initramfs": "The initrd is present and the trace shows the kernel crashing, not a dracut/initramfs shell."
+   },
+   "from": "Kasia, sysadmin"
+  },
+  {
+   "dx": "cron_timezone",
+   "subj": "End-of-day handover summary lands at 11:30 pm our time",
+   "body": "Our shift handover summary should be emailed at 18:30 when the shift ends. It arrives at 23:00 IST. Someone in Europe set up the server, maybe they did something?",
+   "c": {
+    "history": "crontab -l -u handover\n# shift summary at end of day (18:30)\n30 18 * * 1-5 /srv/handover/send_summary.py",
+    "systemctl": "timedatectl → Time zone: Europe/Amsterdam (CET, +0100), System clock synchronized: yes",
+    "journal": "grep send_summary /var/log/syslog\nDec  4 18:30:01 ops-tools01 CRON[30122]: (handover) CMD (/srv/handover/send_summary.py)",
+    "others": "\"The Amsterdam team's own reports on this server arrive on time.\"",
+    "error": "\"No error, the e-mail content is correct.\""
+   },
+   "key": [
+    "history",
+    "systemctl"
+   ],
+   "why": "The server runs on Amsterdam time, and the entry was written as if 18:30 meant India time. 18:30 CET is 23:00 IST, matching the arrival time. The clock is synchronised and the Amsterdam team's jobs are fine because they share the server's zone.",
+   "lesson": "On shared servers, cron times are in the server's zone, not the requester's. Convert explicitly and write the zone in a comment, or use CRON_TZ where your cron supports it (cronie).",
+   "topics": [
+    "Cron",
+    "Time"
+   ],
+   "near": {
+    "lxa_tz_wrong": "Amsterdam is the intended zone for this server and other entries rely on it. The schedule is what's off."
+   },
+   "from": "Rohan, Bengaluru support"
+  },
+  {
+   "dx": "docker_disk",
+   "subj": "Shared dev server devbox01: everyone getting write errors",
+   "body": "Half the team can't save files on devbox01 ('No space left on device'). We all build our services on it all day. Each of us only has a few GB in our home directory, I checked with du.",
+   "c": {
+    "df": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p2  500G  500G     0 100% /\n/dev/nvme1n1p1  1.0T  210G  790G  21% /home",
+    "history": "docker system df\nTYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE\nImages          96        11        58.2GB    41.0GB (70%)\nContainers      14        11        2.3GB     12MB (0%)\nLocal Volumes   22        9         8.8GB     3.1GB (35%)\nBuild Cache     4127      0         402.6GB   402.6GB",
+    "proc": "du -xsh /var/lib/docker → 468G",
+    "change": "\"We switched everyone to BuildKit multi-stage builds in September; builds got a lot faster.\"",
+    "journal": "journalctl --disk-usage → 900M."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "BuildKit keeps intermediate layers of every build in its build cache, and with a whole team building many times a day it has grown to 400 GB on the root filesystem. Home directories are on a separate disk with plenty of space, so du there shows nothing.",
+   "lesson": "Build cache is separate from images: 'docker system df' shows it, 'docker builder prune' (with --filter until=...) clears it. Configure BuildKit GC limits (builder.gc in daemon.json) on shared build machines.",
+   "topics": [
+    "Docker",
+    "Storage"
+   ],
+   "near": {
+    "disk_full": "/ is full. What exactly is using it?"
+   },
+   "from": "Dev team lead"
+  },
+  {
+   "dx": "logrotate_broken",
+   "subj": "Our log file is full of ^@ characters and shows as 20 GB",
+   "body": "After midnight the start of /var/log/ingest/ingest.log is a huge block of ^@ characters, then normal lines. ls says the file is 20 GB but the disk alert hasn't fired. Is the disk corrupted?",
+   "c": {
+    "perms": "ls -lsh /var/log/ingest/ingest.log\n312M -rw-r--r-- 1 ingest ingest 20G Dec  6 10:14 /var/log/ingest/ingest.log\nhead -c 64 ingest.log | od -c | head -2\n0000000  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0\n*",
+    "history": "cat /etc/logrotate.d/ingest\n/var/log/ingest/ingest.log {\n    daily\n    rotate 7\n    compress\n    copytruncate\n}",
+    "proc": "lsof /var/log/ingest/ingest.log → ingest 1720 ingest 3w REG ... (opened with O_WRONLY, not O_APPEND, per /proc/1720/fdinfo/3 flags 0100001)",
+    "dmesg": "No I/O or filesystem errors.",
+    "df": "/var 44% used."
+   },
+   "key": [
+    "history",
+    "proc",
+    "perms"
+   ],
+   "why": "copytruncate copies the log and truncates it to zero, but the app opened the file without O_APPEND and keeps writing at its old offset (20 GB in). The file becomes sparse: the gap reads as NUL bytes (^@) and ls shows 20 GB while only 312 MB is really allocated. The disk is fine.",
+   "lesson": "copytruncate only works cleanly if the writer uses append mode. Otherwise use 'create' with a postrotate signal so the app reopens its log. 'ls -s' or 'du' vs 'ls -l' reveals sparse files.",
+   "topics": [
+    "Logging",
+    "logrotate"
+   ],
+   "near": {
+    "failing_disk": "No I/O errors anywhere. The NULs are a hole in a sparse file, not damaged data."
+   },
+   "from": "Elena, developer"
+  },
+  {
+   "dx": "conntrack_full",
+   "subj": "Calls to the card processor time out at month-end",
+   "body": "On busy days our payment workers on pay-api01 get 'connect timeout' calling the card processor's API. The processor says they see no problems and other clients are fine. Normal days are OK.",
+   "c": {
+    "dmesg": "[Mon Nov 30 17:41:07 2026] nf_conntrack: nf_conntrack: table full, dropping packet\n[Mon Nov 30 17:41:12 2026] net_ratelimit: 1377 callbacks suppressed",
+    "proc": "conntrack -C → 65536 (max 65536)\nconntrack -L -p tcp --dport 443 2>/dev/null | awk '{print $4}' | sort | uniq -c\n  61822 TIME_WAIT\n   2914 ESTABLISHED",
+    "history": "Payment client code: new HTTPS connection per request (keep-alive disabled 'to avoid stale connections').",
+    "dig": "api.processor.example resolves quickly to 203.0.113.40.",
+    "fw": "Outbound 443 allowed; host firewall only filters inbound."
+   },
+   "key": [
+    "dmesg",
+    "proc"
+   ],
+   "why": "With keep-alive disabled, every payment call opens a new TLS connection, and each closed one stays in conntrack in TIME_WAIT for two minutes. At month-end volume the table reaches its 65536 limit and outgoing SYNs are dropped, which the client sees as connect timeouts. DNS and the firewall rules are fine.",
+   "lesson": "Conntrack limits also hit outbound-heavy clients. Reuse connections (HTTP keep-alive/pooling), and size nf_conntrack_max for peak; 'conntrack -L' grouped by state shows where the entries come from.",
+   "topics": [
+    "Networking",
+    "netfilter"
+   ],
+   "near": {
+    "lxb_upstream_fw": "The processor sees no blocks and calls work most of the time. The drops come from this host's own kernel."
+   },
+   "from": "Payments team"
+  },
+  {
+   "dx": "iface_down",
+   "subj": "iSCSI volumes missing on Debian host after reboot",
+   "body": "After rebooting vmh-debian02, the iSCSI datastore didn't reconnect. 'iscsiadm -m session' shows nothing. The storage array says no login attempts arrived. Before the reboot it had been up for 400 days.",
+   "c": {
+    "ip": "ip -br addr\nlo      UNKNOWN 127.0.0.1/8 ::1/128\nens18   UP      10.10.1.42/24\nens19   DOWN",
+    "history": "cat /etc/network/interfaces\nauto lo\niface lo inet loopback\n\nauto ens18\niface ens18 inet static\n    address 10.10.1.42/24\n    gateway 10.10.1.1\n\niface ens19 inet static\n    address 172.30.0.42/24\n    mtu 9000",
+    "change": "\"I added the storage port 400 days ago and brought it up with 'ifup ens19'.\"",
+    "journal": "iscsid: connect to 172.30.0.10:3260 failed (Network is unreachable)",
+    "fw": "No host firewall on this box."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The ens19 stanza has no 'auto ens19' (or allow-hotplug) line, so ifupdown never brings it up at boot. It only worked because it was started by hand 400 days ago. With ens19 down, the 172.30.0.0/24 storage network is unreachable and iSCSI can't log in.",
+   "lesson": "In /etc/network/interfaces an 'iface' stanza only defines settings; 'auto <if>' or 'allow-hotplug <if>' makes it come up at boot. After adding an interface, test with a reboot (or 'ifquery --list --allow=auto').",
+   "topics": [
+    "Networking",
+    "Debian",
+    "Storage"
+   ],
+   "near": {
+    "fw_block": "There's no firewall here, and 'Network is unreachable' means there's no usable route out, not a filtered port."
+   },
+   "from": "Storage admin"
+  },
+  {
+   "dx": "selinux_context",
+   "subj": "New report daemon fails with 203/EXEC on the Rocky server",
+   "body": "I built our report daemon in my home dir, moved the binary to /usr/local/bin and wrote a systemd unit. It fails instantly with status 203/EXEC. The binary is chmod 755 and runs fine when I start it from my shell.",
+   "c": {
+    "systemctl": "● reportd.service - Report daemon\n     Active: failed (Result: exit-code) since Sun 2026-12-06 12:20:44 UTC; 4s ago\n    Process: 9910 ExecStart=/usr/local/bin/reportd (code=exited, status=203/EXEC)",
+    "journal": "(reportd)[9910]: reportd.service: Failed to execute /usr/local/bin/reportd: Permission denied\n(reportd)[9910]: reportd.service: Failed at step EXEC spawning /usr/local/bin/reportd: Permission denied",
+    "selinux": "ausearch -m AVC -ts recent\ntype=AVC msg=audit(1765023644.207:1514): avc:  denied  { execute } for  pid=9910 comm=\"(reportd)\" name=\"reportd\" dev=\"dm-0\" ino=1048721 scontext=system_u:system_r:init_t:s0 tcontext=unconfined_u:object_r:user_home_t:s0 tclass=file permissive=0",
+    "perms": "ls -lZ /usr/local/bin/reportd\n-rwxr-xr-x. 1 root root unconfined_u:object_r:user_home_t:s0 18874368 Dec  6 12:18 /usr/local/bin/reportd",
+    "history": "shell history: 'sudo mv ~/build/reportd /usr/local/bin/'"
+   },
+   "key": [
+    "selinux",
+    "perms"
+   ],
+   "why": "mv keeps the file's original type, so the binary still carries user_home_t from the home directory. systemd (init_t) may not execute files of that type, hence 203/EXEC with 'Permission denied' despite mode 755. Running it from your own shell works because your unconfined session is allowed to.",
+   "lesson": "'mv' keeps SELinux types, 'cp' and new files get the target's default. After moving files into system paths, run 'restorecon -v <file>' (binaries in /usr/local/bin should be bin_t). 203/EXEC + Permission denied on a 755 file → check 'ls -Z' and the audit log.",
+   "topics": [
+    "SELinux",
+    "systemd"
+   ],
+   "near": {
+    "script_not_exec": "The file is 755 and a real binary. Its mode is fine; check what else decides execution."
+   },
+   "from": "Reporting team"
+  }
+ ]
+}
