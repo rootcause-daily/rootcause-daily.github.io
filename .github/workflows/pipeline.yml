@@ -126,3 +126,28 @@ jobs:
           echo "$headers" | grep -qi '^content-security-policy:' || { echo "Live site missing CSP header"; exit 1; }
           curl -sSf "${url}packs/index.json" > /dev/null
           echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+
+  # GitHub Pages: publishes ./site after the tests pass, on pushes to main, once Pages is enabled
+  # for the repo with source "GitHub Actions" (see docs/DEPLOY.md). Free; can never bill you.
+  pages:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event.repository.has_pages
+    needs: [test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

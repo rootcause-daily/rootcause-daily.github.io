@@ -9,6 +9,30 @@ infra/app         run by GitHub Actions   the Static Web App (Free plan) · opti
 pipeline.yml      every push / PR         test → terraform fmt/validate/test → plan (PR) or apply + publish (main)
 ```
 
+
+## Easiest: GitHub Pages (free, no cloud account)
+
+You edit and commit locally, `git push`, and GitHub runs the tests and publishes `site/`.
+Free for public repos; there is nothing that can bill you.
+
+```bash
+cd ~/ticketdle
+gh auth login                      # once
+gh auth setup-git                  # once: lets plain `git push` use your gh login
+gh repo create root-cause --public --source . --push
+gh api -X POST "repos/$(gh api user -q .login)/root-cause/pages" -f build_type=workflow
+gh workflow run pipeline.yml --ref main && gh run watch
+```
+
+The site appears at `https://<your-username>.github.io/root-cause/`. After that, every push to
+`main` that passes the tests is live a few minutes later. Custom domain: repo → Settings → Pages.
+
+Pages can't send custom HTTP headers, so the Content-Security-Policy is also in `site/index.html`
+as a `<meta>` tag (validate.py keeps the two in sync). The anti-framing header is the only thing
+lost compared with Azure; that's fine for this site.
+
+The Azure + Terraform setup below is an optional alternative; it does nothing unless you run it.
+
 ## Cost safety: why this can't run up a bill
 
 | Layer | What it does | Hard stop or alert? |

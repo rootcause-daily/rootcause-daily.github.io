@@ -234,6 +234,16 @@ def main():
         if not errs and n > 0:
             packs[p["id"]] = {"id": p["id"], "title": p["title"], "blurb": p["blurb"], "file": path.name, "cases": n}
 
+    # The page carries the CSP as a <meta> tag too (for GitHub Pages, which can't set headers):
+    # it must match the header version, minus frame-ancestors (not allowed in <meta>).
+    site = PACKS.parent
+    csp = json.loads((site / "staticwebapp.config.json").read_text())["globalHeaders"]["Content-Security-Policy"]
+    want = "; ".join(d for d in csp.split("; ") if not d.startswith("frame-ancestors"))
+    m = re.search(r'http-equiv="Content-Security-Policy" content="([^"]*)"', (site / "index.html").read_text())
+    if not m or m.group(1) != want:
+        print("ERROR  index.html <meta> CSP differs from site/staticwebapp.config.json (minus frame-ancestors)")
+        failed = True
+
     new_index = [packs[i] for i in order if i in packs] + [packs[i] for i in sorted(packs) if i not in order]
     if write:
         index_path.write_text(json.dumps(new_index, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

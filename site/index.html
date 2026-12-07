@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Security policy as a meta tag so it also applies on hosts that can't set headers (GitHub Pages).
+     Keep in sync with site/staticwebapp.config.json (tools/validate.py checks this). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Root Cause</title>
 <meta name="description" content="A daily IT troubleshooting puzzle. Read the ticket, gather clues, find the root cause.">
 <!-- Public URL included in shared results. Leave empty to omit. e.g. https://rootcause.example.com/ -->

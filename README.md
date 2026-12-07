@@ -67,10 +67,9 @@ opens a specific ticket in practice mode, which is useful for sharing one ticket
 
 ## Publish
 
-Everything is code: Terraform creates the Azure resources and GitHub Actions deploys on every push to
-`main`. The site runs on the **Free** Static Web Apps plan, which cannot bill for overage. If traffic
-ever passes the free quota, the site pauses until next month instead of running up a bill.
-Setup steps and the full cost-safety design are in **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+Easiest: **GitHub Pages**. Push this repo to a public GitHub repo, enable Pages with source
+"GitHub Actions", and every push to `main` that passes the tests goes live. Free, nothing to bill.
+Steps in **[docs/DEPLOY.md](docs/DEPLOY.md)**, which also covers the optional Azure + Terraform setup.
 
 The daily ticket for each pack is a seeded shuffle of its cases, so **adding cases changes the future
 rotation**. Add new tickets in batches.
