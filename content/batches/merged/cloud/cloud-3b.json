@@ -1,0 +1,287 @@
+{
+ "pack": "cloud",
+ "new_diagnoses": {},
+ "cases": [
+  {
+   "dx": "shared_key_disabled",
+   "from": "Backup operator",
+   "subj": "Old backup tool can't upload to Azure since Monday",
+   "body": "Our third-party backup appliance pushes nightly archives to stbackupweu. Since Monday every job fails at the upload step. Nothing changed on the appliance; it still has the same credentials it has used for three years.",
+   "c": {
+    "error": "HTTP 403 KeyBasedAuthenticationNotPermitted: Key based authentication is not permitted on this storage account.",
+    "config": "$ az storage account show -n stbackupweu --query \"{sharedKey:allowSharedKeyAccess, publicNet:publicNetworkAccess, defaultAction:networkRuleSet.defaultAction}\"\n{ \"sharedKey\": false, \"publicNet\": \"Enabled\", \"defaultAction\": \"Allow\" }",
+    "policy": "Azure Policy 'Storage accounts should prevent shared key access' (Modify effect) assigned to the subscription on Friday. Remediation task ran Sunday 23:00: 41 accounts updated, including stbackupweu.",
+    "activity": "Sunday 23:04  Microsoft.Storage/storageAccounts/write  stbackupweu  Succeeded  Caller: Azure Policy remediation (policy-remediation-identity)",
+    "nsg": "stbackupweu: public network access enabled from all networks."
+   },
+   "key": ["error", "config", "activity"],
+   "why": "A new policy remediation set allowSharedKeyAccess to false on the account. The appliance authenticates with the account key from its connection string, and every key-signed (or account SAS) request is now refused with KeyBasedAuthenticationNotPermitted.",
+   "lesson": "Disabling Shared Key is good hardening but breaks anything that uses connection strings, account keys or account SAS. Inventory key-based clients (storage logs show the AuthenticationType) before enforcing, and move them to Entra ID or user delegation SAS.",
+   "topics": ["Azure Storage", "Azure Policy"],
+   "near": {"storage_firewall": "The account accepts all networks, and the error names the authentication method, not the source."}
+  },
+  {
+   "dx": "s3_glacier_object",
+   "from": "Dr. Ola Nwosu, Research analytics",
+   "subj": "Reading last year's sensor data fails, this year's works",
+   "body": "My notebook reads parquet files from the sensor-lake bucket. 2026 files load fine. Anything from 2025 fails with an error about the file's state. Same code, same role. Did someone corrupt the old data?",
+   "c": {
+    "error": "botocore.exceptions.ClientError: An error occurred (InvalidObjectState) when calling the GetObject operation: The operation is not valid for the object's storage class",
+    "config": "$ aws s3api head-object --bucket sensor-lake --key raw/2025/06/14/part-0001.parquet\n{ \"ContentLength\": 48211907, \"StorageClass\": \"GLACIER\", \"LastModified\": \"2025-06-15T01:12:09+00:00\" }",
+    "respol": "Lifecycle configuration on sensor-lake:\n{ \"ID\": \"raw-to-glacier\", \"Filter\": {\"Prefix\": \"raw/\"}, \"Status\": \"Enabled\",\n  \"Transitions\": [ {\"Days\": 180, \"StorageClass\": \"GLACIER\"} ] }",
+    "iam": "analytics-notebook role: s3:GetObject and s3:ListBucket on sensor-lake. Works for 2026 objects.",
+    "metrics": "S3 Storage Lens: GlacierStorage 212 TB, StandardStorage 38 TB. No objects deleted."
+   },
+   "key": ["error", "config"],
+   "why": "A lifecycle rule moved everything under raw/ to S3 Glacier Flexible Retrieval after 180 days. Objects in that class can't be read directly; GetObject fails with InvalidObjectState until you run a RestoreObject and wait for it to finish.",
+   "lesson": "Glacier Flexible Retrieval and Deep Archive objects need a restore (minutes to hours, and paid) before GetObject. InvalidObjectState = storage class problem, not access or corruption. Match lifecycle rules to how long data is actually read.",
+   "topics": ["Amazon S3", "Lifecycle"],
+   "near": {"bucket_policy_deny": "That would be AccessDenied. This error is about the object's storage class."}
+  },
+  {
+   "dx": "block_public_access",
+   "from": "Marketing web agency",
+   "subj": "Campaign microsite bucket returns 403 after moving to the new AWS account",
+   "body": "We moved the campaign microsite bucket into the company's new marketing account as asked. Same bucket policy (public read), same hosting settings. The S3 URL now shows 403 Forbidden for every page.",
+   "c": {
+    "error": "403 Forbidden\nCode: AccessDenied\nMessage: Access Denied\nRequestId: 4B1C...",
+    "respol": "Bucket policy on campaign-winter-site:\n{ \"Sid\": \"PublicRead\", \"Effect\": \"Allow\", \"Principal\": \"*\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::campaign-winter-site/*\" }",
+    "config": "$ aws s3control get-public-access-block --account-id 123456789012\n{ \"PublicAccessBlockConfiguration\": { \"BlockPublicAcls\": true, \"IgnorePublicAcls\": true, \"BlockPublicPolicy\": true, \"RestrictPublicBuckets\": true } }\nBucket-level public access block: all false. Static website hosting: enabled, index.html.",
+    "policy": "Account baseline (applied by the landing zone to every new account): S3 Block Public Access ON at account level. SCP 'deny-s3-bpa-changes' prevents changing it.",
+    "change": "\"Bucket recreated in the new account on Thursday with the same policy JSON.\""
+   },
+   "key": ["respol", "config"],
+   "why": "The new account has S3 Block Public Access switched on at the account level. RestrictPublicBuckets makes S3 ignore the bucket's public policy, and the account setting beats the bucket-level setting, so anonymous website requests get 403.",
+   "lesson": "S3 Block Public Access exists at account and bucket level and the stricter one wins. If a public bucket policy 'does nothing', check get-public-access-block for the account. For public sites, serve through CloudFront with origin access control instead of making the bucket public.",
+   "topics": ["Amazon S3", "Static websites"],
+   "near": {"bucket_policy_deny": "The bucket policy is a plain public Allow with no Deny. Something above the bucket overrides it."}
+  },
+  {
+   "dx": "sql_firewall",
+   "from": "Mehmet, Sales analyst",
+   "subj": "Excel can't refresh the sales cube since we moved offices",
+   "body": "Our team moved to the new building on Monday. Since then my Excel/Power Query refresh against the sales database fails with a long message about my IP. Colleagues still at the old office have no problem.",
+   "c": {
+    "error": "Cannot open server 'sql-sales-weu' requested by the login. Client with IP address '203.0.113.140' is not allowed to access the server. To enable access, use the Azure Management Portal or run sp_set_firewall_rule on the master database to create a firewall rule for this IP address or address range. It may take up to five minutes for this change to take effect. (Error 40615)",
+    "config": "$ az sql server firewall-rule list -g rg-sales -s sql-sales-weu -o table\nName              StartIpAddress   EndIpAddress\noffice-oldbuild   198.51.100.0     198.51.100.255\nAllowAllAzureIps  0.0.0.0          0.0.0.0\nPublic network access: Enabled. No private endpoint.",
+    "others": "\"The new building has its own internet line. Its public range is 203.0.113.128/26.\"",
+    "iam": "Mehmet's Entra account is in the db_datareader role of the sales database. Login works from the old office.",
+    "health": "Service Health: no Azure SQL issues in West Europe."
+   },
+   "key": ["error", "config"],
+   "why": "The server-level firewall only allows the old office's public range (plus Azure services). The new building goes out to the internet from 203.0.113.140, which no rule covers, so Azure SQL rejects the connection with error 40615 before authentication.",
+   "lesson": "Error 40615 tells you the exact client IP Azure SQL saw: add a firewall rule for the new range (or better, use private access over VPN/Private Endpoint). Office moves and ISP changes silently break IP allowlists.",
+   "topics": ["Azure SQL", "Firewall rules"],
+   "near": {"conditional_access": "Sign-in to Entra is fine; the SQL server refuses the connection based on its IP firewall."}
+  },
+  {
+   "dx": "rds_storage_full",
+   "from": "Inventory app (error alert)",
+   "subj": "Inventory app throws errors on every save, reads still work",
+   "body": "Since about 04:00 every stock update in the inventory app fails. Lists and searches still load. Nobody deployed anything. Restarting the app servers didn't help.",
+   "c": {
+    "error": "psycopg2.errors.DiskFull: could not extend file \"base/16401/27554\": No space left on device\nHINT:  Check free disk space.",
+    "metrics": "RDS inventory-db: FreeStorageSpace fell from 41 GB to 0 between 22:00 and 04:00. WriteIOPS 3x normal from 22:00. CPU 22%. DatabaseConnections normal.",
+    "config": "$ aws rds describe-db-instances --db-instance-identifier inventory-db --query 'DBInstances[0].[DBInstanceStatus,AllocatedStorage,MaxAllocatedStorage]'\n[\"storage-full\", 200, null]   (storage autoscaling not enabled)",
+    "change": "\"Yesterday we turned on the new audit trigger that writes every change into an audit_log table. It's been backfilling history overnight.\"",
+    "nsg": "sg-inventory-db: 5432 from sg-inventory-app. Connections from the app servers succeed (reads work)."
+   },
+   "key": ["error", "metrics", "config"],
+   "why": "The overnight audit backfill filled the 200 GB volume. With storage autoscaling off, the instance went into storage-full state and PostgreSQL can't extend any file, so all writes fail while reads still work.",
+   "lesson": "Alarm on FreeStorageSpace well before zero and enable storage autoscaling (MaxAllocatedStorage) for databases that grow. 'Reads OK, writes fail' plus 'No space left on device' is the storage-full signature, not a network or permissions problem.",
+   "topics": ["Amazon RDS", "Monitoring"],
+   "near": {"dynamodb_throughput": "This is RDS PostgreSQL and the error is about disk space, not throughput."}
+  },
+  {
+   "dx": "aws_capacity",
+   "from": "Computer vision team",
+   "subj": "GPU training node won't launch in our usual zone",
+   "body": "Our training pipeline launches a g5.12xlarge in eu-west-1a every night. Last two nights it failed with an error about capacity. We raised our GPU quota last month, so it can't be that.",
+   "c": {
+    "error": "An error occurred (InsufficientInstanceCapacity) when calling the RunInstances operation (reached max retries: 2): We currently do not have sufficient g5.12xlarge capacity in the Availability Zone you requested (eu-west-1a). Our system will be working on provisioning additional capacity. You can currently get g5.12xlarge capacity by not specifying an Availability Zone in your request or choosing eu-west-1b, eu-west-1c.",
+    "quota": "Service Quotas: Running On-Demand G and VT instances: 192 vCPUs (applied). Current usage: 0.",
+    "config": "Launch template lt-train: InstanceType g5.12xlarge, SubnetId subnet-train-1a (eu-west-1a only). No capacity reservation.",
+    "health": "AWS Health: no EC2 service issues in eu-west-1.",
+    "others": "\"A colleague launched the same type in eu-west-1b this afternoon without problems.\""
+   },
+   "key": ["error", "config"],
+   "why": "The quota is fine; AWS simply has no spare g5.12xlarge capacity in eu-west-1a at that moment. The launch template pins a single subnet in that AZ, so the request can't fall back to the zones that do have capacity.",
+   "lesson": "InsufficientInstanceCapacity is AWS's capacity, not your quota: retry later, use other AZs (multiple subnets), allow alternative instance types, or buy an On-Demand Capacity Reservation for critical jobs.",
+   "topics": ["Amazon EC2", "Capacity"],
+   "near": {"vcpu_quota": "Quota is 192 with zero used. The error is about capacity in one zone."}
+  },
+  {
+   "dx": "ip_quota",
+   "from": "Network team",
+   "subj": "New NAT gateway for the second AZ fails at the very first step",
+   "body": "To make egress highly available we're adding a NAT gateway in eu-west-1b. The Terraform apply fails when allocating its public IP. The first NAT gateway in 1a was created the same way months ago without problems.",
+   "c": {
+    "error": "Error: allocating EC2 EIP: operation error EC2: AllocateAddress, https response error StatusCode: 400, RequestID: 5d4c..., api error AddressLimitExceeded: The maximum number of addresses has been reached.",
+    "quota": "Service Quotas, Amazon EC2: EC2-VPC Elastic IPs (eu-west-1): applied value 5. Current: 5 allocated.",
+    "config": {"table": {"columns": ["Allocation ID", "Public IP", "Associated with"], "rows": [
+      ["eipalloc-0a1...", "192.0.2.10", "nat-0aa1bb2cc3dd4ee55"],
+      ["eipalloc-0b2...", "192.0.2.11", "bastion-01"],
+      ["eipalloc-0c3...", "192.0.2.12", "vpn-appliance-a"],
+      ["eipalloc-0d4...", "192.0.2.13", "vpn-appliance-b"],
+      ["eipalloc-0e5...", "192.0.2.14", "sftp-01"]]},
+      "note": "aws ec2 describe-addresses, eu-west-1."},
+    "iam": "terraform-apply role has ec2:AllocateAddress and ec2:CreateNatGateway.",
+    "cost": "No unusual spend; all five addresses are in use."
+   },
+   "key": ["error", "quota"],
+   "why": "The account has the default limit of 5 Elastic IPs per region and all 5 are allocated and in use. AllocateAddress therefore fails with AddressLimitExceeded before the NAT gateway can be created.",
+   "lesson": "Elastic IPs have a per-region quota (default 5). Request an increase in Service Quotas before projects that add NAT gateways or appliances, and release EIPs you don't need. AddressLimitExceeded is a limit, not a permission problem.",
+   "topics": ["Amazon VPC", "Service Quotas"],
+   "near": {"idle_public_ips": "All five addresses are associated with working resources; none are idle."}
+  },
+  {
+   "dx": "subnet_full",
+   "from": "Batch platform",
+   "subj": "Worker fleet won't scale past 250 during month-end",
+   "body": "Month-end processing needs about 400 workers. The group scales up to around 250 and then all further launches fail. vCPU quota was raised to 2,000 last quarter, and the instance type is nothing special.",
+   "c": {
+    "activity": "asg-month-end activity: Launching a new EC2 instance. Status Reason: There are not enough free addresses in subnet 'subnet-0batch1a2b3c4d5e6' to satisfy the requested number of instances. Launching EC2 instance failed.",
+    "config": "$ aws ec2 describe-subnets --subnet-ids subnet-0batch1a2b3c4d5e6 --query 'Subnets[0].[CidrBlock,AvailableIpAddressCount,AvailabilityZone]'\n[\"10.30.40.0/24\", 0, \"eu-west-1a\"]\nasg-month-end: VPCZoneIdentifier = subnet-0batch1a2b3c4d5e6 (one subnet).",
+    "quota": "Running On-Demand Standard vCPUs: 1,000 of 2,000 used at peak.",
+    "metrics": "Instances in subnet: 251 workers. Each worker also has a second ENI for the storage network (attached by user data).",
+    "health": "AWS Health: no issues."
+   },
+   "key": ["activity", "config"],
+   "why": "All workers launch into one /24 subnet: 256 addresses minus the 5 AWS reserves, and a few used by the extra ENIs, leaves room for about 250 workers. Once AvailableIpAddressCount hits 0, every further launch fails, no matter what the vCPU quota says.",
+   "lesson": "Size subnets for peak scale (remember AWS reserves 5 addresses per subnet, and extra ENIs or pod IPs consume more). Spread scaling groups over several subnets and AZs. 'Not enough free addresses in subnet' is an addressing limit, not a quota.",
+   "topics": ["Amazon VPC", "EC2 Auto Scaling"],
+   "near": {"vcpu_quota": "Only half the vCPU quota is used. The subnet has zero free addresses."}
+  },
+  {
+   "dx": "idle_public_ips",
+   "from": "Cloud cost review",
+   "subj": "Public IP charges keep growing in the test subscription",
+   "body": "The monthly review flagged sub-test: the 'Static Public IP' meter is up for the fourth month in a row, now 60+ addresses. The test team says they only ever have 2-3 test environments up at a time.",
+   "c": {
+    "cost": "Cost analysis, sub-test, grouped by meter:\nStandard IPv4 Static Public IP   Aug 9 IPs   Sep 24   Oct 41   Nov 63\nVirtual Machines                 flat (3 environments)",
+    "config": "$ az network public-ip list --subscription sub-test --query \"[?ipConfiguration==null && natGateway==null].{name:name, rg:resourceGroup, created:tags.created}\" -o table\nName              Rg               Created\npip-lt-web-01     rg-lt-2026-0814  2026-08-14\npip-lt-web-02     rg-lt-2026-0814  2026-08-14\n...               (57 rows)",
+    "change": "\"Our teardown script deletes the VMs and load balancers of each environment, then 'cleans up later'.\"",
+    "activity": "Each Friday: Microsoft.Compute/virtualMachines/delete and Microsoft.Network/loadBalancers/delete by sp-test-teardown. No publicIPAddresses/delete operations since July.",
+    "metrics": "Running VMs in sub-test: 9 (3 environments)."
+   },
+   "key": ["cost", "config"],
+   "why": "The teardown script removes VMs and load balancers but leaves their Standard public IPs behind. Unassociated static IPs keep billing, and every test cycle adds a few more, so the meter grows while compute stays flat.",
+   "lesson": "Public IPs are billed whether or not anything uses them. Delete whole resource groups for temporary environments, or query for public IPs with no ipConfiguration regularly. Cost growing with flat compute = leftovers.",
+   "topics": ["Azure cost", "Public IP addresses"],
+   "near": {"nonprod_left_running": "Only the 3 expected environments are running. The cost is from addresses attached to nothing."}
+  },
+  {
+   "dx": "data_transfer_cost",
+   "from": "Hannah, FinOps",
+   "subj": "S3 line jumped $5k after the disaster recovery project",
+   "body": "Our S3 costs were stable for a year and went up about $5,000 in November. Storage itself only grew a bit. The DR project finished in October; is that related or is something being downloaded by outsiders?",
+   "c": {
+    "cost": {"table": {"columns": ["Usage type", "Oct", "Nov"], "rows": [
+      ["EUW1-USE1-AWS-Out-Bytes", "$12", "$4,630"],
+      ["EUW1-DataTransfer-Out-Bytes (internet)", "$210", "$205"],
+      ["EUW1-TimedStorage-ByteHrs", "$3,100", "$3,240"],
+      ["USE1-TimedStorage-ByteHrs", "$0", "$610"]]},
+      "note": "Cost Explorer, service S3, grouped by usage type."},
+    "config": "Bucket acme-media-master (eu-west-1): Replication rule 'dr-all' -> acme-media-dr (us-east-1), Filter: {} (whole bucket), Status Enabled, since 2026-10-28. ~230 TB existing objects replicated with S3 Batch Replication in November.",
+    "metrics": "CloudTrail data events: no GetObject from outside the organization. Internet egress unchanged.",
+    "change": "\"DR requirement was 'a copy in another region'. We picked us-east-1 and replicated everything.\"",
+    "respol": "acme-media-master bucket policy: no public access; Block Public Access on."
+   },
+   "key": ["cost", "config"],
+   "why": "The new cross-region replication copies the whole bucket from eu-west-1 to us-east-1, including the one-off backfill of 230 TB. Cross-region transfer is billed per GB (EUW1-USE1-AWS-Out-Bytes); internet egress didn't change, so nobody outside is downloading.",
+   "lesson": "Data moving between regions (and between AZs) is billed even inside AWS/Azure. Read the usage type: region-pair 'AWS-Out-Bytes' = inter-region, 'DataTransfer-Out' = internet, 'Regional-Bytes' = inter-AZ. Scope replication with filters to what DR actually needs.",
+   "topics": ["AWS cost", "S3 replication"],
+   "near": {"nat_processing_cost": "No NAT gateway is involved; the new usage type is inter-region transfer from replication."}
+  },
+  {
+   "dx": "snapshot_sprawl",
+   "from": "Finance business partner",
+   "subj": "Why does 'Storage' cost more than the VMs in the ERP subscription?",
+   "body": "The ERP subscription's storage cost has crept up every month this year and is now higher than compute. The ERP team says the servers' disks haven't grown. Can someone explain what we are storing?",
+   "c": {
+    "cost": "Cost analysis, sub-erp, by meter (Nov):\nStandard HDD Snapshots (LRS)   41.2 TB   € 2,060\nPremium SSD Managed Disks      14 x P30   € 1,820\nVirtual Machines (D-series)                € 1,700",
+    "config": "$ az snapshot list -g rg-erp-backup --query \"length(@)\"\n2846\n$ az snapshot list -g rg-erp-backup --query \"sort_by(@,&timeCreated)[0].{name:name,created:timeCreated,type:incremental}\"\n{ \"name\": \"snap-erp-db01-os-20260102\", \"created\": \"2026-01-02T01:00:11Z\", \"type\": false }",
+    "change": "\"In January we added a runbook that snapshots every ERP disk each night 'just in case'. I don't think it deletes anything.\"",
+    "activity": "Nightly 01:00: Microsoft.Compute/snapshots/write x 14 by aa-erp-snapshots. No snapshots/delete operations this year.",
+    "metrics": "Managed disk sizes for the 14 ERP disks: unchanged since 2025."
+   },
+   "key": ["cost", "config", "activity"],
+   "why": "A nightly runbook takes full (non-incremental) snapshots of all 14 ERP disks and never deletes old ones. After eleven months that's over 2,800 snapshots totalling 41 TB, billed every month even though the disks themselves didn't grow.",
+   "lesson": "Every backup mechanism needs a retention policy. Prefer managed backup (Azure Backup / AWS Backup) or incremental snapshots with automatic expiry, and report on snapshot count and age.",
+   "topics": ["Azure cost", "Snapshots"],
+   "near": {"orphaned_disks": "All 14 disks are attached and unchanged. The growth is in point-in-time copies."}
+  },
+  {
+   "dx": "s3_noncurrent_versions",
+   "from": "Platform cost owner",
+   "subj": "Reports bucket billed for 40 TB, the console shows 6 TB of files",
+   "body": "The bucket for generated dashboards costs far more than it should. Listing it shows about 6 TB of objects, but we pay for roughly 40 TB of S3 Standard. Is AWS billing us for deleted stuff?",
+   "c": {
+    "metrics": "S3 Storage Lens, bucket acme-dashboards:\nCurrent version bytes: 6.1 TB\nNoncurrent version bytes: 33.8 TB\nDelete markers: 1.2 million",
+    "config": "$ aws s3api get-bucket-versioning --bucket acme-dashboards\n{ \"Status\": \"Enabled\" }\n$ aws s3api get-bucket-lifecycle-configuration --bucket acme-dashboards\nAn error occurred (NoSuchLifecycleConfiguration) when calling the GetBucketLifecycleConfiguration operation: The lifecycle configuration does not exist",
+    "change": "\"Security asked us to enable versioning on every bucket in March. The dashboard job regenerates and overwrites the same 6 TB of files every night.\"",
+    "cost": "Cost Explorer, S3: EUW1-TimedStorage-ByteHrs growing steadily since March; requests and transfer flat.",
+    "respol": "Bucket policy unchanged; no replication configured."
+   },
+   "key": ["metrics", "config"],
+   "why": "With versioning on, each nightly overwrite keeps the previous copy as a noncurrent version, and deletes only add delete markers. With no lifecycle rule to expire noncurrent versions, eight months of overwritten files have piled up, invisible in a normal listing but fully billed.",
+   "lesson": "Versioning plus frequently rewritten data needs a lifecycle rule (NoncurrentVersionExpiration, expired delete marker cleanup). 'Billed size much bigger than what I can list' on S3 = check noncurrent versions.",
+   "topics": ["Amazon S3", "Versioning"],
+   "near": {"snapshot_sprawl": "No snapshots or backups here. The hidden data is old object versions in the bucket itself."}
+  },
+  {
+   "dx": "retrieval_fees",
+   "from": "Data platform lead",
+   "subj": "Blob storage bill tripled although we store less than before",
+   "body": "We moved the clickstream data older than 30 days to a cheaper tier in October to save money. Stored GB is down, yet the storage account cost tripled in November. Did the tiering backfire?",
+   "c": {
+    "cost": "Cost analysis, stclickstream, by meter:\n                         Oct        Nov\nHot LRS Data Stored       € 890      € 210\nCool LRS Data Stored      € 0        € 330\nCool Data Retrieval       € 0        € 2,140\nCool Read Operations      € 0        € 260",
+    "metrics": "Egress from stclickstream: ~92 TB in November, mostly from the Databricks workspace's subnet, every night 02:00-05:00.",
+    "change": "\"New in November: the data science team's nightly feature job re-reads the complete clickstream history, all 90 days, to rebuild features.\"",
+    "config": "Lifecycle rule 'to-cool': tierToCool daysAfterModificationGreaterThan 30 on container 'events'.",
+    "activity": "No changes to the account's redundancy or other settings."
+   },
+   "key": ["cost", "metrics", "change"],
+   "why": "Cool tier is cheaper to store but charges per GB read. The new nightly job reads the whole history, most of it now in Cool, so retrieval and read-operation charges outweigh the storage savings many times over.",
+   "lesson": "Colder tiers trade storage price for access price (retrieval per GB, higher operation costs, minimum retention / early deletion). Tier by real access patterns, and re-check when a new consumer starts scanning old data.",
+   "topics": ["Azure Blob Storage", "Access tiers"],
+   "near": {"data_transfer_cost": "The reads come from a workspace in the same region; the new meter is Cool data retrieval, not bandwidth."}
+  },
+  {
+   "dx": "nonprod_left_running",
+   "from": "Department head, Engineering",
+   "subj": "Development subscription cost doubled in November, nobody knows why",
+   "body": "Our development subscription went from about €9k to €19k last month. The team leads say their environments are the same as always. Before I start pointing fingers, what are we actually paying for?",
+   "c": {
+    "cost": "Cost analysis, sub-dev, by resource group (Nov):\nrg-hackathon-2026   € 9,870   (Oct: € 1,050, created 2026-10-24)\nrg-team-a-dev       € 3,110\nrg-team-b-dev       € 2,940\nothers              € 3,050",
+    "config": "rg-hackathon-2026: aks-hack (node pool 6 x Standard_D16s_v5, autoscaler off), vm-hack-gpu01 (Standard_NC24ads_A100_v4, running), 4 x Standard_E8s_v5 VMs. Tags: owner=hack-team, expires=2026-10-27.",
+    "metrics": "aks-hack: CPU 2-4% around the clock since 28 Oct. vm-hack-gpu01: GPU utilization 0% since 27 Oct.",
+    "others": "\"The hackathon was 24-26 October. The winning demo is long over.\"",
+    "activity": "No operations in rg-hackathon-2026 since 2026-10-27."
+   },
+   "key": ["cost", "config", "metrics"],
+   "why": "The hackathon environment (an AKS cluster, an A100 GPU VM and four large VMs) was never torn down after the event. It has been idle but fully billed for over a month, which accounts for the whole increase.",
+   "lesson": "Tag non-production resources with owner and expiry, and enforce it with budgets, alerts and automatic shutdown/cleanup. Group costs by resource group or tag first; idle utilization plus an expired tag points to forgotten resources.",
+   "topics": ["Azure cost", "FinOps"],
+   "near": {"reservation_expired": "Pricing didn't change; a whole extra environment appeared and stayed."}
+  },
+  {
+   "dx": "trust_policy",
+   "from": "Partner integration (account 210987654321)",
+   "subj": "Our sync function lost access to your reports role after our redeploy",
+   "body": "We read your shared reports through a role in your account. On Wednesday we tore down and redeployed our stack with the same names (role partner-sync-role). Since then the role step fails. Nothing changed on your side, right?",
+   "c": {
+    "error": "An error occurred (AccessDenied) when calling the AssumeRole operation: User: arn:aws:sts::210987654321:assumed-role/partner-sync-role/sync-fn is not authorized to perform: sts:AssumeRole on resource: arn:aws:iam::123456789012:role/shared-reports-reader",
+    "respol": "Trust policy of arn:aws:iam::123456789012:role/shared-reports-reader (as shown today):\n{ \"Effect\": \"Allow\",\n  \"Principal\": {\"AWS\": \"AROAEXAMPLEID7QRS4VWX\"},\n  \"Action\": \"sts:AssumeRole\" }\nCommitted IaC version: \"Principal\": {\"AWS\": \"arn:aws:iam::210987654321:role/partner-sync-role\"}",
+    "activity": "CloudTrail (our account): AssumeRole, errorCode AccessDenied, sourceIPAddress (AWS internal), userIdentity accountId 210987654321. No changes to shared-reports-reader since July.",
+    "iam": "Partner's partner-sync-role permission policy: Allow sts:AssumeRole on arn:aws:iam::123456789012:role/shared-reports-reader. Unchanged.",
+    "change": "\"Partner: Wednesday we deleted and recreated the role partner-sync-role as part of a full stack redeploy.\""
+   },
+   "key": ["error", "respol", "change"],
+   "why": "IAM trust policies store the trusted role by its unique ID. When the partner deleted their role, our trust policy's principal turned into the orphaned ID AROA..., and the newly created role with the same name has a different ID, so it no longer matches and AssumeRole is denied.",
+   "lesson": "Deleting and recreating a role breaks every trust and resource policy that names it, even with the same ARN, because policies bind to the unique principal ID. An AROA.../AIDA... string in a Principal field means the original principal was deleted; re-save the policy with the ARN.",
+   "topics": ["AWS IAM roles", "Cross-account access"],
+   "near": {"iam_action_missing": "The partner role's own policy allows sts:AssumeRole. The other side of the check is the trust policy."}
+  }
+ ]
+}

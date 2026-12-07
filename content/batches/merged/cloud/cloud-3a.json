@@ -1,0 +1,522 @@
+{
+ "pack": "cloud",
+ "new_diagnoses": {
+  "image_tag_missing": {
+   "name": "Container image tag doesn't exist in the registry",
+   "cat": "compute",
+   "aka": [
+    "image",
+    "image pull",
+    "ImagePullBackOff",
+    "manifest unknown",
+    "tag",
+    "not found",
+    "registry",
+    "container"
+   ]
+  },
+  "registry_rate_limit": {
+   "name": "Public registry pull rate limit (Docker Hub)",
+   "cat": "limits",
+   "aka": [
+    "docker hub",
+    "pull rate limit",
+    "toomanyrequests",
+    "image pull",
+    "ImagePullBackOff",
+    "registry",
+    "container"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "deny_assignment",
+   "from": "Felix, Network engineer",
+   "subj": "Owner on the subscription, still can't add one NSG rule in rg-network",
+   "body": "I need to open 8443 for the new monitoring agent. I'm Owner on the whole subscription, but saving the rule on nsg-shared-web fails every time. Other resource groups work fine. Is the portal bugged?",
+   "c": {
+    "error": "(DenyAssignmentAuthorizationFailed) The client 'felix.w@corp.example' with object id '0a1b2c3d-...' has permission to perform action 'Microsoft.Network/networkSecurityGroups/securityRules/write' on scope '/subscriptions/1f0e3b6a-.../resourceGroups/rg-network/providers/Microsoft.Network/networkSecurityGroups/nsg-shared-web/securityRules/allow-8443'; however, the access is denied because of the deny assignment with name 'Deny assignment 7c8d... created by Deployment Stack /subscriptions/1f0e3b6a-.../resourceGroups/rg-network/providers/Microsoft.Resources/deploymentStacks/stack-network' and Id '7c8d...' at scope '/subscriptions/1f0e3b6a-.../resourceGroups/rg-network'.",
+    "policy": "$ az stack group show -g rg-network -n stack-network --query \"{mode:denySettings.mode, excluded:denySettings.excludedPrincipals}\"\n{ \"mode\": \"denyWriteAndDelete\", \"excluded\": [\"sp-platform-pipeline\"] }\n$ az lock list -g rg-network -> []",
+    "iam": "felix.w@corp.example: Owner on the subscription (inherited by rg-network).",
+    "change": "\"Last month the platform team moved all shared networking into deployment stacks. Changes are supposed to go through the platform-network repo now.\"",
+    "activity": "Microsoft.Network/networkSecurityGroups/securityRules/write  Failed  DenyAssignmentAuthorizationFailed  Caller: felix.w@corp.example"
+   },
+   "key": [
+    "error",
+    "policy"
+   ],
+   "why": "rg-network is managed by a deployment stack with denyWriteAndDelete, which creates a deny assignment on the resources. Deny assignments override role assignments, so even an Owner can't write; only the excluded pipeline principal can change the NSG.",
+   "lesson": "Azure RBAC is allow-based, but deny assignments (from deployment stacks, managed apps, Blueprints) win over any role. The error says 'has permission ... however, denied because of the deny assignment' and names its source. Make the change through the owner of that deny.",
+   "topics": [
+    "Azure RBAC",
+    "Deployment stacks"
+   ],
+   "near": {
+    "resource_lock": "There are no locks; a lock would return ScopeLocked.",
+    "rbac_missing": "The error says he has the permission. Something is overriding it."
+   }
+  },
+  {
+   "dx": "sts_token_expired",
+   "from": "Ana, Data migration contractor",
+   "subj": "Big S3 copy script dies about an hour in, every single time",
+   "body": "I'm moving 2 TB of scans to the archive bucket with a Python script on my laptop. I log in with the company single sign-on, export the credentials and start it. It uploads happily for roughly 60 minutes and then every request fails. If I restart it, same thing an hour later.",
+   "c": {
+    "error": "botocore.exceptions.ClientError: An error occurred (ExpiredToken) when calling the PutObject operation: The provided token has expired.",
+    "config": "Ana's shell:\nexport AWS_ACCESS_KEY_ID=ASIA... AWS_SECRET_ACCESS_KEY=... AWS_SESSION_TOKEN=...   (copied from the SSO portal 'Command line access')\nPermission set 'DataMigration': session duration PT1H.",
+    "activity": "CloudTrail data events: PutObject by assumed-role/AWSReservedSSO_DataMigration_9f8e.../ana succeed from 13:02 to 14:01. No AccessDenied events for her session.",
+    "iam": "Permission set DataMigration: s3:PutObject and s3:ListBucket on acme-scan-archive. Unchanged.",
+    "metrics": "Bucket acme-scan-archive: PutRequests steady at ~45/s, then drops to 0 at 14:02 each run."
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "The script uses static copies of temporary SSO role credentials, which expire after the permission set's one-hour session duration. After that, every call is rejected with ExpiredToken. Nothing refreshes them because the SDK was given fixed environment variables instead of an SSO profile.",
+   "lesson": "Temporary credentials (ASIA... keys with a session token) always expire. For long jobs use a profile the SDK can refresh (aws sso login + profile), run the job on AWS with a role, or raise the session duration deliberately. ExpiredToken is not a permissions problem.",
+   "topics": [
+    "AWS IAM Identity Center",
+    "STS"
+   ],
+   "near": {
+    "iam_action_missing": "The same calls succeeded for an hour. Permissions didn't change; the credentials did."
+   }
+  },
+  {
+   "dx": "conditional_access",
+   "from": "Joanna, External consultant",
+   "subj": "Blocked from the Azure portal at home, fine at the client's office",
+   "body": "I'm a guest in the client's tenant with Contributor on their development subscription. In their office I can use the portal and CLI. From home on my own laptop I get a 'you can't get there from here' style page right after entering my password and the authenticator code.",
+   "c": {
+    "error": "AADSTS53003: Access has been blocked by Conditional Access policies. The access policy does not allow token issuance.",
+    "activity": {
+     "table": {
+      "columns": [
+       "Time",
+       "User",
+       "Application",
+       "Status",
+       "Conditional Access",
+       "Device"
+      ],
+      "rows": [
+       [
+        "08:14",
+        "joanna.k_ext@corp.example",
+        "Azure Portal",
+        "Failure 53003",
+        "CA-012 Require compliant device for admin portals: Failure",
+        "Unregistered, Windows"
+       ],
+       [
+        "Yesterday 10:02",
+        "joanna.k_ext@corp.example",
+        "Azure Portal",
+        "Success",
+        "CA-012: Success (Trusted location: HQ)",
+        "Unregistered, Windows"
+       ]
+      ]
+     },
+     "note": "Entra ID sign-in logs, filtered to Joanna."
+    },
+    "iam": "CA-012 'Require compliant device for admin portals': Users: all incl. guests; Target resources: Microsoft Admin Portals, Windows Azure Service Management API; Conditions: exclude trusted location 'HQ'; Grant: require compliant device.\nJoanna: Contributor on sub-dev.",
+    "others": "\"Other external consultants hit the same wall from home.\""
+   },
+   "key": [
+    "error",
+    "activity"
+   ],
+   "why": "A Conditional Access policy requires a compliant (managed) device for Azure management outside the HQ trusted location. Her personal laptop isn't enrolled, so Entra ID refuses to issue a token after a correct sign-in. At HQ the location exclusion applies.",
+   "lesson": "AADSTS53003 = Conditional Access blocked token issuance even though credentials and MFA were fine. The sign-in log's Conditional Access tab names the policy and the failed condition (location, device, app). RBAC never gets a chance to decide.",
+   "topics": [
+    "Entra ID",
+    "Conditional Access"
+   ],
+   "near": {
+    "rbac_missing": "She never gets a token, so her Contributor role is never evaluated."
+   }
+  },
+  {
+   "dx": "nsg_deny",
+   "from": "Web hosting team",
+   "subj": "New web VM never answers the Application Gateway on 443",
+   "body": "We added vm-web03 to the backend pool. web01 and web02 are Healthy, web03 stays Unhealthy with a timeout. Same image, same subnet... well, web03 is in the new snet-web-b subnet because snet-web-a was full.",
+   "c": {
+    "nsg": {
+     "table": {
+      "columns": [
+       "NSG (subnet)",
+       "Priority",
+       "Name",
+       "Port",
+       "Source",
+       "Action"
+      ],
+      "rows": [
+       [
+        "nsg-web-a (snet-web-a)",
+        "100",
+        "allow-agw-443",
+        "443",
+        "10.40.1.0/24",
+        "Allow"
+       ],
+       [
+        "nsg-web-b (snet-web-b)",
+        "200",
+        "deny-all-inbound",
+        "*",
+        "*",
+        "Deny"
+       ],
+       [
+        "nsg-web-b (snet-web-b)",
+        "300",
+        "allow-agw-443",
+        "443",
+        "10.40.1.0/24",
+        "Allow"
+       ]
+      ]
+     },
+     "note": "Custom inbound rules only. Default rules (65000+) omitted."
+    },
+    "metrics": "Network Watcher IP flow verify: vm-web03-nic, Inbound, TCP, 10.40.1.10:50211 -> 10.40.3.4:443\nAccess: Deny\nRule: securityRules/deny-all-inbound (nsg-web-b)",
+    "routes": "Effective routes on vm-web03-nic: 10.40.0.0/16 VnetLocal; 0.0.0.0/0 Internet. Same as web01.",
+    "config": "vm-web03: nginx active, listening on 0.0.0.0:443. curl -k https://localhost/health on the VM returns 200.",
+    "change": "\"Security created nsg-web-b from their 'deny by default' template and then added our allow rule.\""
+   },
+   "key": [
+    "nsg",
+    "metrics"
+   ],
+   "why": "NSG rules are evaluated in priority order and the first match wins. In nsg-web-b the catch-all deny sits at priority 200, before the allow for the gateway at 300, so traffic from the gateway to web03 never gets to the allow rule.",
+   "lesson": "Lower priority number = evaluated first. Put explicit allows below the custom deny-all number (or rely on the default DenyAllInBound at 65500). IP flow verify / effective security rules tell you exactly which rule matched.",
+   "topics": [
+    "Azure NSG",
+    "Network Watcher"
+   ],
+   "near": {
+    "probe_failing": "The probe is working; it can't reach the VM at all. Find what drops the packets."
+   }
+  },
+  {
+   "dx": "vpc_route_missing",
+   "from": "Claire, Shared services",
+   "subj": "Peering is active but the app VPC still can't reach the LDAP servers",
+   "body": "We peered vpc-apps with vpc-shared yesterday so the apps can use the LDAP servers. The peering shows Active, the LDAP security group allows the app CIDR, but connections from the apps time out.",
+   "c": {
+    "routes": "rtb-shared-private (vpc-shared, 10.10.0.0/16):\n10.10.0.0/16   local\n10.80.0.0/16   pcx-0123abcd4567ef890\n0.0.0.0/0      nat-0aa1bb2cc3dd4ee55\n\nrtb-apps-private (vpc-apps, 10.80.0.0/16):\n10.80.0.0/16   local\n0.0.0.0/0      nat-0ff6ee5dd4cc3bb2a",
+    "nsg": "sg-ldap inbound: TCP 636 from 10.80.0.0/16. sg-app outbound: all. NACLs: default allow-all on both sides.",
+    "config": "pcx-0123abcd4567ef890: status Active, requester vpc-apps, accepter vpc-shared. DNS resolution over peering: enabled.",
+    "metrics": "VPC flow logs on the LDAP ENI: no packets from 10.80.0.0/16 at all.",
+    "dns": "ldap01.shared.corp.example resolves to 10.10.21.5 from vpc-apps."
+   },
+   "key": [
+    "routes",
+    "metrics"
+   ],
+   "why": "The route to the peer CIDR was only added on the shared side. The app subnets have no route for 10.10.0.0/16, so their traffic to the LDAP servers follows the default route to the NAT gateway instead of the peering connection and never arrives.",
+   "lesson": "A VPC peering (or TGW attachment) carries nothing until both sides' route tables point the remote CIDR at it. 'Peering active, SG allows, no packets in flow logs' = check the routes on the sender's subnet.",
+   "topics": [
+    "VPC peering",
+    "Route tables"
+   ],
+   "near": {
+    "sg_missing_rule": "The LDAP SG allows the app range, and flow logs show no packets reaching it at all.",
+    "peering_not_transitive": "This is a direct peering between the two VPCs; no third hop is involved."
+   }
+  },
+  {
+   "dx": "cidr_overlap",
+   "from": "IT integration (acquisition project)",
+   "subj": "Can't connect the acquired company's Azure network to ours",
+   "body": "First step of the merger: peer their production VNet with our hub so their apps can reach our ERP. The portal refuses to create the peering with an error I don't understand. Their admin says their network is 'standard'.",
+   "c": {
+    "error": "(VnetAddressSpacesOverlap) Cannot create or update peering /subscriptions/1f0e3b6a-.../resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub/virtualNetworkPeerings/hub-to-acq-prod. Virtual networks /subscriptions/1f0e3b6a-.../virtualNetworks/vnet-hub and /subscriptions/9a8b7c6d-.../virtualNetworks/vnet-acq-prod cannot be peered because their address spaces overlap. Overlapping address prefixes: 10.0.0.0/16",
+    "config": "vnet-hub address space: 10.0.0.0/16\nvnet-acq-prod address space: 10.0.0.0/16, 10.1.0.0/16\nOur spokes: 10.40.0.0/16 - 10.62.0.0/16",
+    "iam": "The integration engineer has Network Contributor on both VNets (cross-tenant guest access set up last week).",
+    "policy": "No Azure Policy denies on peerings in either subscription.",
+    "others": "\"Their on-prem VPN also uses 10.0.0.0/16. We haven't tried that yet.\""
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "Both networks use 10.0.0.0/16. Azure can't route between two VNets with overlapping address spaces, so it refuses the peering outright. Permissions and policies are fine.",
+   "lesson": "Plan address space centrally (IPAM) and avoid the obvious defaults like 10.0.0.0/16. When overlap already exists, the options are re-addressing, NAT (e.g. via a firewall/NVA) or Private Link for specific services; peering won't do it.",
+   "topics": [
+    "Azure VNet",
+    "IP address planning"
+   ],
+   "near": {
+    "rbac_missing": "The error is VnetAddressSpacesOverlap, not an authorization failure."
+   }
+  },
+  {
+   "dx": "resolver_rule_missing",
+   "from": "ERP migration team",
+   "subj": "EC2 app servers can't find the datacenter ERP database by name",
+   "body": "Our new app servers in AWS need to reach erp-db.onprem.example over the VPN. By IP it works. By name it fails. Domain-joined servers look up corp.example names just fine, so DNS to the datacenter is clearly working.",
+   "c": {
+    "dns": "From app-11 (vpc-apps):\n$ dig +short dc01.corp.example\n10.200.1.10\n$ dig erp-db.onprem.example | grep status\n;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 2718\n\nFrom an on-prem server: erp-db.onprem.example -> 10.210.4.22",
+    "config": "$ aws route53resolver list-resolver-rules --query 'ResolverRules[].[Name,DomainName,RuleType]' -o text\nfwd-corp       corp.example.    FORWARD\nInternet       .                RECURSIVE (system)\n$ aws route53resolver list-resolver-rule-associations --query 'ResolverRuleAssociations[].[Name,VPCId]' -o text\nfwd-corp-apps  vpc-0apps5555bbbb6666",
+    "routes": "rtb-apps: 10.200.0.0/14 -> vgw-0c1d2e3f4a5b6c7d8 (site-to-site VPN, tunnels UP).",
+    "nsg": "Outbound endpoint rslvr-out-...: SG allows TCP/UDP 53 to 10.200.1.10 and 10.200.1.11.",
+    "change": "\"ERP lives in the old acquisition's DNS domain, onprem.example. Nobody in AWS has needed it before.\""
+   },
+   "key": [
+    "dns",
+    "config"
+   ],
+   "why": "The Route 53 Resolver only forwards corp.example to the on-prem DNS servers. There is no forwarding rule for onprem.example, so that query goes to public DNS, which has no such name (NXDOMAIN). The VPN, endpoint and routes all work.",
+   "lesson": "Hybrid DNS from AWS works per domain: each on-prem zone needs a Resolver forwarding rule associated with the VPC (or a rule for a common parent domain). If some on-prem names resolve and others don't, compare the domain names against the rule list.",
+   "topics": [
+    "Route 53 Resolver",
+    "Hybrid DNS"
+   ],
+   "near": {
+    "vpc_route_missing": "Connections by IP over the VPN work, and corp.example names resolve through the same endpoint."
+   }
+  },
+  {
+   "dx": "dangling_dns",
+   "from": "Security operations",
+   "subj": "promo.shop.example is showing a gambling site",
+   "body": "A customer sent us a screenshot: our old promo site address now shows an online casino with our company name in the URL. Did we get hacked? Our web servers look clean.",
+   "c": {
+    "dns": "$ dig +noall +answer promo.shop.example\npromo.shop.example.          3600 IN CNAME shop-promo-2025.azurewebsites.net.\nshop-promo-2025.azurewebsites.net. 30 IN CNAME waws-prod-am2-511.sip.azurewebsites.windows.net.\n...                                  IN A    203.0.113.201",
+    "activity": "2026-03-31  Microsoft.Web/sites/delete  shop-promo-2025  Succeeded  Caller: web-team-sp (campaign ended)\nNo DNS changes in zone shop.example since 2025-04-02.",
+    "config": "$ az webapp show -n shop-promo-2025 --subscription sub-web\n(ResourceNotFound) The Resource 'Microsoft.Web/sites/shop-promo-2025' under resource group '...' was not found.\nThe app name shop-promo-2025 is no longer owned by any of our subscriptions.",
+    "metrics": "Our web servers and Front Door: no anomalies, no unknown logins, no file changes.",
+    "change": "\"The spring promo ended in March. We deleted the app but nobody owns the DNS zone cleanup.\""
+   },
+   "key": [
+    "dns",
+    "activity",
+    "config"
+   ],
+   "why": "promo.shop.example still points via CNAME to shop-promo-2025.azurewebsites.net, an app the team deleted in March. Somebody else then created an app with that free name and now serves their content on our subdomain. Our servers weren't compromised; DNS was left dangling.",
+   "lesson": "Delete the DNS record before (or with) the cloud resource it points to. Dangling CNAMEs to released names (azurewebsites.net, cloudapp.net, S3 buckets, etc.) allow subdomain takeover. Inventory CNAMEs to cloud-provider names regularly.",
+   "topics": [
+    "DNS",
+    "Subdomain takeover"
+   ],
+   "near": {
+    "custom_dns_no_forward": "This is public DNS doing exactly what the record says. Look at where the CNAME points."
+   }
+  },
+  {
+   "dx": "fn_out_of_memory",
+   "from": "Supplier portal team",
+   "subj": "Price list import crashes for the big supplier, small ones are fine",
+   "body": "Suppliers upload price lists as CSV, and a Lambda imports them. Our largest supplier's file (about 300 MB this month) fails every time with a cryptic 'signal: killed'. Everyone else's imports work.",
+   "c": {
+    "error": "{\"errorType\": \"Runtime.ExitError\", \"errorMessage\": \"RequestId: 9a8b... Error: Runtime exited with error: signal: killed\"}\nREPORT RequestId: 9a8b... Duration: 41210.55 ms Billed Duration: 41211 ms Memory Size: 512 MB Max Memory Used: 512 MB",
+    "config": "import-pricelist: Runtime python3.12, MemorySize 512, Timeout 300, EphemeralStorage 512 MB.\nCode: df = pandas.read_csv(io.BytesIO(obj['Body'].read()))   # whole file read into memory",
+    "metrics": "Max Memory Used for typical supplier files (2-20 MB): 140-210 MB. For the 300 MB file: 512 MB (100%) at failure, after ~41 s.",
+    "iam": "Function role has s3:GetObject on the uploads bucket. Small files from the same bucket succeed.",
+    "change": "\"The big supplier merged their catalogues this month; the file grew from 60 MB to 300 MB.\""
+   },
+   "key": [
+    "error",
+    "metrics"
+   ],
+   "why": "The function loads the whole CSV into memory and then into a DataFrame, which needs several times the file size. With 512 MB configured, the 300 MB file pushes memory use to the limit and the runtime is killed. It dies at 41 s, far from the 300 s timeout.",
+   "lesson": "'signal: killed' with Max Memory Used equal to Memory Size is an out-of-memory kill. Raise the memory setting (which also adds CPU) or stream and chunk the input. Compare duration with the timeout to rule out timeouts.",
+   "topics": [
+    "AWS Lambda",
+    "Memory"
+   ],
+   "near": {
+    "lambda_timeout": "It dies after 41 s with a 300 s timeout. Look at the memory line in the REPORT."
+   }
+  },
+  {
+   "dx": "vm_auto_shutdown",
+   "from": "Victor, Data warehouse team",
+   "subj": "Overnight ETL on the build VM is dead at exactly 7 pm",
+   "body": "We moved the nightly ETL to vm-etl01 in the dev subscription to save money. It starts at 18:00 and should run until about 23:00, but every evening the VM is simply off at 19:00 and the job is half done. No errors in the job logs.",
+   "c": {
+    "activity": "Daily 19:00:0x  Microsoft.Compute/virtualMachines/deallocate/action  Succeeded  vm-etl01\nNo other operations on vm-etl01.",
+    "config": "$ az resource show --ids /subscriptions/.../resourceGroups/rg-dev/providers/Microsoft.DevTestLab/schedules/shutdown-computevm-vm-etl01 --query properties\n{ \"status\": \"Enabled\", \"taskType\": \"ComputeVmShutdownTask\",\n  \"dailyRecurrence\": {\"time\": \"1900\"}, \"timeZoneId\": \"W. Europe Standard Time\",\n  \"notificationSettings\": {\"status\": \"Disabled\"} }",
+    "metrics": "vm-etl01: CPU 70-90% from 18:00 to 19:00, then no data until 08:00 next day.",
+    "health": "Resource health for vm-etl01: 'Stopped and deallocated: user or process initiated'. No platform events.",
+    "change": "\"The dev subscription template turns on auto-shutdown for every VM. We didn't think about it.\""
+   },
+   "key": [
+    "activity",
+    "config"
+   ],
+   "why": "The VM was created from the dev subscription template, which enables the built-in daily auto-shutdown at 19:00. The schedule deallocates the VM in the middle of the ETL run, with notifications disabled, so nobody is warned.",
+   "lesson": "A VM that is 'off' at the same time every day is a schedule, not a crash: check auto-shutdown (Microsoft.DevTestLab/schedules), Automation runbooks or instance schedulers, and Resource health's 'user or process initiated'. Put scheduled jobs on resources whose schedule fits them.",
+   "topics": [
+    "Azure VMs",
+    "Cost controls"
+   ],
+   "near": {
+    "spot_evicted": "It's a regular VM, and Resource health says user or process initiated, not an eviction."
+   }
+  },
+  {
+   "dx": "image_pull_auth",
+   "from": "AKS cluster alerts",
+   "subj": "cart pods stuck in ImagePullBackOff after the registry move",
+   "body": "We moved images from the old registry to acrprodshop and updated the Helm chart. The new cart pods never start; old pods (old image path) still run. Developers can docker pull the image from their laptops without problems.",
+   "c": {
+    "error": "kubectl describe pod cart-7d9f8c-x2k4p:\n  Warning  Failed   kubelet  Failed to pull image \"acrprodshop.azurecr.io/cart:2.3.1\": failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://acrprodshop.azurecr.io/oauth2/token?scope=repository%3Acart%3Apull&service=acrprodshop.azurecr.io: 401 Unauthorized\n  Normal   BackOff  kubelet  Back-off pulling image \"acrprodshop.azurecr.io/cart:2.3.1\"",
+    "iam": {
+     "table": {
+      "columns": [
+       "Principal",
+       "Role",
+       "Scope"
+      ],
+      "rows": [
+       [
+        "aks-shop-agentpool (kubelet identity)",
+        "AcrPull",
+        "acrlegacyshop"
+       ],
+       [
+        "grp-developers",
+        "AcrPush",
+        "acrprodshop"
+       ]
+      ]
+     },
+     "note": "Role assignments on both registries."
+    },
+    "metrics": "$ az aks check-acr -n aks-shop -g rg-shop --acr acrprodshop.azurecr.io\n[2026-12-07T09:21:44Z] Validating image pull permission: FAILED\n[2026-12-07T09:21:44Z] ACR acrprodshop.azurecr.io rejected token exchange: ACR token exchange endpoint returned error status: 403.",
+    "nsg": "acrprodshop: public network access enabled from all networks. Node subnet NSG allows outbound 443.",
+    "change": "\"The old registry was attached with az aks update --attach-acr. For the new one we just created it and pushed images.\""
+   },
+   "key": [
+    "error",
+    "iam",
+    "metrics"
+   ],
+   "why": "The cluster's kubelet identity has AcrPull only on the old registry. Nobody attached the new registry, so the nodes have no right to pull from acrprodshop and get 401. Developers can pull because their group has AcrPush.",
+   "lesson": "Image pulls on AKS (and ECS/EKS) use the node/kubelet or task execution identity, not the developer's. Grant AcrPull (az aks update --attach-acr) or ECR pull permissions for every new registry. az aks check-acr tests the exact path.",
+   "topics": [
+    "AKS",
+    "Azure Container Registry"
+   ],
+   "accept": [
+    "rbac_missing"
+   ],
+   "near": {
+    "storage_firewall": "The registry allows all networks. The 401/403 is about the identity, not the source address."
+   }
+  },
+  {
+   "dx": "plan_saturated",
+   "from": "Customer service desk",
+   "subj": "Customer portal crawling since last Tuesday",
+   "body": "Pages in the customer portal take 10-20 seconds to load during office hours. Evenings are fine. The developers say their code hasn't changed in a month and the database is 'bored'.",
+   "c": {
+    "metrics": "asp-shared-s1 (App Service plan, Standard S1, 1 instance): CPU Percentage 92-99% from 08:30 to 17:30 since Tuesday (was 25-40%). Memory 78%.\nPer-app CPU time (last 24 h): app-reporting 71%, app-portal 24%, app-api-internal 5%.\nsql-portal: DTU 18%, no blocking.",
+    "activity": "Tuesday 2026-12-01 09:12  Microsoft.Web/sites/write  Create app-reporting  plan: asp-shared-s1  Caller: bi.dev@corp.example",
+    "config": "asp-shared-s1: sku S1 (1 core, 1.75 GB), capacity 1, autoscale: none. Apps on plan: app-portal, app-api-internal, app-reporting (new).",
+    "change": "\"The BI team needed somewhere to host their report generator and the portal plan 'had room'.\"",
+    "health": "Service Health: no App Service incidents."
+   },
+   "key": [
+    "metrics",
+    "activity",
+    "config"
+   ],
+   "why": "All apps on an App Service plan share the same instances. The new report generator added to the single S1 instance uses most of the CPU during office hours, leaving the portal starved. Code and database are not the bottleneck.",
+   "lesson": "An App Service plan is the server: every app on it competes for its CPU and memory. When an app gets slow without code changes, look at plan-level CPU and per-app CPU time, then isolate noisy apps or scale the plan up/out.",
+   "topics": [
+    "Azure App Service",
+    "Performance"
+   ],
+   "near": {
+    "snat_exhaustion": "There are no connection failures. The plan's CPU is pinned at 92-99%."
+   }
+  },
+  {
+   "dx": "asg_bad_ami",
+   "from": "AWS Health / ops dashboard",
+   "subj": "Web tier not replacing unhealthy instances, down to 2 of 6",
+   "body": "Our web server group should keep 6 instances. Four were replaced after failing health checks overnight, but no new ones came up. Desired is still 6, in service is 2, and the site is struggling.",
+   "c": {
+    "activity": "aws autoscaling describe-scaling-activities --auto-scaling-group-name asg-web:\nStatusCode: Failed\nDescription: Launching a new EC2 instance. Status Reason: The image id '[ami-0a1b2c3d4e5f60789]' does not exist. Launching EC2 instance failed.\n(repeated every ~10 s since 02:14)",
+    "config": "Launch template lt-web, version $Default (3): ImageId ami-0a1b2c3d4e5f60789\nNewest web AMI: ami-0fedcba9876543210 (built 2026-12-02), referenced by lt-web version 4, not the default.",
+    "change": "\"Saturday the new AMI cleanup Lambda deregistered all web AMIs older than 30 days.\"",
+    "quota": "Running On-Demand Standard vCPUs: 48 of 1,152. Subnets have hundreds of free IPs.",
+    "health": "AWS Health: no EC2 issues in eu-west-1."
+   },
+   "key": [
+    "activity",
+    "config"
+   ],
+   "why": "The ASG launches from the launch template's default version, which still references an AMI that the cleanup job deregistered. Every launch attempt fails because the image no longer exists, so the group can't replace instances. The newer AMI is in version 4, which isn't the default.",
+   "lesson": "The ASG's activity history is the first place to look when desired != in service. Never delete an AMI still referenced by a launch template's default/latest version; set the default version (or use $Latest) when you bake new images.",
+   "topics": [
+    "EC2 Auto Scaling",
+    "AMIs"
+   ],
+   "near": {
+    "vcpu_quota": "Quota usage is low; the activity history says the image doesn't exist.",
+    "subnet_full": "The subnets have plenty of free IPs. Read the status reason."
+   }
+  },
+  {
+   "dx": "kv_secret_disabled",
+   "from": "App support",
+   "subj": "Booking app won't start after the security team's password rotation",
+   "body": "Security rotated the database password this morning with their new rotation script. Since the 10:00 restart, app-booking fails at startup: the Key Vault reference shows an error. The managed identity is fine, other secrets in the same vault load.",
+   "c": {
+    "error": "Key Vault reference: @Microsoft.KeyVault(SecretUri=https://kv-booking-prod.vault.azure.net/secrets/db-password/3f9c2a1b4d5e6f708192a3b4c5d6e7f8)\nStatus: OtherReasons\nError details: Operation get is not allowed on a disabled secret.  (Status 403, Code Forbidden, InnerError SecretDisabled)",
+    "config": "$ az keyvault secret list-versions --vault-name kv-booking-prod -n db-password --query \"[].{id:id, enabled:attributes.enabled, created:attributes.created}\" -o table\nId (version)                        Enabled  Created\n.../3f9c2a1b4d5e6f708192a3b4c5d6e7f8  False    2026-06-02\n.../a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c  True     2026-12-07",
+    "activity": "Key Vault diagnostics (AuditEvent): 09:41 SecretSet db-password (new version) by sp-rotation; 09:41 SecretUpdate db-password/3f9c... attributes.enabled=false by sp-rotation.",
+    "iam": "app-booking identity: Key Vault Secrets User on kv-booking-prod. Other references in the app (without version) resolve fine.",
+    "nsg": "kv-booking-prod: public access enabled, no firewall."
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "The app's Key Vault reference pins a specific secret version. The rotation script created a new version and disabled the old one, which is the one the app still asks for, so the vault refuses the get with SecretDisabled.",
+   "lesson": "Reference secrets without a version (or update the reference) when you rotate, and only disable old versions after consumers have moved. SecretDisabled is a 403 from the secret's own state, not from RBAC or the firewall.",
+   "topics": [
+    "Azure Key Vault",
+    "Secret rotation"
+   ],
+   "near": {
+    "kv_rbac_vs_policy": "The identity reads other secrets from the same vault. The inner error is SecretDisabled.",
+    "kv_firewall": "The vault is open to all networks and other references resolve."
+   }
+  },
+  {
+   "dx": "presigned_expired",
+   "from": "Customer success",
+   "subj": "Customers can't open the invoice downloads in the morning email",
+   "body": "Our nightly email has a 'Download your invoice' button. Customers who click right away are fine, but anyone who opens the email the next morning gets an XML error page. It's a lot of complaints since the new billing system went live.",
+   "c": {
+    "error": "<Error><Code>AccessDenied</Code><Message>Request has expired</Message><X-Amz-Expires>3600</X-Amz-Expires><Expires>2026-12-06T23:05:12Z</Expires><ServerTime>2026-12-07T07:48:30Z</ServerTime><RequestId>...</RequestId></Error>",
+    "config": "billing-mailer code: s3.generate_presigned_url('get_object', Params={'Bucket': 'acme-invoices', 'Key': key}, ExpiresIn=3600)\nOld system: links to the customer portal (login required), no presigned URLs.",
+    "respol": "acme-invoices bucket policy: DenyInsecureTransport only. Block Public Access: all on (links work via signatures, not public access).",
+    "others": "\"Customers who click within the first hour have no problem.\"",
+    "change": "\"Billing v2 went live last week; emails go out at 22:00.\""
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "The emailed links are S3 presigned URLs valid for 3600 seconds. Emails go out at 22:00, so by the next morning the signature has expired and S3 answers 'Request has expired', with the expiry and server time in the response.",
+   "lesson": "A presigned URL is a time-limited signature: pick an expiry that matches how people use the link (or link to an app that generates a fresh URL on click). 'Request has expired' with Expires < ServerTime is not a permissions problem.",
+   "topics": [
+    "Amazon S3",
+    "Presigned URLs"
+   ],
+   "near": {
+    "block_public_access": "Presigned links don't depend on public access, and early clicks work."
+   }
+  }
+ ]
+}

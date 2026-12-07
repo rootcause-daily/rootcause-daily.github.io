@@ -249,3 +249,14 @@ Writers flag details they weren't certain of. Check these before using the ticke
   root (pod: …, container: …)"; Kyverno webhook name/URL; PodSecurity "restricted:latest" violation list; cert-manager challenge message.
 - pod_cidr_overlap: ERP server reachable from an outside jump host (nodes route the overlapping range into the cluster).
 - app_localhost_bind relies on `flask run` binding 127.0.0.1 by default (documented).
+
+## Cloud: Azure & AWS (turn 3: 30 tickets; all 74 original root causes used)
+- Deployment-stack deny-assignment error wording from memory.
+- Conditional Access: sign-in table simplified; scoping of "Microsoft Admin Portals" + "Windows Azure Service Management API"
+  for guests with trusted-location exclusion uncertain.
+- VM auto-shutdown: Microsoft.DevTestLab/schedules / ComputeVmShutdownTask believed accurate; Activity Log caller omitted.
+- AKS image pull: kubelet 401 and `az aks check-acr` output approximate; ticket also accepts rbac_missing.
+- Key Vault "Operation get is not allowed on a disabled secret" / SecretDisabled believed real; "OtherReasons" approximate.
+- Lambda "Runtime exited with error: signal: killed" real; behaviour varies by runtime.
+- S3 expired presigned URL XML and InvalidObjectState wording from memory; BPA RestrictPublicBuckets behaviour confident.
+- Cost usage types / Azure meter names close but may differ. Subnet-full arithmetic simplified.
