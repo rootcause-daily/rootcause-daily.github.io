@@ -1,0 +1,506 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxc_pg_max_conn": {
+   "name": "PostgreSQL connection slots exhausted",
+   "cat": "svc",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "max_connections",
+    "too many clients",
+    "connection"
+   ]
+  },
+  "lxc_pg_bad_password": {
+   "name": "Wrong database password or role",
+   "cat": "perm",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "password",
+    "authentication",
+    "role",
+    "login"
+   ]
+  },
+  "lxc_duplicate_ip": {
+   "name": "Duplicate IP address on the LAN",
+   "cat": "net",
+   "aka": [
+    "ip address",
+    "arp",
+    "duplicate ip",
+    "ip conflict",
+    "address"
+   ]
+  },
+  "lxc_cpu_steal": {
+   "name": "CPU steal from a busy hypervisor",
+   "cat": "proc",
+   "aka": [
+    "cpu",
+    "steal",
+    "load average",
+    "slow",
+    "vm",
+    "hypervisor",
+    "load"
+   ]
+  },
+  "lxc_ssh_hostkey_changed": {
+   "name": "SSH host key changed (known_hosts mismatch)",
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "known_hosts",
+    "host key",
+    "remote host identification"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "grub_broken",
+   "from": "Ops night shift",
+   "subj": "web09 stops at a bare command prompt instead of booting",
+   "body": "web09 was rebooted for patching and now sits at a bare prompt with a note about BASH-like line editing. No menu, no countdown. The other web servers patched in the same run came back fine.",
+   "c": {
+    "error": "Console:\n                   GNU GRUB  version 2.12\n   Minimal BASH-like line editing is supported. For the first word, TAB\n   lists possible command completions. Anywhere else TAB lists possible\n   device or file completions.\ngrub> _",
+    "history": "At the prompt: ls (hd0,gpt2)/boot/grub/ → fonts/ grubenv i386-pc/ x86_64-efi/ unicode.pf2  (no grub.cfg)\nAnsible log from last week: task 'clean old config backups' ran: find /boot /etc -name '*.cfg*' -mtime +30 -delete",
+    "change": "\"The cleanup playbook was meant to remove our own *.cfg.bak files. It ran on web09 only, as a pilot.\"",
+    "systemctl": "Not available: no kernel has been loaded.",
+    "dmesg": "Nothing to read: the kernel never started."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "GRUB itself loads fine and finds its modules, but its menu configuration /boot/grub/grub.cfg was deleted by an over-broad cleanup task. Without a config it drops to the interactive 'grub>' shell.",
+   "lesson": "'grub>' = GRUB is running but has no usable config; 'grub rescue>' = it can't even find its own files. You can boot by hand (set root, linux /vmlinuz root=..., initrd /initrd.img, boot) and then regenerate the config with update-grub / grub2-mkconfig. Test cleanup globs before running them on /boot.",
+   "topics": [
+    "Boot",
+    "GRUB",
+    "Automation"
+   ],
+   "near": {
+    "kernel_panic": "The kernel was never loaded, so it can't have panicked. What is GRUB missing?"
+   }
+  },
+  {
+   "dx": "grub_broken",
+   "from": "Hardware team",
+   "subj": "Debian host only offers network boot after firmware update",
+   "body": "We applied the vendor's BIOS/firmware bundle to vm-host07 (Debian 12). After the update reboot it goes straight to PXE and then says no boot device was found. The disks show up fine in the RAID controller.",
+   "c": {
+    "error": "Firmware boot menu: only 'PXE IPv4 NIC1' and 'PXE IPv6 NIC1' are listed. The 'debian' entry is gone.",
+    "history": "From a rescue USB booted in UEFI mode:\nefibootmgr\nBootCurrent: 0003\nBootOrder: 0001,0002,0003\nBoot0001* PXE IPv4 NIC1\nBoot0002* PXE IPv6 NIC1\nBoot0003* UEFI: USB rescue\nls /mnt/boot/efi/EFI → debian/   (contains shimx64.efi, grubx64.efi; no EFI/BOOT/BOOTX64.EFI fallback)",
+    "change": "\"Firmware bundle 2.19 was applied. The release notes mention NVRAM boot variables being reset to defaults.\"",
+    "journal": "Previous boot log (read from the rescue USB) ends with a clean shutdown for the firmware update.",
+    "systemctl": "Not available: the OS never starts."
+   },
+   "key": [
+    "history",
+    "change"
+   ],
+   "why": "On UEFI systems the firmware finds the bootloader through a boot entry stored in NVRAM. The firmware update wiped those entries, and Debian doesn't install a copy at the removable fallback path EFI/BOOT/BOOTX64.EFI by default, so the firmware finds nothing to boot.",
+   "lesson": "UEFI boot depends on NVRAM entries (efibootmgr -v) or the fallback EFI/BOOT/BOOTX64.EFI. After firmware resets, recreate the entry (grub-install or efibootmgr -c) and consider installing to the removable path too (Debian: grub2/force_efi_extra_removable).",
+   "topics": [
+    "Boot",
+    "UEFI",
+    "GRUB"
+   ],
+   "near": {
+    "fstab_bad": "fstab is read after the kernel starts. Here the firmware can't even find a loader."
+   }
+  },
+  {
+   "dx": "inode_full",
+   "from": "Jonas, Linux admin",
+   "subj": "Tab completion errors about 'here-document' on ctl01",
+   "body": "On ctl01 pressing Tab now prints 'bash: cannot create temp file for here-document' and a couple of services failed to restart this morning. df -h shows the root filesystem at 48%, so it's not the disk. Uptime is over two years if that's relevant.",
+   "c": {
+    "error": "bash: cannot create temp file for here-document: No space left on device\nsystemctl restart chronyd → Failed: no space left on device (cannot create runtime file)",
+    "df": "df -h / → /dev/sda2  20G  9.1G  9.6G  48% /\ndf -i / → /dev/sda2  1310720 1310720 0 100% /\nfind /var/tmp -maxdepth 1 -name 'jobctl.*' | wc -l → 1,094,388",
+    "history": "/etc/cron.d/jobctl: * * * * * svc /opt/jobctl/run.sh\nrun.sh: LOCK=$(mktemp /var/tmp/jobctl.XXXXXX) ... (never removed; no trap on exit)\n/var/tmp isn't cleaned at boot, and ctl01 has been up for 761 days.",
+    "proc": "Load 0.3, nothing unusual running.",
+    "perms": "/var/tmp drwxrwxrwt root root (normal)."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "A once-a-minute job creates a new temp file each run and never deletes it. Over two years that is over a million empty files, which used up every inode on the root filesystem. Anything that needs a new file (here-docs, runtime files) now fails with ENOSPC.",
+   "lesson": "Empty files cost an inode each, even with zero bytes. Scripts that use mktemp need a cleanup trap (trap 'rm -f \"$LOCK\"' EXIT), or use flock on a fixed lock file. When 'No space left' appears with free blocks, run df -i.",
+   "topics": [
+    "Filesystems",
+    "Shell scripting"
+   ],
+   "near": {
+    "disk_full": "Less than half the blocks are used. What does a zero-byte file still consume?"
+   }
+  },
+  {
+   "dx": "inode_full",
+   "from": "Media platform team",
+   "subj": "Image cache node img02 returning 500s for new thumbnails",
+   "body": "img02 serves resized product images in front of the image service. Old thumbnails still load, but every newly uploaded product image gives a 500. img01 next to it is fine. Disk graphs for img02 look healthy.",
+   "c": {
+    "journal": "nginx error.log:\n2026-12-06 09:41:12 [crit] 1201#1201: *8812 open() \"/var/cache/nginx/img/temp/0000941823\" failed (28: No space left on device) while reading upstream",
+    "df": "df -h /var/cache/nginx → /dev/vdb1  200G  71G  120G  38% /var/cache/nginx\ndf -i /var/cache/nginx → /dev/vdb1  13107200 13107200 0 100% /var/cache/nginx",
+    "history": "img02 nginx.conf (edited 3 months ago to 'keep the cache warm'):\nproxy_cache_path /var/cache/nginx/img levels=1:2 keys_zone=img:200m inactive=365d;\n(no max_size)\nimg01: same line but inactive=7d max_size=150g.",
+    "proc": "nginx workers healthy, load 0.8. lsof: nothing unusual.",
+    "others": "\"Only img02. img01 has the same hardware.\""
+   },
+   "key": [
+    "journal",
+    "df"
+   ],
+   "why": "Each cached thumbnail is a small file. With inactive=365d nginx's cache manager almost never removes anything, so millions of small files used up all inodes while 120 GB of space is still free. New responses can't be written to the cache temp directory, so nginx returns 500.",
+   "lesson": "Caches of small objects run out of inodes before space. Bound every cache (nginx: inactive= and max_size=), alert on df -i, and when a write fails with errno 28 check inodes as well as blocks.",
+   "topics": [
+    "Filesystems",
+    "nginx"
+   ],
+   "near": {
+    "disk_full": "120 GB are free. What else does each cached file use?"
+   }
+  },
+  {
+   "dx": "disk_full",
+   "from": "Backup operator",
+   "subj": "app03 alarms everywhere: logins slow, journald complaining",
+   "body": "Since about 03:00 app03 is a mess: the app logs errors about writing, ssh logins hang a few seconds, and journald logs warnings. Yesterday the storage team resized the data volume on this box.",
+   "c": {
+    "df": "df -h\nFilesystem              Size  Used Avail Use% Mounted on\n/dev/mapper/vg0-root     40G   40G     0 100% /\n(no line for /data)\ndu -xsh /data → 37G   (on the root filesystem)",
+    "history": "Shell history (storage team, yesterday 17:10): umount /data; lvextend -L +200G /dev/vg1/data; resize2fs /dev/vg1/data   (no 'mount /data' afterwards)\nfstab line for /data is correct; 'mount /data' works when tried.",
+    "journal": "03:00 CRON: (app) CMD (/opt/app/bin/nightly-export --out /data/exports)\nsystemd-journald[388]: Failed to write entry, ignoring: No space left on device\napp[2210]: ERROR write /data/exports/2026-12-06.tar: no space left on device",
+    "proc": "lsof +L1: nothing large held open.",
+    "change": "\"We grew the data volume yesterday afternoon, it went smoothly.\""
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "After the resize nobody remounted /data, so /data was just an empty directory on the root filesystem. The 03:00 export wrote 37 GB into it and filled /.",
+   "lesson": "If a mount point disappears from df, writes go to the filesystem underneath. Check with findmnt after maintenance, and stop jobs from writing into an unmounted mount point (systemd RequiresMountsFor=, or test 'mountpoint -q /data' first).",
+   "topics": [
+    "Filesystems",
+    "Storage"
+   ],
+   "near": {
+    "fstab_bad": "The fstab line is fine and mounts when asked. Nobody asked after the resize."
+   }
+  },
+  {
+   "dx": "disk_full",
+   "from": "SRE on-call",
+   "subj": "Prometheus stuck in crash loop, dashboards blank",
+   "body": "All our Grafana dashboards went blank this morning. Prometheus on prom01 restarts every few seconds. We did raise the retention to two years last quarter so management could see year-over-year graphs.",
+   "c": {
+    "journal": "prometheus[9921]: ts=2026-12-06T06:02:11.512Z level=error component=tsdb msg=\"compaction failed\" err=\"... write /var/lib/prometheus/01JEXAMPLE.tmp-for-creation/chunks/000001: no space left on device\"\nprometheus[9921]: level=error msg=\"Opening storage failed\" err=\"... no space left on device\"",
+    "df": "df -h /var/lib/prometheus → /dev/vdb1  100G  100G     0 100% /var/lib/prometheus\ndf -i → 1% used",
+    "history": "prometheus.service ExecStart: ... --storage.tsdb.retention.time=2y (was 30d until September). No --storage.tsdb.retention.size set.\nIngest: ~160 MB/day, so 2 years would need well over 100 GB.",
+    "systemctl": "prometheus.service: activating (auto-restart) (Result: exit-code)",
+    "proc": "Memory fine; no OOM messages."
+   },
+   "key": [
+    "journal",
+    "df",
+    "history"
+   ],
+   "why": "Raising retention to two years without adding disk meant the TSDB grew until the 100 GB volume was full. Compaction and startup now fail because Prometheus can't write.",
+   "lesson": "Retention by time must be matched by disk: estimate daily ingest x retention. Set a size cap too (--storage.tsdb.retention.size) so Prometheus deletes old blocks instead of filling the disk.",
+   "topics": [
+    "Filesystems",
+    "Monitoring"
+   ],
+   "near": {
+    "oom": "No OOM kills here. Read the end of the error message."
+   }
+  },
+  {
+   "dx": "cron_path",
+   "from": "Frontend developer",
+   "subj": "Sitemap generator works in my shell, silent from crontab",
+   "body": "I added a crontab entry on web-tools01 to rebuild the sitemap every hour with my generate-sitemap.js script. Run by hand it works perfectly. The sitemap file never updates on its own.",
+   "c": {
+    "journal": "Mail for user 'tomas' (cron output):\n/usr/bin/env: 'node': No such file or directory",
+    "history": "crontab -l (tomas): 0 * * * * /home/tomas/tools/generate-sitemap.js\nHead of script: #!/usr/bin/env node\nwhich node (Tomas' shell) → /home/tomas/.nvm/versions/node/v22.11.0/bin/node (added to PATH by nvm in ~/.bashrc)\nls /usr/bin/node → No such file or directory",
+    "perms": "-rwxr-xr-x tomas tomas generate-sitemap.js (executable, LF line endings).",
+    "systemctl": "cron.service: active (running). The job starts every hour."
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "Node was installed with nvm into the user's home directory and is only on the PATH after .bashrc runs. Cron uses a minimal PATH, so '/usr/bin/env node' can't find node.",
+   "lesson": "'/usr/bin/env X: No such file or directory' from cron = X isn't on cron's PATH. Use the absolute interpreter path in the crontab, set PATH= at the top of the crontab, or install the runtime system-wide.",
+   "topics": [
+    "Cron",
+    "Node.js"
+   ],
+   "near": {
+    "script_not_exec": "The script is executable and its shebang is fine. What can't env find?"
+   }
+  },
+  {
+   "dx": "cron_path",
+   "from": "Hiro, sysadmin",
+   "subj": "Offsite rsync works by hand, Permission denied at night",
+   "body": "My offsite sync to the backup host runs fine whenever I start it from my session. The nightly run fails with Permission denied (publickey). The key on the backup host hasn't changed and I can log in there right now.",
+   "c": {
+    "journal": "cron output (mail to hiro):\nhiro@bk01.corp.example: Permission denied (publickey).\nrsync: connection unexpectedly closed (0 bytes received so far) [sender]",
+    "history": "crontab -l (hiro): 30 2 * * * rsync -az /srv/projects/ hiro@bk01.corp.example:/backup/projects/\n~/.ssh/id_ed25519 is passphrase-protected; keychain in ~/.bash_profile starts ssh-agent and loads it at login.\nIn Hiro's shell: echo $SSH_AUTH_SOCK → /tmp/ssh-XXXXk2Lq/agent.2214",
+    "perms": "~/.ssh 700, id_ed25519 600. bk01 authorized_keys contains this key.",
+    "error": "\"In the cron environment: env | grep SSH → nothing.\""
+   },
+   "key": [
+    "journal",
+    "history",
+    "error"
+   ],
+   "why": "The key has a passphrase and only works through the ssh-agent started at login. Cron doesn't inherit SSH_AUTH_SOCK, so ssh can't reach the agent and can't decrypt the key without a prompt, so authentication fails.",
+   "lesson": "Cron jobs don't see your login agent. For unattended jobs use a dedicated passphrase-less key restricted on the server (command=, from=, or rrsync), or point SSH_AUTH_SOCK at a known agent socket on purpose.",
+   "topics": [
+    "Cron",
+    "SSH"
+   ],
+   "near": {
+    "ssh_wrong_key": "The right key would be used, if ssh could unlock it. What is missing in cron's environment?"
+   }
+  },
+  {
+   "dx": "bind_localhost",
+   "from": "Data science team",
+   "subj": "Containerised model API not reachable through the published port",
+   "body": "We wrapped our model in a small Flask app and run it with docker run -p 8000:5000 on ml01. Inside the container curl to it works. From the host or anywhere else, requests to :8000 fail immediately.",
+   "c": {
+    "journal": "docker logs model-api:\n * Serving Flask app 'app'\n * Debug mode: off\n * Running on http://127.0.0.1:5000",
+    "ss": "On the host: docker ps → 0.0.0.0:8000->5000/tcp model-api\nInside the container: docker exec model-api ss -tlnp → LISTEN 0 128 127.0.0.1:5000 0.0.0.0:* users:((\"python\",pid=1,fd=3))",
+    "fw": "Host firewall: Docker's own rules for the published port are present (DOCKER chain DNAT 8000 → 172.17.0.2:5000).",
+    "history": "Dockerfile: CMD [\"python\", \"app.py\"]; app.py ends with app.run(port=5000)."
+   },
+   "key": [
+    "journal",
+    "ss"
+   ],
+   "why": "Flask's built-in server binds to 127.0.0.1 unless told otherwise. Inside a container, loopback is the container's own, so Docker's forwarded traffic arrives on the container's eth0 address where nothing listens.",
+   "lesson": "Apps in containers must listen on 0.0.0.0 (e.g. app.run(host='0.0.0.0') or gunicorn -b 0.0.0.0:5000) for -p publishing to work. 'Works with docker exec curl, fails through the published port' is the classic sign.",
+   "topics": [
+    "Containers",
+    "Networking"
+   ],
+   "near": {
+    "fw_block": "Docker's forwarding rules are in place and the traffic reaches the container. Who is listening there?"
+   }
+  },
+  {
+   "dx": "host_unresolvable",
+   "from": "Security tooling team",
+   "subj": "EDR agent installer aborts on new Debian VMs",
+   "body": "The endpoint agent installer stops on all VMs built from the new minimal Debian 12 cloud image. On the older full-install VMs it goes through fine. The vendor says their installer is fine and it's our image.",
+   "c": {
+    "error": "install.sh: checking system identity...\nhostname: Name or service not known\ninstall.sh: ERROR: could not determine fully qualified host name (hostname -f failed). Aborting.",
+    "dig": "hostname → app14\nhostname -f → hostname: Name or service not known\ngetent hosts app14 → (nothing)\n/etc/hosts: 127.0.0.1 localhost, ::1 localhost ip6-localhost ip6-loopback (nothing else)\nDNS: app14.corp.example has an A record, but resolv.conf has no search domain.",
+    "history": "Old full-install VMs: /etc/hosts has '127.0.1.1 app03.corp.example app03' (written by the Debian installer). The new cloud image skips that step and cloud-init's manage_etc_hosts is off.",
+    "ip": "Network fine: address, route, DNS server reachable."
+   },
+   "key": [
+    "error",
+    "dig",
+    "history"
+   ],
+   "why": "hostname -f looks up the machine's own short name to find its FQDN. The minimal image has no /etc/hosts entry for the host and its short name isn't resolvable by DNS, so the lookup fails and the installer aborts.",
+   "lesson": "If 'hostname -f' fails, the host can't resolve its own name. Add '127.0.1.1 fqdn shortname' (Debian style) or the real IP to /etc/hosts, or let cloud-init manage it (manage_etc_hosts: true). Check new images with getent hosts $(hostname).",
+   "topics": [
+    "Name resolution",
+    "Cloud images"
+   ],
+   "near": {
+    "lxa_dns_search": "A search domain would only help if DNS knew the short name's domain for every host. The standard fix the old VMs have is a local entry. Where?"
+   }
+  },
+  {
+   "dx": "static_ip_wrong",
+   "from": "Branch office IT",
+   "subj": "Branch file server can't get updates or reach HQ",
+   "body": "We re-addressed the branch file server fs-br2 (Debian) during the router swap on Saturday. Local PCs can map its shares fine, but it can't reach HQ or the internet. The new router works for everyone else.",
+   "c": {
+    "ip": "ip a → inet 192.168.1.20/24 brd 192.168.1.255 scope global ens192\nip route → default via 192.168.1.245 dev ens192 onlink\n           192.168.1.0/24 dev ens192 proto kernel scope link src 192.168.1.20\nip neigh → 192.168.1.245 dev ens192 FAILED\n          192.168.1.254 dev ens192 lladdr 00:1b:2c:aa:10:fe STALE\nping 192.168.1.254 → OK",
+    "history": "/etc/network/interfaces:\niface ens192 inet static\n    address 192.168.1.20/24\n    gateway 192.168.1.245\nNew router LAN address (from the router swap sheet): 192.168.1.254.",
+    "dig": "Name lookups fail: the DNS servers are at HQ.",
+    "fw": "nftables on fs-br2 allows outbound traffic."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The static config points the default route at 192.168.1.245, a typo for the new router's 192.168.1.254. Nothing answers ARP for .245, so everything off the local network goes nowhere. DNS fails only because the DNS servers are off-site.",
+   "lesson": "A default route exists but nothing beyond the LAN works → check that the gateway actually answers ARP (ip neigh shows FAILED). Compare the configured gateway with the router's real address after any network change.",
+   "topics": [
+    "Networking",
+    "IP addressing"
+   ],
+   "near": {
+    "no_default_route": "There is a default route. Does anything answer at that address?",
+    "dns_resolver": "DNS fails because its servers are at HQ. Fix the path there first."
+   }
+  },
+  {
+   "dx": "pg_hba_reject",
+   "from": "Billing developer",
+   "subj": "Billing app on the DB host itself is turned away at login",
+   "body": "We moved the billing service onto the same VM as its Postgres to save a hop. It connects through the default socket as the 'billing' role with the right password, but every connection fails before it even checks the password.",
+   "c": {
+    "error": "psql: error: connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  Peer authentication failed for user \"billing\"",
+    "history": "pg_hba.conf (Debian default, first lines):\nlocal   all   postgres                 peer\nlocal   all   all                      peer\nhost    all   all    127.0.0.1/32      scram-sha-256\nThe service runs as OS user 'www-data' and connects as DB role 'billing'.",
+    "perms": "ps -o user,cmd -C billing-svc → www-data /opt/billing/billing-svc",
+    "journal": "postgres log: LOG:  provided user name (billing) and authenticated user name (www-data) do not match\nFATAL:  Peer authentication failed for user \"billing\"",
+    "ss": "Postgres listens on the Unix socket and 127.0.0.1:5432."
+   },
+   "key": [
+    "error",
+    "journal",
+    "history"
+   ],
+   "why": "The connection comes in over the Unix socket, which matches the 'local all all peer' line. Peer authentication only lets OS user X log in as DB role X; the process runs as www-data but asks for role billing, so pg_hba's chosen method rejects it and no password is ever checked.",
+   "lesson": "pg_hba picks the first matching line by connection type, database, user and address, and that line's method decides everything. For apps on the same host, connect via TCP (host=127.0.0.1) to hit a scram line, or add a 'local ... scram-sha-256' line for that role, or a pg_ident map.",
+   "topics": [
+    "PostgreSQL",
+    "Access control"
+   ],
+   "near": {
+    "lxc_pg_bad_password": "No password was asked for. Which pg_hba line matched, and what method does it use?"
+   }
+  },
+  {
+   "dx": "ssh_wrong_key",
+   "from": "Webmaster",
+   "subj": "Site sync to web02 works without sudo, fails with it",
+   "body": "I need to sync files that only root can read, so I run my usual rsync to web02 under sudo. Without sudo it connects fine with my key. With sudo it asks for deploy@web02's password, which we don't use.",
+   "c": {
+    "error": "sudo rsync -az -e 'ssh -v' /srv/www/ deploy@web02:/srv/www/ (excerpt):\ndebug1: Will attempt key: /root/.ssh/id_rsa\ndebug1: Will attempt key: /root/.ssh/id_ecdsa\ndebug1: Will attempt key: /root/.ssh/id_ed25519\n...\ndebug1: Trying private key: /root/.ssh/id_ed25519\ndebug1: Next authentication method: password\ndeploy@web02's password:",
+    "perms": "ls /root/.ssh → known_hosts only\nls ~maria/.ssh → id_ed25519, id_ed25519.pub (this key is in deploy@web02's authorized_keys)",
+    "history": "sudoers: Defaults env_reset (SSH_AUTH_SOCK is not kept), Defaults secure_path=...",
+    "journal": "web02 sshd: Connection closed by authenticating user deploy 10.0.3.7 port 48120 [preauth]"
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "Under sudo, ssh runs as root, looks in /root/.ssh for keys and can't see Maria's agent because sudo resets the environment. Root has no key, so only password authentication remains.",
+   "lesson": "sudo changes whose keys ssh uses. Either give root's ssh the key explicitly (-e 'ssh -i /home/maria/.ssh/id_ed25519'), keep SSH_AUTH_SOCK in sudoers for that user, or better: read the files with sudo on the source and transfer as yourself, or use a dedicated deploy key.",
+   "topics": [
+    "SSH",
+    "sudo"
+   ],
+   "near": {
+    "sshd_no_pubkey": "The same server accepts Maria's key without sudo. The difference is on the client side."
+   }
+  },
+  {
+   "dx": "cpu_runaway",
+   "from": "Ops dashboard",
+   "subj": "rep01 pegged since the customer data import",
+   "body": "rep01 has been fully busy since the big customer import on Wednesday. Reports that used to appear every minute are now late or missing, and logging in takes ages.",
+   "c": {
+    "proc": "top: load average: 11.92, 11.80, 11.33 on 4 vCPU. %Cpu(s): 97.9 us, 1.8 sy, 0.0 wa, 0.0 st\nps -o pid,lstart,pcpu,cmd -C awk\n  PID                  STARTED %CPU CMD\n 7101 Mon Dec  7 10:01:00 2026 34.1 awk -f /opt/rep/agg.awk /data/events.csv\n 7188 Mon Dec  7 10:02:00 2026 33.9 awk -f /opt/rep/agg.awk /data/events.csv\n 7270 Mon Dec  7 10:03:00 2026 33.7 awk -f /opt/rep/agg.awk /data/events.csv\n ... (11 copies, one started every minute)",
+    "history": "/etc/cron.d/rep: * * * * * rep /opt/rep/run-agg.sh   (no flock / lock file)\n/data/events.csv grew from 300 MB to 4.1 GB with Wednesday's import; one run used to take 20 s, now takes about 11 minutes.",
+    "df": "Filesystems fine. iostat: reads mostly from page cache, %util 4.",
+    "change": "\"The only change was the import. Nobody touched rep01.\""
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "Each run now takes longer than the one-minute schedule, and nothing stops a new run starting while the old ones are still going. Copies pile up until about eleven CPU-bound awk processes fight over four cores, which makes every run slower still.",
+   "lesson": "A cron job that can outlast its interval needs a lock: 'flock -n /run/lock/agg.lock /opt/rep/run-agg.sh'. Many copies of the same command with start times one interval apart is the signature of overlapping runs.",
+   "topics": [
+    "Processes",
+    "Cron"
+   ],
+   "near": {
+    "io_saturation": "wa is 0.0 and the disk is 4% busy. Count the awk processes and their start times."
+   }
+  },
+  {
+   "dx": "oom",
+   "from": "Sofia, analyst",
+   "subj": "My analysis script dies with one word and no traceback",
+   "body": "I'm running my churn analysis on the shared analytics VM. It reads the new full-year export and after a minute or two the terminal just prints a single word and returns to the prompt. No traceback, nothing. Last quarter's file worked fine.",
+   "c": {
+    "error": "$ python3 churn.py customers_2026.csv\nKilled",
+    "dmesg": "Out of memory: Killed process 30412 (python3) total-vm:9412204kB, anon-rss:7389112kB, file-rss:2048kB, shmem-rss:0kB, UID:1012 pgtables:14560kB oom_score_adj:0",
+    "proc": "free -m: total 7940, used 1210, available 6500 (now, after the kill). No swap.\nInput file: customers_2026.csv 2.9 GB (last quarter's: 700 MB). churn.py loads it with pandas.read_csv() in one go.",
+    "perms": "File readable by Sofia; output dir writable.",
+    "others": "\"Two colleagues ran small jobs on the same VM at the time.\""
+   },
+   "key": [
+    "error",
+    "dmesg"
+   ],
+   "why": "Loading the whole 2.9 GB CSV into pandas needs several times that in RAM. On an 8 GB VM without swap the kernel runs out of memory and the OOM killer sends SIGKILL, which the shell reports as just 'Killed'.",
+   "lesson": "A bare 'Killed' (exit status 137) with no traceback is SIGKILL, usually the OOM killer: confirm with dmesg or journalctl -k. Process big files in chunks (read_csv(chunksize=...)), select only needed columns and types, or use a bigger machine.",
+   "topics": [
+    "Memory",
+    "Python"
+   ],
+   "near": {
+    "lxd_mem_leak": "Memory grows because the script loads a much bigger file all at once, not from a leak over time."
+   }
+  },
+  {
+   "dx": "port_in_use",
+   "from": "Webmaster",
+   "subj": "httpd fails after installing mod_ssl on lb-web01",
+   "body": "On lb-web01 (RHEL 9) HAProxy terminates HTTPS and passes traffic to Apache on 8080. I installed mod_ssl for an internal test vhost and now Apache won't start at all. HAProxy is still up and the site still works.",
+   "c": {
+    "journal": "httpd[51120]: (98)Address already in use: AH00072: make_sock: could not bind to address [::]:443\nhttpd[51120]: (98)Address already in use: AH00072: make_sock: could not bind to address 0.0.0.0:443\nhttpd[51120]: no listening sockets available, shutting down\nhttpd[51120]: AH00015: Unable to open logs",
+    "ss": "LISTEN 0  4096  0.0.0.0:443  0.0.0.0:*  users:((\"haproxy\",pid=1022,fd=7))\nLISTEN 0  4096  0.0.0.0:80   0.0.0.0:*  users:((\"haproxy\",pid=1022,fd=6))",
+    "history": "dnf history: 'install mod_ssl' 20 minutes ago. It added /etc/httpd/conf.d/ssl.conf, which contains 'Listen 443 https'.\nhttpd.conf: Listen 8080",
+    "systemctl": "httpd.service: failed (Result: exit-code). haproxy.service: active (running).",
+    "selinux": "No AVC denials for httpd."
+   },
+   "key": [
+    "journal",
+    "ss",
+    "history"
+   ],
+   "why": "Installing mod_ssl drops in ssl.conf with 'Listen 443'. HAProxy already owns 443, so Apache can't bind and refuses to start.",
+   "lesson": "Packages can add Listen directives through conf.d drop-ins. On EADDRINUSE, find the owner with 'ss -tlnp' and grep the config for Listen (httpd -S / apachectl -t -D DUMP_INCLUDES). Here: move the test vhost to another socket or remove ssl.conf's Listen line.",
+   "topics": [
+    "Apache",
+    "Networking"
+   ],
+   "near": {
+    "lxd_selinux_port": "There are no AVC denials, and the error is 98 (in use), not 13 (permission denied)."
+   }
+  },
+  {
+   "dx": "port_in_use",
+   "from": "Lab admin",
+   "subj": "dnsmasq won't start on the new Ubuntu lab gateway",
+   "body": "I installed dnsmasq on the lab gateway (Ubuntu 24.04) to hand out DHCP and DNS to the test network. The service fails on start. Same config worked on our old CentOS lab box.",
+   "c": {
+    "journal": "dnsmasq[3121]: dnsmasq: failed to create listening socket for port 53: Address already in use\ndnsmasq[3121]: FAILED to start up\nsystemd[1]: dnsmasq.service: Failed with result 'exit-code'.",
+    "ss": "ss -tulpn | grep ':53 '\nudp UNCONN 0 0 127.0.0.53%lo:53  0.0.0.0:*  users:((\"systemd-resolve\",pid=611,fd=13))\nudp UNCONN 0 0 127.0.0.54:53     0.0.0.0:*  users:((\"systemd-resolve\",pid=611,fd=15))\ntcp LISTEN 0 4096 127.0.0.53%lo:53 0.0.0.0:* users:((\"systemd-resolve\",pid=611,fd=14))",
+    "history": "/etc/dnsmasq.conf: interface=ens19, dhcp-range=172.16.50.100,172.16.50.200,12h (no bind-interfaces, so dnsmasq tries the wildcard address).",
+    "dig": "The gateway itself resolves names fine through systemd-resolved."
+   },
+   "key": [
+    "journal",
+    "ss"
+   ],
+   "why": "Ubuntu runs systemd-resolved with a stub listener on 127.0.0.53:53. Without bind-interfaces, dnsmasq tries to listen on the wildcard address for 53, which conflicts with the stub's socket, so it can't start.",
+   "lesson": "On systemd-resolved systems, either set DNSStubListener=no in resolved.conf, or make dnsmasq bind only to specific interfaces (bind-interfaces / bind-dynamic with interface=). 'ss -tulpn' shows who owns 53.",
+   "topics": [
+    "DNS",
+    "systemd"
+   ],
+   "near": {
+    "dns_resolver": "Name resolution on the gateway works. The problem is two daemons wanting the same socket."
+   }
+  }
+ ]
+}

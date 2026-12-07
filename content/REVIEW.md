@@ -281,3 +281,11 @@ Writers flag details they weren't certain of. Check these before using the ticke
   git non-executable hook hint; cloud-init "ci-info: Authorized keys from ..."; Apache AH00052; util-linux
   "WARNING: source write-protected, mounted read-only".
 - Two crond_stopped cases also accept not_enabled (stopped + disabled).
+
+## Linux (linux-c, turn 2: 34 tickets)
+- Least sure of: HAProxy health-check log line; nginx `[crit] ... (28: No space left on device) while reading upstream`;
+  Prometheus TSDB error lines; kubectl memcache.go prefix; npm ENOSPC block; `restic invoked oom-killer: gfp_mask=...`.
+- Flask-in-Docker: curl error omitted (reset vs empty reply unsure).
+- UEFI case: firmware boot-menu text paraphrased; relies on Debian not installing EFI/BOOT/BOOTX64.EFI by default.
+- /var/tmp inode case assumes no boot-time cleanup and 761 days uptime.
+- dnsmasq without bind-interfaces clashing with systemd-resolved stub (widely reported).

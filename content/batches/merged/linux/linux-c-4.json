@@ -1,0 +1,507 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxc_pg_max_conn": {
+   "name": "PostgreSQL connection slots exhausted",
+   "cat": "svc",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "max_connections",
+    "too many clients",
+    "connection"
+   ]
+  },
+  "lxc_pg_bad_password": {
+   "name": "Wrong database password or role",
+   "cat": "perm",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "password",
+    "authentication",
+    "role",
+    "login"
+   ]
+  },
+  "lxc_duplicate_ip": {
+   "name": "Duplicate IP address on the LAN",
+   "cat": "net",
+   "aka": [
+    "ip address",
+    "arp",
+    "duplicate ip",
+    "ip conflict",
+    "address"
+   ]
+  },
+  "lxc_cpu_steal": {
+   "name": "CPU steal from a busy hypervisor",
+   "cat": "proc",
+   "aka": [
+    "cpu",
+    "steal",
+    "load average",
+    "slow",
+    "vm",
+    "hypervisor",
+    "load"
+   ]
+  },
+  "lxc_ssh_hostkey_changed": {
+   "name": "SSH host key changed (known_hosts mismatch)",
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "known_hosts",
+    "host key",
+    "remote host identification"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "grub_broken",
+   "from": "Remote hands",
+   "subj": "Console says 'you need to load the kernel first'",
+   "body": "ci-agent04 was rebooted and stops with a short error about a file not found, then 'you need to load the kernel first'. Pressing a key brings back the menu, and the default entry fails again. Someone freed up space in /boot on Friday.",
+   "c": {
+    "error": "Console:\nerror: file '/vmlinuz-6.8.0-45-generic' not found.\nerror: you need to load the kernel first.\n\nPress any key to continue...",
+    "history": "Friday shell history (root): cd /boot; rm vmlinuz-6.8.0-45-generic initrd.img-6.8.0-45-generic System.map-6.8.0-45-generic   (no update-grub, no apt remove)\nls /boot (from the GRUB menu's 'c' prompt): vmlinuz-6.8.0-49-generic, initrd.img-6.8.0-49-generic\ngrub.cfg (generated 3 weeks ago) default entry: linux /vmlinuz-6.8.0-45-generic root=UUID=...",
+    "change": "\"/boot was at 92%. I deleted the files for a kernel we weren't using. I thought.\"",
+    "systemctl": "Not available until a kernel boots. Choosing the 6.8.0-49 entry under 'Advanced options' boots normally.",
+    "dmesg": "After booting -49 manually: no kernel errors."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "The kernel files were removed by hand, so grub.cfg still lists the deleted kernel as the default entry. GRUB can't find the file and has nothing to boot; the remaining kernel boots fine when picked by hand.",
+   "lesson": "Never delete kernels from /boot with rm: remove them with the package manager (apt remove / dnf remove), which also regenerates the GRUB config. If you did, boot a remaining kernel and run update-grub (grub2-mkconfig on RHEL).",
+   "topics": [
+    "Boot",
+    "GRUB"
+   ],
+   "near": {
+    "kernel_panic": "The kernel never started, so it can't have panicked. Which file is GRUB looking for?",
+    "lxd_initramfs": "GRUB can't even find the kernel image; the initramfs never comes into play."
+   }
+  },
+  {
+   "dx": "inode_full",
+   "from": "Frontend CI",
+   "subj": "All npm jobs on runner ci-r3 fail with ENOSPC",
+   "body": "Every pipeline that lands on ci-r3 dies during npm install. Jobs on ci-r1 and ci-r2 pass. We already looked at the disk graph for ci-r3 and it's only about half full.",
+   "c": {
+    "error": "npm ERR! code ENOSPC\nnpm ERR! syscall mkdir\nnpm ERR! path /home/gitlab-runner/builds/x9Rk2/0/web/shop/node_modules/@babel/core\nnpm ERR! errno -28\nnpm ERR! nospc ENOSPC: no space left on device, mkdir '/home/gitlab-runner/builds/x9Rk2/0/web/shop/node_modules/@babel/core'",
+    "df": "df -h /home → /dev/vdb1  250G  118G  120G  50% /home\ndf -i /home → /dev/vdb1  16384000 16384000 0 100% /home\ndu --inodes -s /home/gitlab-runner/builds/* | sort -n | tail -1 → 15,902,114 /home/gitlab-runner/builds",
+    "history": "Runner config (shell executor): builds_dir=/home/gitlab-runner/builds, a separate directory per concurrent slot and project; GIT_CLEAN_FLAGS=none set 6 months ago 'to speed up builds'. 212 project checkouts, each with its own node_modules (~70,000 files each).",
+    "others": "\"ci-r1 and ci-r2 got rebuilt from a fresh image in October.\"",
+    "proc": "Runner process healthy, load low between jobs."
+   },
+   "key": [
+    "error",
+    "df"
+   ],
+   "why": "Every project checkout on this runner kept its node_modules tree, tens of thousands of small files each, and nothing ever cleaned them. The filesystem ran out of inodes while half the space is still free, so npm can't create directories.",
+   "lesson": "ENOSPC / errno 28 means 'no space' for blocks or inodes. JavaScript dependency trees are inode-heavy; clean old build directories on CI runners (git clean, scheduled cleanup) and monitor df -i.",
+   "topics": [
+    "Filesystems",
+    "CI/CD"
+   ],
+   "near": {
+    "disk_full": "120 GB free. Look at the other column of df."
+   }
+  },
+  {
+   "dx": "disk_full",
+   "from": "Monitoring (Zabbix)",
+   "subj": "PROBLEM: postgres on db07 down",
+   "body": "Trigger 'PostgreSQL not responding' on db07 fired at 04:12. The service won't stay up after a restart either. The second standby, db07-b, was decommissioned two weeks ago.",
+   "c": {
+    "journal": "postgres[1203]: PANIC:  could not write to file \"pg_wal/xlogtemp.1203\": No space left on device\npostgres[1188]: LOG:  server process (PID 1203) was terminated by signal 6: Aborted\npostgres[1188]: LOG:  terminating any other active server processes",
+    "df": "df -h /var/lib/postgresql → /dev/vdc1  300G  300G     0 100% /var/lib/postgresql\ndu -sh .../main/pg_wal → 211G   (normally ~2 GB)",
+    "history": "Last good query (from monitoring snapshot yesterday):\nSELECT slot_name, active, restart_lsn FROM pg_replication_slots;\n slot_name      | active | restart_lsn\n standby_db07b  | f      | 3A/1C000060\n standby_db07c  | t      | 6F/9E2A41B8\nThe db07-b slot was never dropped when that standby was removed.",
+    "proc": "No OOM kills. Load low.",
+    "selinux": "No AVC denials."
+   },
+   "key": [
+    "journal",
+    "df",
+    "history"
+   ],
+   "why": "A physical replication slot for the removed standby is still defined. PostgreSQL keeps every WAL file the slot hasn't consumed, so pg_wal grew for two weeks until the filesystem was full and the server PANICked on the next WAL write.",
+   "lesson": "An inactive replication slot pins WAL forever. When you remove a standby, drop its slot (pg_drop_replication_slot), and set max_slot_wal_keep_size as a safety net. A ballooning pg_wal is usually slots, failing archive_command, or very long transactions.",
+   "topics": [
+    "Filesystems",
+    "PostgreSQL"
+   ],
+   "near": {
+    "lxc_pg_max_conn": "No client error here: the server itself can't write. Read the PANIC line."
+   }
+  },
+  {
+   "dx": "cron_path",
+   "from": "Platform engineer",
+   "subj": "Nightly cert expiry check reports 'localhost:8080'",
+   "body": "I wrote a small script that lists ingress certs expiring soon. In my terminal it prints the list. From cron I get a mail every night with a strange error mentioning localhost:8080, and we don't run anything there.",
+   "c": {
+    "journal": "Cron mail:\nE1207 02:00:03.114221   44120 memcache.go:265] couldn't get current server API group list: Get \"http://localhost:8080/api?timeout=32s\": dial tcp 127.0.0.1:8080: connect: connection refused\nThe connection to the server localhost:8080 was refused - did you specify the right host or port?",
+    "history": "crontab -l: 0 2 * * * /home/olga/bin/cert-expiry.sh\n~/.bashrc: export KUBECONFIG=$HOME/clusters/prod.yaml\nls ~/.kube → (does not exist)\nScript calls: /usr/local/bin/kubectl get ingress -A -o json",
+    "ss": "Nothing listens on 8080 on this admin VM (as expected).",
+    "perms": "~/clusters/prod.yaml 600 olga:olga. kubectl binary found (absolute path in script)."
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "kubectl's cluster config is chosen by KUBECONFIG, which is only set in .bashrc. Under cron the variable is empty and there is no ~/.kube/config, so kubectl falls back to its built-in default of localhost:8080.",
+   "lesson": "'connection to the server localhost:8080 was refused' from kubectl = it found no kubeconfig. In cron, set KUBECONFIG (or --kubeconfig) explicitly; cron never reads your shell's rc files.",
+   "topics": [
+    "Cron",
+    "Kubernetes"
+   ],
+   "near": {
+    "bind_localhost": "Nothing is supposed to listen on localhost:8080 here. Why is kubectl talking to localhost at all?"
+   }
+  },
+  {
+   "dx": "bind_localhost",
+   "from": "Monitoring team",
+   "subj": "Prometheus target web15:9100 DOWN after hardening",
+   "body": "After the security team's hardening run last week, the node exporter target on web15 is red in Prometheus. The exporter service is running and curl on web15 itself returns metrics. Other web servers that weren't hardened yet are fine.",
+   "c": {
+    "error": "Prometheus target page: Get \"http://10.0.3.15:9100/metrics\": dial tcp 10.0.3.15:9100: connect: connection refused",
+    "ss": "On web15:\nLISTEN 0  4096  127.0.0.1:9100  0.0.0.0:*  users:((\"prometheus-node\",pid=812,fd=3))",
+    "history": "/etc/default/prometheus-node-exporter on web15:\nARGS=\"--web.listen-address=127.0.0.1:9100\"\n(added by the hardening playbook: 'restrict exporters to local access')",
+    "fw": "nftables on web15: tcp dport 9100 ip saddr 10.0.9.20 accept (Prometheus server).",
+    "systemctl": "prometheus-node-exporter.service: active (running)."
+   },
+   "key": [
+    "ss",
+    "history"
+   ],
+   "why": "The hardening playbook restricted the exporter to 127.0.0.1, so Prometheus' scrapes from 10.0.9.20 reach web15 but find nothing listening on its LAN address. The firewall rule for the Prometheus server is already correct.",
+   "lesson": "Restricting who can reach a service is the firewall's job; changing the listen address cuts off everyone remote. If you want both, bind to the specific LAN IP and allow only the scraper in the firewall.",
+   "topics": [
+    "Monitoring",
+    "Networking"
+   ],
+   "near": {
+    "fw_block": "The firewall rule allows the Prometheus server, and a firewall drop would time out, not be refused."
+   }
+  },
+  {
+   "dx": "bind_localhost",
+   "from": "Network team",
+   "subj": "Load balancer marks both Grafana nodes DOWN",
+   "body": "We put the two new Grafana servers behind HAProxy this morning. The health checks fail instantly for both. The Grafana team says the service is running and they can use it through an SSH tunnel.",
+   "c": {
+    "journal": "haproxy: Health check for server be_grafana/graf01 failed, reason: Layer4 connection problem, info: \"Connection refused\", check duration: 0ms, status: 0/2 DOWN.\nhaproxy: Health check for server be_grafana/graf02 failed, reason: Layer4 connection problem, info: \"Connection refused\", check duration: 0ms, status: 0/2 DOWN.",
+    "ss": "On graf01 and graf02:\nLISTEN 0  4096  127.0.0.1:3000  0.0.0.0:*  users:((\"grafana\",pid=1430,fd=9))",
+    "history": "/etc/grafana/grafana.ini on both:\n[server]\nhttp_addr = 127.0.0.1\nhttp_port = 3000\n(the original design had a local nginx in front of each Grafana; that part was dropped when HAProxy was chosen)",
+    "fw": "firewalld on graf01/02: 3000/tcp allowed from the HAProxy pair.",
+    "ip": "HAProxy → graf01/02 ping OK."
+   },
+   "key": [
+    "journal",
+    "ss"
+   ],
+   "why": "Grafana was configured to listen only on loopback for a local reverse proxy that was never built. HAProxy's checks reach the servers but nothing listens on their LAN addresses, so they're refused immediately.",
+   "lesson": "When the architecture changes (local proxy dropped, LB added), revisit bind addresses. 'Layer4 connection problem ... Connection refused' with 0 ms check duration = reached the host, no listener.",
+   "topics": [
+    "Load balancing",
+    "Networking"
+   ],
+   "near": {
+    "svc_not_running": "Grafana is running and answers through an SSH tunnel. On which address?"
+   }
+  },
+  {
+   "dx": "host_unresolvable",
+   "from": "Payments developer",
+   "subj": "Read queries fail after we pointed the app at the new replica",
+   "body": "We added a read replica db03 and switched the app's read connection to it this morning. Every read now fails, writes to db01 are fine. psql to db03 from my laptop works.",
+   "c": {
+    "error": "app log on pay-app01:\npsycopg2.OperationalError: could not translate host name \"db03\" to address: Name or service not known",
+    "dig": "On pay-app01:\ngetent hosts db01 → 10.50.1.11 db01\ngetent hosts db03 → (nothing)\n/etc/nsswitch.conf: hosts: files dns. The payments segment has no internal DNS zone; servers find each other through /etc/hosts.\nOn the DBA's laptop: db03 is in the laptop's own /etc/hosts.",
+    "history": "/etc/hosts on pay-app01/02 last changed 14 months ago (lists db01, db02, cache01). Change ticket for db03 only covered the DB server itself.",
+    "ip": "pay-app01 → 10.50.1.13 (db03's address) ping OK.",
+    "fw": "db03 firewall allows 5432 from the app servers."
+   },
+   "key": [
+    "error",
+    "dig"
+   ],
+   "why": "On this segment names come from /etc/hosts, and the app servers' hosts files were never updated with db03. The connection fails at name lookup before any packet is sent; the DBA's test worked only because their laptop has its own entry.",
+   "lesson": "'could not translate host name' / 'Name or service not known' = name lookup failed, not the network or the database. Test with getent hosts on the client itself. Without DNS, every new host must be added to every client's /etc/hosts (better: use DNS).",
+   "topics": [
+    "Name resolution",
+    "PostgreSQL"
+   ],
+   "near": {
+    "pg_hba_reject": "The client never got as far as the database server. Which step failed first?"
+   }
+  },
+  {
+   "dx": "host_unresolvable",
+   "from": "Lab users",
+   "subj": "Home directories missing on lab-ws12 after reboot",
+   "body": "After this morning's reboot of lab-ws12, everyone who logs in gets an empty session and a warning that the home directory can't be found. lab-ws11 next to it is fine. IT edited some network files on lab-ws12 last week.",
+   "c": {
+    "journal": "systemd[1]: Mounting home.mount - /home...\nmount[912]: mount.nfs: Failed to resolve server files01: Name or service not known\nsystemd[1]: home.mount: Mount process exited, code=exited, status=32/n/a\nsystemd[1]: Failed to mount home.mount - /home.",
+    "history": "/etc/fstab: files01:/export/home  /home  nfs  defaults,_netdev  0 0   (identical on lab-ws11)\n/etc/hosts on lab-ws12, edited last week:\n10.0.3.14   flies01\n(lab-ws11 has '10.0.3.14   files01')",
+    "dig": "getent hosts files01 → (nothing). getent hosts flies01 → 10.0.3.14. The lab VLAN has no DNS records for servers.",
+    "ip": "ping 10.0.3.14 → OK.",
+    "others": "\"Only lab-ws12. The NFS server is serving lab-ws11 right now.\""
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "The NFS server's name is misspelled in lab-ws12's /etc/hosts (flies01), and there is no DNS fallback, so the fstab mount can't resolve files01 and /home stays unmounted.",
+   "lesson": "Read mount errors to the end: 'Failed to resolve server X' is a name problem, not NFS or fstab. Check 'getent hosts X' on the client. Hand-edited hosts files need the same review as any other config change.",
+   "topics": [
+    "Name resolution",
+    "NFS"
+   ],
+   "near": {
+    "fstab_bad": "The fstab line is identical to the working workstation's. What can't be resolved?",
+    "lxb_nfs_export": "The server was never contacted, so it never got to refuse anything."
+   }
+  },
+  {
+   "dx": "static_ip_wrong",
+   "from": "Licensing team",
+   "subj": "License server unreachable by name after power outage",
+   "body": "After the weekend power outage our CAD license server lic01 came back up but no workstation can check out licenses. The license service itself is running. The VM console shows a different address than we're used to.",
+   "c": {
+    "ip": "ip -4 a show ens18 → inet 10.0.5.143/24 metric 100 brd 10.0.5.255 scope global dynamic ens18 (valid_lft 85912sec)\nDNS: lic01.corp.example → 10.0.5.40",
+    "history": "Root shell history, 5 months ago: ip addr add 10.0.5.40/24 dev ens18\n/etc/netplan/50-cloud-init.yaml: ens18: dhcp4: true  (never changed)\nUptime before the outage: 163 days.",
+    "dig": "Workstations resolve lic01 to 10.0.5.40; ping 10.0.5.40 → Destination Host Unreachable.",
+    "systemctl": "lmgrd-cad.service: active (running), listening on all addresses.",
+    "change": "\"Nothing changed. It's been on .40 for months.\""
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The fixed address was only added at runtime with 'ip addr add' and never written to netplan. After the reboot the VM came up with just its DHCP lease, 10.0.5.143, while DNS and every client still point at 10.0.5.40.",
+   "lesson": "'ip addr' changes are lost at reboot. Put static addresses in the persistent config (netplan, nmcli, ifcfg, interfaces) and test with a reboot. 'dynamic' and valid_lft in 'ip a' tell you an address came from DHCP.",
+   "topics": [
+    "Networking",
+    "IP addressing",
+    "Netplan"
+   ],
+   "near": {
+    "dns_resolver": "DNS answers correctly: .40 is the address everyone expects. Why doesn't the server have it?",
+    "lxc_duplicate_ip": "Nobody else answers on .40: the address is simply unused now."
+   }
+  },
+  {
+   "dx": "static_ip_wrong",
+   "from": "Storage admin",
+   "subj": "NFS on hv-store5 crawling through the core firewall",
+   "body": "New compute host hv-store5 mounts the NFS datastore on our dedicated storage network, but throughput is terrible and the core firewall team says they see our NFS traffic passing through them, which shouldn't happen at all.",
+   "c": {
+    "ip": "ip -4 a\n  ens18 (mgmt):    10.0.5.33/24\n  ens19 (storage): 10.20.0.45/24\nip route get 10.20.2.10\n10.20.2.10 via 10.0.5.1 dev ens18 src 10.0.5.33 uid 0\n    cache",
+    "history": "Storage network per IPAM: 10.20.0.0/22 (10.20.0.0-10.20.3.255), no gateway. NFS server: 10.20.2.10.\nnmcli con show storage → ipv4.addresses: 10.20.0.45/24\nOther hosts: hv-store1..4 use 10.20.0.x/22.",
+    "fw": "Core firewall logs (from the network team): NFS 2049/tcp sessions from 10.0.5.33 to 10.20.2.10, routed in from the management VLAN.",
+    "proc": "Load low; nfsiostat shows high RTT (40 ms) on the mount."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The storage NIC was configured with /24 instead of the network's /22, so 10.20.2.10 doesn't look local. The kernel sends NFS traffic out of the management NIC via the default gateway and through the core firewall instead of directly on the storage network.",
+   "lesson": "'ip route get <dest>' shows exactly which interface and source the kernel will use. On multi-homed hosts, a too-small mask on a gatewayless network silently sends traffic out the default route instead.",
+   "topics": [
+    "Networking",
+    "Storage",
+    "IP addressing"
+   ],
+   "near": {
+    "nfs_hang": "The mount works, just over the wrong path. Which interface is it using?"
+   }
+  },
+  {
+   "dx": "pg_hba_reject",
+   "from": "Kevin, developer",
+   "subj": "Local DB connection broke after a 'cleanup' of the auth file",
+   "body": "Our app connects to the database on the same server as 'localhost'. After a colleague tidied up the access rules file and reloaded, the app can't connect any more, but connecting with -h 127.0.0.1 from psql works fine.",
+   "c": {
+    "error": "psql -h localhost -U app appdb\npsql: error: connection to server at \"localhost\" (::1), port 5432 failed: FATAL:  no pg_hba.conf entry for host \"::1\", user \"app\", database \"appdb\", SSL off",
+    "history": "pg_hba.conf diff (yesterday):\n host    all   all   127.0.0.1/32   scram-sha-256\n-host    all   all   ::1/128        scram-sha-256\n(removed as 'we don't use IPv6')",
+    "dig": "getent ahosts localhost → ::1 first, then 127.0.0.1 (/etc/hosts has both).",
+    "ss": "postgres listening on 127.0.0.1:5432 and [::1]:5432 (listen_addresses = 'localhost').",
+    "perms": "psql -h 127.0.0.1 -U app appdb → connects fine."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "'localhost' resolves to the IPv6 loopback ::1 first, and PostgreSQL listens there. The cleanup removed the ::1/128 line from pg_hba.conf, so connections arriving over IPv6 loopback match no rule.",
+   "lesson": "Even 'IPv4-only' hosts use IPv6 loopback: 'localhost' often means ::1. Keep the ::1/128 line, or connect explicitly to 127.0.0.1. The pg_hba error always shows the address the server actually saw.",
+   "topics": [
+    "PostgreSQL",
+    "IPv6"
+   ],
+   "near": {
+    "ipv6_broken": "IPv6 loopback works fine; the server just has no rule allowing it."
+   }
+  },
+  {
+   "dx": "pg_hba_reject",
+   "from": "BI team",
+   "subj": "Old reporting tool lost access to the warehouse DB",
+   "body": "Since the DB team's security hardening on Monday, our old reporting tool can't connect to the warehouse any more. Grafana and the ETL jobs, which hit the same server, still work. Same username and password as always.",
+   "c": {
+    "error": "Report server log: FATAL:  no pg_hba.conf entry for host \"10.0.8.30\", user \"report\", database \"dwh\", SSL off",
+    "history": "pg_hba.conf diff (Monday's hardening):\n-host     dwh  all  10.0.8.0/24  scram-sha-256\n+hostssl  dwh  all  10.0.8.0/24  scram-sha-256\nReporting tool's connection string: ...?sslmode=disable (set years ago 'because of certificate warnings').",
+    "journal": "dwh01 postgres log: connections from Grafana (10.0.8.21) and ETL (10.0.8.40) logged with 'SSL enabled (protocol=TLSv1.3...)'.",
+    "ss": "postgres listening on 0.0.0.0:5432, ssl = on.",
+    "fw": "5432/tcp allowed from 10.0.8.0/24."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "The hardening changed the rule to 'hostssl', which only matches TLS connections. The old tool explicitly disables SSL, so its plain connection matches no line. The clients that negotiate TLS still match.",
+   "lesson": "In pg_hba, 'host' matches any TCP connection, 'hostssl' only TLS and 'hostnossl' only plain ones. 'SSL off' at the end of the error is the hint. Fix the client (sslmode=require or verify-full) rather than weakening the rule.",
+   "topics": [
+    "PostgreSQL",
+    "TLS"
+   ],
+   "near": {
+    "lxc_pg_bad_password": "The password was never checked. Look at the last words of the error."
+   }
+  },
+  {
+   "dx": "ssh_wrong_key",
+   "from": "Jan, developer",
+   "subj": "git push says the project doesn't exist",
+   "body": "I can see and browse infra/ansible in the GitLab web UI and I'm a maintainer there. But git pull/push over SSH says the project can't be found. My colleague clones it fine.",
+   "c": {
+    "error": "git push\nERROR: The project you were looking for could not be found or you don't have permission to view it.\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",
+    "history": "ssh -T git@git.corp.example → Welcome to GitLab, @jan-contractor!\n(Jan's current account is @jan.novak; @jan-contractor is his old account from his contractor days)\nssh-add -l → 1) SSH key registered to @jan-contractor, 2) SSH key registered to @jan.novak",
+    "perms": "GitLab: @jan.novak is Maintainer on infra/ansible. @jan-contractor has no access since his contract ended.",
+    "dig": "git.corp.example resolves fine."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "GitLab identifies the user by whichever SSH key authenticates first. Jan's agent offers his old contractor key first, which logs him in as @jan-contractor, an account with no access, so GitLab says the project doesn't exist.",
+   "lesson": "With git hosting, the key decides who you are. 'ssh -T git@host' shows which account a key maps to. Pin the right key per host in ~/.ssh/config (IdentityFile + IdentitiesOnly yes) and remove old keys from the agent and the server.",
+   "topics": [
+    "SSH",
+    "Git"
+   ],
+   "near": {
+    "ssh_key_missing": "Authentication succeeded: just as the wrong user. Which key got in?"
+   }
+  },
+  {
+   "dx": "ssh_wrong_key",
+   "from": "Eva, new sysadmin",
+   "subj": "Permission denied (publickey) on every server but my key is installed",
+   "body": "First week here. The team installed my public key on all servers and I set up my SSH config like the wiki says. Every login fails with Permission denied (publickey). A colleague checked and my key is in authorized_keys everywhere.",
+   "c": {
+    "error": "ssh -v app01 (excerpt):\ndebug1: /home/eva/.ssh/config line 3: Applying options for *.corp.example\ndebug1: identity file /home/eva/.ssh/id_ed25519_wrk type -1\ndebug1: Will attempt key: /home/eva/.ssh/id_ed25519_wrk  explicit\ndebug1: Trying private key: /home/eva/.ssh/id_ed25519_wrk\nno such identity: /home/eva/.ssh/id_ed25519_wrk: No such file or directory\ndebug1: No more authentication methods to try.\neva@app01.corp.example: Permission denied (publickey).",
+    "history": "~/.ssh/config:\nHost *.corp.example\n    IdentityFile ~/.ssh/id_ed25519_wrk\n    IdentitiesOnly yes\nls ~/.ssh → config, id_ed25519_work, id_ed25519_work.pub, known_hosts",
+    "perms": "~/.ssh 700, id_ed25519_work 600. On app01: authorized_keys 600 with id_ed25519_work.pub.",
+    "journal": "app01 sshd: Connection closed by authenticating user eva 10.0.9.51 port 50312 [preauth]"
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "The SSH config points at ~/.ssh/id_ed25519_wrk, but the key file is id_ed25519_work. With IdentitiesOnly set, ssh offers only the missing file, so no key is offered at all.",
+   "lesson": "In 'ssh -v', 'type -1' and 'no such identity' mean the configured key file doesn't exist. Check IdentityFile paths character by character; 'ssh -G host | grep identityfile' shows the effective setting.",
+   "topics": [
+    "SSH"
+   ],
+   "near": {
+    "ssh_perms": "Permissions on both ends are correct. Which file does the client try to read?"
+   }
+  },
+  {
+   "dx": "cpu_runaway",
+   "from": "Security analytics",
+   "subj": "Log pipeline hours behind, yet the box looks idle",
+   "body": "Our log enrichment box logproc02 (16 cores) is four hours behind. The overview dashboard shows it at about 6% usage, so we assumed it's the upstream feed. Upstream says they're sending normally.",
+   "c": {
+    "proc": "top - 11:20:41 up 12 days, load average: 1.02, 1.01, 1.00\n%Cpu(s):  6.3 us,  0.1 sy,  0.0 ni, 93.6 id,  0.0 wa,  0.0 st\n    PID USER   PR NI   VIRT   RES  SHR S  %CPU %MEM     TIME+ COMMAND\n   5022 enrich 20  0 312004 88120 9400 R 100.0  0.5 241:18.6 python3\n(the enricher is single-threaded: one core at 100%, 15 idle)",
+    "journal": "py-spy dump --pid 5022 (excerpt):\n  match (re/__init__.py)\n  classify (enrich/rules.py:88)  pattern: r'^(\\w+\\s?)*:\\s'\n  line: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...' (12 KB line with no colon)",
+    "history": "rules.py changed 6 hours ago: new rule with nested quantifier (\\w+\\s?)*. Queue depth started growing right after the deploy.",
+    "df": "Disks fine, iowait 0.",
+    "others": "\"Upstream volume is normal: about 3,000 events/s.\""
+   },
+   "key": [
+    "proc",
+    "journal"
+   ],
+   "why": "A new regex with nested quantifiers backtracks catastrophically on long lines without a colon, so the single-threaded enricher spends hours on one core per bad line. The machine-wide average looks idle because only one of 16 cores is busy.",
+   "lesson": "Averages hide single-thread saturation: look at per-process %CPU (100% = one full core) or per-core views (press 1 in top). Avoid nested quantifiers like (a+)* in regexes and cap input line length.",
+   "topics": [
+    "Processes",
+    "Performance"
+   ],
+   "near": {
+    "lxc_cpu_steal": "st is 0.0 and the box is mostly idle. One process is very busy though."
+   }
+  },
+  {
+   "dx": "oom",
+   "from": "Ticketing app owner",
+   "subj": "Helpdesk app goes down at about 02:10 every night",
+   "body": "Our helpdesk app (Java) on help01 has been found dead every morning this week, with the service restarting at around 02:10. During the day it's rock solid. The app team swears there's no leak.",
+   "c": {
+    "dmesg": "02:09:58 restic invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=0\n02:09:58 Out of memory: Killed process 1311 (java) total-vm:5102204kB, anon-rss:2412004kB, file-rss:0kB, shmem-rss:0kB, UID:998 pgtables:6020kB oom_score_adj:0",
+    "history": "Monday: new backup with restic started at 02:00 via systemd timer (restic-backup.timer). Repository: ~3 million small files.\nVM: 4 GB RAM, no swap. java -Xmx2g.",
+    "proc": "During a test run at 14:00: restic RSS climbs to 1.7 GB while indexing; java RSS 2.3 GB; available drops to ~60 MB.",
+    "systemctl": "helpdesk.service: Main process exited, code=killed, status=9/KILL ... Scheduled restart job, restart counter is at 1."
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The new nightly backup needs about 1.7 GB on a 4 GB VM that already gives Java 2.4 GB. Memory runs out and the kernel OOM killer picks the biggest process, which is Java, not restic, the one that triggered it ('restic invoked oom-killer').",
+   "lesson": "The OOM killer kills the largest/highest-scoring process, not necessarily the one that caused the shortage. Read the 'X invoked oom-killer' line. Fix by adding memory or swap, limiting the backup (MemoryMax= on its unit), or protecting key services with OOMScoreAdjust=.",
+   "topics": [
+    "Memory",
+    "Backups"
+   ],
+   "near": {
+    "lxd_mem_leak": "The app's memory is stable all day. Look at what else runs at 02:00."
+   }
+  },
+  {
+   "dx": "port_in_use",
+   "from": "Platform team",
+   "subj": "Metrics sidecar fails to start now and then after deploys",
+   "body": "About one deploy in twenty on the api-* nodes, the metrics sidecar fails to come up and we have to restart it a few minutes later, then it works. Always on a different node. The API itself starts fine.",
+   "c": {
+    "journal": "metrics-sidecar[7712]: listen tcp 0.0.0.0:40100: bind: address already in use\nsystemd[1]: metrics-sidecar.service: Failed with result 'exit-code'.",
+    "ss": "ss -tanp | grep ':40100 '\nESTAB 0 0 10.0.4.12:40100 10.0.4.20:5432 users:((\"api-worker\",pid=7690,fd=41))",
+    "history": "sysctl net.ipv4.ip_local_port_range → 32768\t60999\nnet.ipv4.ip_local_reserved_ports → (empty)\nThe API opens ~200 outgoing DB connections at startup, just before the sidecar starts.",
+    "fw": "Not involved: the failure is a local bind.",
+    "proc": "No leftover sidecar process; nothing else is listening on 40100."
+   },
+   "key": [
+    "journal",
+    "ss",
+    "history"
+   ],
+   "why": "The sidecar's fixed listening address 40100 lies inside the ephemeral range the kernel uses for outgoing connections. When the API opens its burst of DB connections first, one of them sometimes gets local port 40100, and the sidecar can't bind until that connection closes.",
+   "lesson": "Don't run servers on ports inside net.ipv4.ip_local_port_range, or reserve them with net.ipv4.ip_local_reserved_ports. An intermittent EADDRINUSE where ss shows an ESTAB outgoing connection on that number is the giveaway.",
+   "topics": [
+    "Networking",
+    "Kernel tuning"
+   ],
+   "near": {
+    "conntrack_full": "No packets are being dropped; one local socket simply took the number first."
+   }
+  }
+ ]
+}
