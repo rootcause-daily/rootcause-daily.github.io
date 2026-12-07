@@ -127,3 +127,16 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - SELinux: AVC format real, values invented; fresh filesystem shows unlabeled_t until relabel (assumed);
   RHEL postgresql check script reports unreadable data dir as "missing or empty" (assumed).
 - Apache AH00035 alongside SELinux denial in the /srv web-root ticket (assumed pairing).
+
+## Linux (linux-a, turn 1: 38 tickets)
+- sudo 1.8 parse-error format (">>> /etc/sudoers: syntax error near line N <<<", "unable to initialize policy plugin");
+  cases placed on CentOS 7 / Ubuntu 20.04 (sudo 1.9 may print path:line:col).
+- sudoers: lowercase Cmnd_Alias name treated as syntax error (aliases must be UPPERCASE).
+- sshd: "Failed publickey for ..." assumed only at LogLevel VERBOSE.
+- From memory: NVMe smartctl fields, Critical Warning 0x05, "I/O Cmd(0x2) ... (sct 0x2 / sc 0x81) DNR"; XFS
+  "Metadata corruption detected at xfs_dir3_block_read_verify"; ext4 "ext4_check_descriptors: Checksum for group 0 failed";
+  Ubuntu "The root filesystem on /dev/sda2 requires a manual fsck"; pam_google_authenticator "Invalid verification code";
+  rsync "[sender] read errors mapping ...: Input/output error (5)".
+- Pack has no SMART/iostat/docker action: smartctl shown under "Package & shell history", iostat under "df" (reads oddly).
+  Consider adding a hardware/disk-health action in a future pack revision (defaults must not contradict existing cases).
+- Masked systemd-resolved dns_resolver case: lxb_unit_masked is a "near", not accepted. Confirm.

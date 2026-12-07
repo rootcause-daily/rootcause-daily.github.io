@@ -1,0 +1,563 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxa_noexec_mount": {
+   "name": "Filesystem mounted noexec",
+   "cat": "fs",
+   "aka": [
+    "noexec",
+    "mount options",
+    "script",
+    "permission denied",
+    "/tmp"
+   ]
+  },
+  "lxa_sata_link": {
+   "name": "Bad SATA/SAS cable or link (CRC errors)",
+   "cat": "fs",
+   "aka": [
+    "sata",
+    "cable",
+    "link reset",
+    "crc",
+    "udma_crc_error_count",
+    "failed command"
+   ]
+  },
+  "lxa_dns_search": {
+   "name": "Wrong DNS search domain",
+   "cat": "net",
+   "aka": [
+    "dns",
+    "search domain",
+    "short name",
+    "fqdn",
+    "resolv.conf"
+   ]
+  },
+  "lxa_tz_wrong": {
+   "name": "System time zone set wrong",
+   "cat": "cfg",
+   "aka": [
+    "timezone",
+    "time zone",
+    "timedatectl",
+    "utc",
+    "localtime",
+    "clock"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "fsck_needed",
+   "from": "Hosting customer",
+   "subj": "VPS stuck at an '(initramfs)' prompt after provider maintenance",
+   "body": "Our provider had a storage incident overnight and rebooted all VMs. Ours (Ubuntu 22.04) never came up; the web console shows a BusyBox prompt that says (initramfs). The other VM on the same plan boots fine.",
+   "c": {
+    "error": "Console:\n/dev/sda2 contains a file system with errors, check forced.\nInode 2622305 extent tree (at level 1) could be shorter.  IGNORED.\n/dev/sda2: UNEXPECTED INCONSISTENCY; RUN fsck MANUALLY.\n\t(i.e., without -a or -p options)\nfsck exited with status code 4\nThe root filesystem on /dev/sda2 requires a manual fsck\n\nBusyBox v1.30.1 (Ubuntu 1:1.30.1-7ubuntu5) built-in shell (ash)\n(initramfs)",
+    "change": "\"Provider status page: 'storage backend lost power, all guests were hard-reset'.\"",
+    "dmesg": "From the initramfs shell: sda and its partitions are detected; no ATA/SCSI errors logged.",
+    "history": "GRUB menu appeared normally and the kernel loaded."
+   },
+   "key": [
+    "error"
+   ],
+   "why": "The hard reset left the root ext4 filesystem inconsistent. The initramfs ran the automatic check, which found problems it may not fix without a human, so it stopped before mounting root and dropped to the BusyBox shell.",
+   "lesson": "'(initramfs)' plus 'requires a manual fsck' = run 'fsck -y /dev/sda2' from that prompt (root is not mounted yet), then 'exit' or reboot. If the disk is not found at all, that's a different problem (drivers/UUID).",
+   "topics": [
+    "Boot",
+    "Filesystems"
+   ],
+   "near": {
+    "lxd_initramfs": "The initramfs found and checked /dev/sda2, so the drivers are fine. Read why it stopped.",
+    "grub_broken": "GRUB and the kernel loaded normally. The stop happened later, at the root filesystem."
+   }
+  },
+  {
+   "dx": "fsck_needed",
+   "from": "Office manager, small branch",
+   "subj": "Backup drive won't mount any more",
+   "body": "We swap two USB backup drives every Friday. Drive B now gives a long error when the server tries to mount it. Drive A still works. Last week someone pulled drive B out while the light was still flashing.",
+   "c": {
+    "error": "\"mount: /mnt/usbbackup: wrong fs type, bad option, bad superblock on /dev/sdd1, missing codepage or helper program, or other error.\"",
+    "dmesg": "usb 2-1: new SuperSpeed USB device number 4 using xhci_hcd\nsd 6:0:0:0: [sdd] 7814037167 512-byte logical blocks: (4.00 TB/3.64 TiB)\nEXT4-fs (sdd1): ext4_check_descriptors: Checksum for group 0 failed (40210!=11520)\nEXT4-fs (sdd1): group descriptors corrupted!",
+    "history": "smartctl -H -A /dev/sdd: SMART overall-health self-assessment test result: PASSED. Reallocated_Sector_Ct 0, Current_Pending_Sector 0, UDMA_CRC_Error_Count 0.",
+    "others": "\"Drive A mounts and backs up fine on the same USB port.\""
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The drive was unplugged in the middle of a write, so ext4's group descriptor metadata no longer matches its checksum and the kernel refuses to mount it. The hardware itself looks healthy.",
+   "lesson": "'bad superblock' / 'group descriptors corrupted' on a healthy disk = metadata damage: 'e2fsck -f /dev/sdd1' (if the main superblock is bad, 'e2fsck -b 32768'). Always unmount (or 'eject') before pulling a USB drive.",
+   "topics": [
+    "Filesystems",
+    "Backup"
+   ],
+   "near": {
+    "failing_disk": "SMART counters are all zero and drive A works on the same port. The damage is in the filesystem, not the disk."
+   }
+  },
+  {
+   "dx": "clock_wrong",
+   "from": "Firmware developer",
+   "subj": "make keeps rebuilding everything on build07",
+   "body": "On build07 every 'make' recompiles the whole tree (40 minutes), and sometimes my edits aren't picked up at all. Same repo on build06 behaves normally. The repo lives in my NFS home on both.",
+   "c": {
+    "error": "\"make: Warning: File 'src/parser.o' has modification time 3.6e+02 s in the future\n...\nmake: warning:  Clock skew detected.  Your build may be incomplete.\"",
+    "systemctl": "build07: chronyd.service: inactive (dead), disabled.\ntimedatectl: Time zone: UTC (UTC, +0000); System clock synchronized: no; NTP service: inactive",
+    "others": "\"date on build07: 14:01:52 UTC. date on the NFS server and build06: 14:07:55 UTC.\"",
+    "history": "dnf history (Oct 28): 'remove chrony-legacy-config' ... chronyd disabled by the cleanup.",
+    "df": "NFS home mounted fine, 40% used."
+   },
+   "key": [
+    "error",
+    "systemctl",
+    "others"
+   ],
+   "why": "build07's clock is six minutes behind the NFS server, which stamps file modification times with its own clock. Freshly written objects look 'in the future' to make on build07, so its up-to-date checks go wrong.",
+   "lesson": "make's 'Clock skew detected' = the build host and the file server disagree on time. All machines sharing files need NTP running ('timedatectl', 'chronyc tracking'). Time zones don't matter here; UTC timestamps do.",
+   "topics": [
+    "Time",
+    "Build tools"
+   ],
+   "near": {
+    "lxa_tz_wrong": "Both hosts are set to UTC. The clocks themselves differ by six minutes."
+   }
+  },
+  {
+   "dx": "clock_wrong",
+   "from": "Several engineers",
+   "subj": "Authenticator codes rejected on the bastion",
+   "body": "Since yesterday the 6-digit code from our authenticator app is rejected on bastion02 about 9 times out of 10. Password is accepted, then 'Verification code:' fails. bastion01 accepts the same codes.",
+   "c": {
+    "journal": "sshd(pam_google_authenticator)[22104]: Invalid verification code for alice\nsshd[22104]: error: PAM: Authentication failure for alice from 10.9.0.41",
+    "systemctl": "timedatectl on bastion02:\n               Local time: Wed 2026-11-25 10:16:09 UTC\n           Universal time: Wed 2026-11-25 10:16:09 UTC\nSystem clock synchronized: no\n              NTP service: inactive",
+    "change": "\"bastion02 was migrated to the new virtualisation cluster on Monday.\" The old cluster pushed host time into guests; the new one doesn't, and timesyncd is disabled in the image.",
+    "others": "\"Reference clock and bastion01 say 10:12:31.\"",
+    "history": "No changes to /etc/pam.d/sshd or ~/.google_authenticator files."
+   },
+   "key": [
+    "journal",
+    "systemctl",
+    "others"
+   ],
+   "why": "TOTP codes are derived from the current time in 30-second steps. bastion02 is about 3.5 minutes fast with no time sync, so it expects a different code than the phone shows (the default window only tolerates small drift).",
+   "lesson": "One-time codes (TOTP) and Kerberos are the first things to break when a clock drifts. After a VM migration, check 'timedatectl' and make sure the guest runs its own NTP client.",
+   "topics": [
+    "Time",
+    "Authentication"
+   ]
+  },
+  {
+   "dx": "script_not_exec",
+   "from": "Monitoring team",
+   "subj": "metrics-push.service dies right away after the template change",
+   "body": "We regenerated /usr/local/bin/metrics-push from our new Jinja template. The unit now fails instantly every time. It's chmod 755 and 'bash /usr/local/bin/metrics-push' works perfectly.",
+   "c": {
+    "systemctl": "× metrics-push.service - Push node metrics\n     Active: failed (Result: exit-code)\n    Process: 7123 ExecStart=/usr/local/bin/metrics-push (code=exited, status=203/EXEC)",
+    "journal": "(rics-push)[7123]: metrics-push.service: Failed to execute /usr/local/bin/metrics-push: Exec format error\n(rics-push)[7123]: metrics-push.service: Failed at step EXEC spawning /usr/local/bin/metrics-push: Exec format error",
+    "perms": "-rwxr-xr-x 1 root root 1288 Nov 20 /usr/local/bin/metrics-push\nhead -3 metrics-push | cat -A\n$\n#!/bin/bash$\n# managed by ansible$\nfile metrics-push → ASCII text",
+    "selinux": "No AVC denials."
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "The template now emits an empty first line, so '#!' is no longer the first two bytes of the file. The kernel doesn't recognise the file as a script and execve() fails with 'Exec format error'. bash works because it is told explicitly to read the file.",
+   "lesson": "The shebang must be the very first bytes of the file: no blank line, space or BOM before '#!'. 'Exec format error' on a script = missing/invalid shebang. 'file' should say '... shell script', not 'ASCII text'.",
+   "topics": [
+    "systemd",
+    "Shell scripting"
+   ],
+   "near": {
+    "crlf": "cat -A shows plain '$' line ends, no '^M'. Look at the first line."
+   }
+  },
+  {
+   "dx": "failing_disk",
+   "from": "DBA team",
+   "subj": "db04 freezes for 30 seconds at random",
+   "body": "Several times a day every query on db04 stalls for about 30 seconds, then everything continues. Our query stats show nothing special at those moments. Load is light.",
+   "c": {
+    "dmesg": "nvme nvme0: I/O 412 QID 6 timeout, aborting\nnvme nvme0: Abort status: 0x0\nnvme0n1: I/O Cmd(0x2) @ LBA 913842176, 256 blocks, I/O Error (sct 0x2 / sc 0x81) DNR\ncritical medium error, dev nvme0n1, sector 913842176 op 0x0:(READ) flags 0x80700 phys_seg 4 prio class 0",
+    "history": "smartctl -a /dev/nvme0 (excerpt)\nCritical Warning:                   0x05\nAvailable Spare:                    3%\nAvailable Spare Threshold:          10%\nPercentage Used:                    114%\nMedia and Data Integrity Errors:    187\nError Information Log Entries:      2,341",
+    "proc": "During a stall: load 9, CPU 92% idle, postgres backends in D state. Throughput near zero.",
+    "df": "iostat during a stall: nvme0n1 r/s 3.0, w/s 0.0, r_await 29870.00, %util 100.0"
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The NVMe drive is worn out (114% of rated endurance, spare below threshold, critical warning set) and has media errors. Commands time out and get aborted, which stalls all I/O for about 30 seconds each time.",
+   "lesson": "Stalls with near-zero throughput but huge await = the device isn't answering, not overloaded. For NVMe check 'smartctl -a' (Critical Warning, Available Spare, Percentage Used, Media Errors) and plan a replacement.",
+   "topics": [
+    "Storage",
+    "Hardware"
+   ],
+   "near": {
+    "io_saturation": "The disk is doing 3 reads per second while waiting 30 s for each. That's a sick device, not a busy one."
+   }
+  },
+  {
+   "dx": "failing_disk",
+   "from": "Photo archive owner",
+   "subj": "Archive sync always stops at the same picture",
+   "body": "The weekly rsync from media01 to the offsite box stops partway with an input/output message, always on IMG_4411.CR2 from 2019. I re-ran it three times. The overall disk check says PASSED, so the disk is fine, right?",
+   "c": {
+    "error": "\"rsync: [sender] read errors mapping \"/srv/media/2019/raw/IMG_4411.CR2\": Input/output error (5)\nERROR: IMG_4411.CR2 failed verification -- update discarded.\"",
+    "history": "smartctl -H /dev/sdb → SMART overall-health self-assessment test result: PASSED\nsmartctl -l selftest /dev/sdb\nNum  Test_Description    Status                  Remaining  LifeTime(hours)  LBA_of_first_error\n# 1  Extended offline    Completed: read failure       90%     41213         1953125",
+    "dmesg": "blk_update_request: critical medium error, dev sdb, sector 1953125 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0\nBuffer I/O error on dev sdb1, logical block 244128, async page read",
+    "proc": "No other processes using sdb during the sync."
+   },
+   "key": [
+    "error",
+    "history",
+    "dmesg"
+   ],
+   "why": "One area of sdb can no longer be read: the kernel logs a medium error at sector 1953125 and the extended self-test stops with a read failure at the same LBA. The overall 'PASSED' only checks the vendor's thresholds.",
+   "lesson": "SMART 'PASSED' is not a clean bill of health: run 'smartctl -t long' and read the self-test log and raw counters. Repeatable I/O errors on the same file = bad sectors under it. Copy what you can, restore the rest, replace the disk.",
+   "topics": [
+    "Storage",
+    "Backup"
+   ],
+   "near": {
+    "fsck_needed": "An fsck can't read a sector that the drive itself can't read. Look at the self-test result."
+   }
+  },
+  {
+   "dx": "mounted_ro",
+   "from": "Frontend developer",
+   "subj": "Avatar uploads return 500 since the compose cleanup",
+   "body": "Profile picture uploads in the staging app return HTTP 500 since Ops tidied up docker-compose.yml yesterday. Everything else on staging works. The host folder /srv/uploads is group-writable, I checked.",
+   "c": {
+    "journal": "docker logs app: Error: EROFS: read-only file system, open '/data/uploads/u_4410.png'",
+    "history": "git diff docker-compose.yml (service app):\n-      - /srv/uploads:/data/uploads\n+      - /srv/uploads:/data/uploads:ro\n(same line style as the nginx service, which only serves the files)",
+    "perms": "Host: drwxrwxr-x 1000 1000 /srv/uploads. Container runs as uid 1000.",
+    "df": "Host: /srv on /dev/sdb1 ext4 rw. Disk 34% used. No errors in dmesg."
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "During the cleanup the app's bind mount got the ':ro' flag copied from the nginx service. The host filesystem is writable, but inside the container /data/uploads is a read-only mount.",
+   "lesson": "EROFS inside a container with a writable host = check the volume flags ('docker inspect' Mounts → RW: false, or ':ro' in compose). Only the services that serve files should get :ro; the one that writes them needs rw.",
+   "topics": [
+    "Containers",
+    "Filesystems"
+   ],
+   "near": {
+    "wrong_owner": "Ownership matches the container user. The error is 'read-only file system', not 'permission denied'."
+   }
+  },
+  {
+   "dx": "dns_resolver",
+   "from": "Ahmed, middleware",
+   "subj": "dig finds intranet.corp.example but nothing else on mq03 can",
+   "body": "On mq03 'dig intranet.corp.example' returns the right IP, yet ping, curl and our Java app all say the host is unknown. The same commands work on mq02. Did something break after the LDAP client setup yesterday?",
+   "c": {
+    "dig": "dig +short intranet.corp.example → 10.4.0.80\ngetent hosts intranet.corp.example → (no output, exit 2)\nping intranet.corp.example → ping: intranet.corp.example: Name or service not known",
+    "history": "grep ^hosts /etc/nsswitch.conf\nhosts:      files myhostname\n(mq02: 'hosts: files dns myhostname'). File was hand-edited during the LDAP client setup; authselect reports it as modified.",
+    "error": "Java: java.net.UnknownHostException: intranet.corp.example",
+    "ip": "Routes fine. ping 10.4.0.80 → OK.",
+    "perms": "/etc/resolv.conf: nameserver 10.4.0.53 / 10.4.0.54 (same as mq02)."
+   },
+   "key": [
+    "dig",
+    "history"
+   ],
+   "why": "dig talks to the DNS server directly, but normal programs resolve through glibc, which follows /etc/nsswitch.conf. The 'dns' source was dropped from the hosts: line during the LDAP setup, so applications never ask DNS.",
+   "lesson": "dig/nslookup bypass nsswitch; 'getent hosts name' shows what applications actually get. If dig works and getent doesn't, check the 'hosts:' line in /etc/nsswitch.conf (on RHEL, fix it with authselect).",
+   "topics": [
+    "DNS",
+    "Name resolution"
+   ],
+   "near": {
+    "host_unresolvable": "This isn't about the machine's own hostname; it's every name that needs DNS."
+   }
+  },
+  {
+   "dx": "ipv6_broken",
+   "from": "Data science team",
+   "subj": "pip installs on gpu02 take forever since Thursday",
+   "body": "Installing packages on gpu02 now pauses about 15 seconds before each download from our package mirror. A requirements file with 60 packages takes 20 minutes. Downloads themselves are quick once they start.",
+   "c": {
+    "ip": "ip -6 route\n2001:db8:5:1::/64 dev eno1 proto ra metric 100 expires 86372sec pref medium\ndefault via fe80::a62b:b0ff:fe11:2233 dev eno1 proto ra metric 100 expires 1772sec pref medium\nip neigh: fe80::a62b:b0ff:fe11:2233 lladdr a4:2b:b0:11:22:33 router (consumer-grade Wi-Fi router OUI)",
+    "error": "curl -6 -m 20 https://pypi.corp.example/simple/ → curl: (28) Failed to connect to pypi.corp.example port 443 after 15001 ms: Timeout was reached\ncurl -4 https://pypi.corp.example/simple/ → 200 OK in 0.09 s",
+    "change": "\"Someone in the lab plugged a spare Wi-Fi router into the server switch on Thursday to get wireless for a demo.\"",
+    "dig": "pypi.corp.example has A 10.5.0.40 and AAAA 2001:db8:5:0::40. Answers in 1 ms.",
+    "proc": "CPU and memory idle during the pause."
+   },
+   "key": [
+    "ip",
+    "error",
+    "change"
+   ],
+   "why": "The lab router sends IPv6 router advertisements onto the server VLAN. gpu02 auto-configured an IPv6 address and default route through it, but that router doesn't actually route to the mirror, so every connection first tries IPv6 and waits for the 15 s connect timeout before using IPv4.",
+   "lesson": "A default route 'proto ra' via an unexpected router = rogue RA. Fixed delays before each connection with 'curl -4' fast = IPv6 tried first and not routed. Remove the device; on switches enable RA Guard.",
+   "topics": [
+    "Networking",
+    "IPv6"
+   ],
+   "near": {
+    "no_default_route": "There is a default route, too many if anything: one via a router that goes nowhere."
+   }
+  },
+  {
+   "dx": "ipv6_broken",
+   "from": "CI pipeline",
+   "subj": "Every git fetch in CI now starts two minutes late",
+   "body": "Pipeline durations jumped by 2+ minutes per job on all build agents in rack C. The time is spent in the 'checkout' step before any objects come down. Rack A agents are unaffected.",
+   "c": {
+    "error": "ssh -v git@git.corp.example (agent bc-07)\ndebug1: Connecting to git.corp.example [2001:db8:12::30] port 22.\ndebug1: connect to address 2001:db8:12::30 port 22: Connection timed out\ndebug1: Connecting to git.corp.example [10.12.0.30] port 22.\ndebug1: Connection established.",
+    "change": "\"DNS team published AAAA records for the git and artifact servers last Tuesday.\"",
+    "ip": "bc-07: inet6 2001:db8:c0::17/64 (SLAAC) with a default route via fe80::1. traceroute6 2001:db8:12::30 → 1 hop answers, then * * * (rack C uplink has no IPv6 routing configured).\nRack A agents have no global IPv6 address at all.",
+    "fw": "git server: ip6tables/nft allow 22 for 2001:db8::/32. Rack A can't test v6, rack C traffic never arrives."
+   },
+   "key": [
+    "error",
+    "ip",
+    "change"
+   ],
+   "why": "Since the AAAA record was added, ssh on rack C agents tries IPv6 first because they have a global v6 address. The rack C uplink doesn't route IPv6, so each connect waits for the TCP timeout before falling back to IPv4.",
+   "lesson": "A new AAAA record can slow down every client that has IPv6 configured but not working end to end. 'ssh -v' shows which address it tries. Fix the routing, or don't publish AAAA until every client network carries IPv6.",
+   "topics": [
+    "Networking",
+    "IPv6"
+   ],
+   "near": {
+    "fw_block": "The git server's firewall allows the traffic; packets from rack C never reach it because the uplink doesn't route v6."
+   }
+  },
+  {
+   "dx": "no_sudo",
+   "from": "Carlos, new SRE",
+   "subj": "Still refused on log02 even after you added me",
+   "body": "You told me an hour ago that my account on log02 is set up for elevated rights now, but sudo still says I'm not allowed and that it will report me. I've tried it in two terminals. RHEL 9.",
+   "c": {
+    "error": "\"carlos is not in the sudoers file.  This incident will be reported.\"",
+    "perms": "In Carlos' existing SSH session:\n$ id\nuid=1010(carlos) gid=1010(carlos) groups=1010(carlos)\n$ id carlos\nuid=1010(carlos) gid=1010(carlos) groups=1010(carlos),10(wheel)",
+    "history": "getent group wheel → wheel:x:10:mira,joe,carlos\ngrep '^%wheel' /etc/sudoers → %wheel  ALL=(ALL)       ALL",
+    "others": "\"Both terminals are tabs of the same SSH connection I opened this morning.\" (tmux on log02)"
+   },
+   "key": [
+    "perms",
+    "others"
+   ],
+   "why": "The group change is in /etc/group, but a process keeps the group list it got at login. Carlos' shells (inside a tmux session started this morning) still carry the old list without wheel, so sudo refuses him.",
+   "lesson": "Group membership is read at login: after 'usermod -aG', the user must log out and in again (and restart tmux/screen) or use 'newgrp'. Compare 'id' (this session) with 'id user' (what's configured).",
+   "topics": [
+    "User management",
+    "sudo"
+   ]
+  },
+  {
+   "dx": "ssh_key_missing",
+   "from": "Nina, contractor",
+   "subj": "My SSH access to the staging boxes disappeared overnight",
+   "body": "On Tuesday Ops gave me access to stg-web01..03 and it worked all day. Wednesday morning: Permission denied (publickey) on all three. I haven't changed anything on my laptop.",
+   "c": {
+    "journal": "sshd[1182]: Failed publickey for nina from 10.0.8.44 port 55102 ssh2: ED25519 SHA256:Wm4kQ0vYbE7cR2uTnL9sHa1xPfZ6dJ3oGiK8qMwBy5c\n(LogLevel VERBOSE)",
+    "perms": "ls -l ~nina/.ssh/authorized_keys → -rw------- nina nina 98 Nov 25 03:00\nIt holds one key, comment 'nina-old-2023'. The ED25519 key from Tuesday is not in it.",
+    "history": "Ansible control node log, Nov 25 03:00: TASK [users : authorized keys] changed: stg-web01, stg-web02, stg-web03\nrole vars: exclusive: true; key source: users.yml (still lists Nina's 2023 key only).",
+    "change": "\"Ops pasted my key into the file by hand on Tuesday.\"",
+    "error": "ssh -v shows the client offering /Users/nina/.ssh/id_ed25519 (SHA256:Wm4kQ0...)."
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "The key was added by hand, but the nightly Ansible run manages authorized_keys with exclusive: true and rewrote the file from users.yml, which still had only Nina's old key. Her current key is simply not there any more.",
+   "lesson": "If a host is managed by config management, add keys in the source of truth (users.yml/Puppet/IdM), not on the box: hand edits are reverted on the next run. The file's mtime at the run time is the giveaway.",
+   "topics": [
+    "SSH",
+    "Configuration management"
+   ],
+   "near": {
+    "ssh_wrong_key": "Her laptop offers the same key that worked on Tuesday. The server side changed."
+   }
+  },
+  {
+   "dx": "ssh_key_missing",
+   "from": "Junior admin",
+   "subj": "Password prompt keeps coming back on web21 for my new account",
+   "body": "I set up a key for my new 'ops2' account on web21 like the wiki says, but ssh still asks for my password every time. Key login works for the same key on web20, which someone else set up.",
+   "c": {
+    "perms": "ls -la /home/ops2/.ssh\ndrwx------. 2 ops2 ops2  32 Nov 26 09:14 .\n-rw-------. 1 ops2 ops2 103 Nov 26 09:14 authorized_key",
+    "history": "sshd -T | grep -i authorizedkeysfile → authorizedkeysfile .ssh/authorized_keys\nShell history: 'vi ~/.ssh/authorized_key'",
+    "journal": "sshd[4410]: Accepted password for ops2 from 10.1.1.20 port 61822 ssh2",
+    "selinux": "ls -Z shows ssh_home_t on .ssh; no AVC denials.",
+    "error": "ssh -v: Offering public key: ... ED25519 SHA256:3fJq... / Authentications that can continue: publickey,password"
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "The key was saved to ~/.ssh/authorized_key (no trailing 's'). sshd only reads .ssh/authorized_keys, so for sshd the account has no keys at all and falls back to the password.",
+   "lesson": "sshd reads exactly the file(s) in AuthorizedKeysFile ('sshd -T' shows the effective value). 'ssh-copy-id' avoids typos, modes and ownership mistakes in one go.",
+   "topics": [
+    "SSH"
+   ],
+   "near": {
+    "ssh_perms": "Modes are 700/600 and SELinux labels are right. Read the filename carefully.",
+    "sshd_no_pubkey": "The server does offer publickey ('can continue: publickey,password'). It just has no key for this user."
+   }
+  },
+  {
+   "dx": "sudoers_syntax",
+   "from": "Monitoring team",
+   "subj": "All RAID checks on app servers went UNKNOWN, and sudo is dead",
+   "body": "Since this morning's agent rollout, every Nagios check that uses sudo on the Ubuntu 20.04 app servers reports UNKNOWN. When I log in to look, my own sudo doesn't work either.",
+   "c": {
+    "error": "\">>> /etc/sudoers.d/50-monitoring: syntax error near line 1 <<<\nsudo: parse error in /etc/sudoers.d/50-monitoring near line 1\nsudo: no valid sudoers sources found, quitting\nsudo: unable to initialize policy plugin\"",
+    "history": "cat /etc/sudoers.d/50-monitoring (written by the rollout script with 'cat > ... <<EOF')\nCmnd_Alias nagios_checks = /usr/lib/nagios/plugins/check_raid, /usr/lib/nagios/plugins/check_smart\nnagios ALL=(root) NOPASSWD: nagios_checks",
+    "perms": "-r--r----- root root /etc/sudoers.d/50-monitoring (mode is fine)",
+    "others": "\"Every server that got the new agent today. Servers without it are fine.\""
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "sudoers alias names must be UPPERCASE (letters, digits, underscore). 'nagios_checks' is not a valid alias name, so the drop-in doesn't parse, and a parse error anywhere makes sudo refuse to run for everyone.",
+   "lesson": "Validate every sudoers change before installing it: 'visudo -cf /tmp/newfile' (Ansible: validate: 'visudo -cf %s'). Aliases are UPPER_CASE. One bad file in /etc/sudoers.d breaks sudo for the whole host.",
+   "topics": [
+    "sudo",
+    "Automation"
+   ],
+   "near": {
+    "no_sudo": "Nobody can sudo, not just the nagios user. sudo stopped before checking any user."
+   }
+  },
+  {
+   "dx": "io_saturation",
+   "from": "API product owner",
+   "subj": "Partner API latency tripled since the incident last week",
+   "body": "p95 latency on api03 went from 120 ms to 400+ ms after last week's incident and never came back. CPU graphs look lower than usual, which makes no sense to me.",
+   "c": {
+    "proc": "top: load average 11.3. %Cpu(s): 7.0 us, 3.1 sy, 49.8 id, 39.6 wa\niotop -o: java (PID 2210) DISK WRITE 162.70 M/s",
+    "df": "/var/log/api: 71% used, growing ~480 GB/day. Same disk (sda) as the local cache DB.\niostat: sda w/s 3900, w_await 64 ms, %util 99.8",
+    "change": "\"We set the log level to DEBUG during the incident to see the request bodies.\"",
+    "history": "log4j2.xml: <Root level=\"debug\"> (modified Nov 19)",
+    "dmesg": "No disk errors."
+   },
+   "key": [
+    "proc",
+    "df",
+    "change"
+   ],
+   "why": "The DEBUG log level left on after the incident makes the API write ~160 MB/s of logs to the same disk as its cache database. The disk is saturated, so every request waits on I/O even though the CPU is idle.",
+   "lesson": "Low CPU + high load + high 'wa' = processes are waiting for the disk. 'iotop' shows who's writing. Always revert debug logging after an incident, and keep logs on a separate volume from data.",
+   "topics": [
+    "Performance",
+    "Logging"
+   ],
+   "near": {
+    "disk_full": "It's at 71%, not full. The problem now is how fast it's being written to."
+   }
+  },
+  {
+   "dx": "crond_stopped",
+   "from": "Backend developer",
+   "subj": "Cleanup job in our container never fires",
+   "body": "We added a crontab line to the app image to delete expired sessions every 10 minutes. The image builds, 'crontab -l' inside the container shows the line, but the sessions table just keeps growing.",
+   "c": {
+    "proc": "docker exec app ps -e\n  PID TTY          TIME CMD\n    1 ?        00:04:12 node\n   41 pts/0    00:00:00 ps",
+    "history": "Dockerfile:\nRUN apt-get install -y cron && crontab /app/cleanup.cron\nENTRYPOINT [\"node\", \"server.js\"]",
+    "perms": "-rwxr-xr-x /app/bin/cleanup.sh with #!/bin/sh. Runs fine via 'docker exec app /app/bin/cleanup.sh'.",
+    "journal": "No cron output in the container logs at all, ever."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "Installing cron and a crontab doesn't start the daemon. A container only runs its entrypoint (node here); there is no init system, so no cron daemon ever runs to read the crontab.",
+   "lesson": "A crontab is just a file: something must run cron/crond to act on it. In containers, run the job from the orchestrator (Kubernetes CronJob, host timer) or run a scheduler process explicitly. Check 'ps' for the daemon first.",
+   "topics": [
+    "Containers",
+    "Cron"
+   ],
+   "near": {
+    "cron_path": "That would show the job running and failing. Here nothing ever runs it."
+   }
+  },
+  {
+   "dx": "crond_stopped",
+   "from": "Storage alert",
+   "subj": "/var at 91% on erp01 and climbing",
+   "body": "Disk alert: /var on erp01 is 91% and growing about 2% a day. Nobody has added anything there. Logs look much bigger than on erp02. Debian 12.",
+   "c": {
+    "df": "du -sh /var/log/* | sort -h | tail -3\n6.8G /var/log/erp\n11G  /var/log/syslog\n14G  /var/log/daemon.log\n(no .1 or .gz files newer than Nov 2)",
+    "systemctl": "○ cron.service - Regular background program processing daemon\n     Loaded: loaded (/lib/systemd/system/cron.service; enabled; preset: enabled)\n     Active: inactive (dead) since Mon 2026-11-02 22:00:04 UTC",
+    "history": "/root/db-maint.sh (run Nov 2):\n#!/bin/bash\nset -e\nsystemctl stop cron\npg_dump erp > /backup/erp.sql\npsql erp -f /root/migrate.sql\nsystemctl start cron\nIts log: 'psql: error: ... relation \"tmp_orders\" already exists' → script exited, last step never ran.",
+    "perms": "/etc/logrotate.d/rsyslog and erp configs unchanged; 'logrotate -d /etc/logrotate.conf' shows no errors."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "A maintenance script stopped cron, then exited early on a SQL error (set -e) before its 'start cron' line. With cron down, the daily jobs (here cron.daily, which runs logrotate on this host) haven't run for weeks, so logs keep growing.",
+   "lesson": "When stopping a service in a script, restart it in a 'trap ... EXIT' so an early exit can't leave it off. Many 'housekeeping is broken' symptoms (no rotation, no backups) are one stopped scheduler.",
+   "topics": [
+    "Cron",
+    "Shell scripting"
+   ],
+   "near": {
+    "logrotate_broken": "logrotate's config is fine (-d shows no errors). Nothing has been starting it since Nov 2.",
+    "disk_full": "It's not full yet. Why are the logs no longer rotated?"
+   }
+  },
+  {
+   "dx": "svc_segfault",
+   "from": "IoT platform on-call",
+   "subj": "telemetryd stopped coming back after the config push",
+   "body": "After this afternoon's config push, telemetryd on ingest03 restarted a few times and then systemd gave up. The old config works if we roll it back. We'd like to keep the new one.",
+   "c": {
+    "systemctl": "× telemetryd.service - Telemetry collector\n     Active: failed (Result: core-dump) since Thu 2026-11-19 10:02:13 UTC\n    Process: 7712 ExecStart=/usr/local/sbin/telemetryd -c /etc/telemetryd.yml (code=dumped, status=11/SEGV)\ntelemetryd.service: Start request repeated too quickly.",
+    "journal": "coredumpctl list telemetryd\nTIME                         PID  UID  GID SIG     COREFILE EXE\nThu 2026-11-19 10:01:58 UTC 7690  992  992 SIGSEGV present  /usr/local/sbin/telemetryd\nThu 2026-11-19 10:02:13 UTC 7712  992  992 SIGSEGV present  /usr/local/sbin/telemetryd",
+    "change": "\"The new config has an empty 'sinks:' list because we're migrating outputs.\"",
+    "dmesg": "telemetryd[7712]: segfault at 8 ip 000055d1c2a1b3f4 sp 00007ffc8a0e1a90 error 4 in telemetryd[55d1c2a00000+4f000]\nNo OOM messages.",
+    "ss": "Port 4317 not listening (service down)."
+   },
+   "key": [
+    "systemctl",
+    "journal"
+   ],
+   "why": "The daemon dereferences a NULL pointer while setting up its (now empty) list of sinks and dies with SIGSEGV. systemd restarts it, it dies again, and after the start limit is hit systemd stops trying.",
+   "lesson": "'code=dumped, status=11/SEGV' is a segfault, the program's own bug, not the OS killing it. 'coredumpctl info/debug' gives a backtrace for the developers; meanwhile avoid the input that triggers it.",
+   "topics": [
+    "systemd",
+    "Debugging"
+   ],
+   "near": {
+    "lxb_unit_masked": "The unit runs (and dies). A masked unit would never start at all."
+   }
+  },
+  {
+   "dx": "svc_segfault",
+   "from": "Web team",
+   "subj": "Site broken in browsers but curl says it's fine",
+   "body": "Since we enabled the new compression module on www02 last night, Chrome and Firefox show 'connection reset' on most pages. But 'curl https://www.example.com/' from my shell returns the page every time. Weird.",
+   "c": {
+    "error": "nginx error.log:\n2026/11/27 08:12:44 [alert] 1220#1220: worker process 1301 exited on signal 11\n2026/11/27 08:12:44 [alert] 1220#1220: worker process 1306 exited on signal 11",
+    "dmesg": "nginx[1301]: segfault at 18 ip 00007f6e2b1c0d42 sp 00007ffdc3b8e2f0 error 4 in ngx_http_brotli_filter_module.so[7f6e2b1bc000+9000]",
+    "history": "Last night: installed ngx_http_brotli_filter_module from a third-party repo; added 'brotli on;'.",
+    "others": "curl -H 'Accept-Encoding: br' https://www.example.com/ → curl: (52) Empty reply from server\ncurl without that header → 200 OK",
+    "systemctl": "nginx.service: active (running). Master PID 1220 stays up and starts new workers."
+   },
+   "key": [
+    "error",
+    "dmesg",
+    "others"
+   ],
+   "why": "The new brotli module crashes the nginx worker with SIGSEGV whenever a client accepts brotli compression, which browsers do and plain curl doesn't. The master survives and respawns workers, so the service looks healthy.",
+   "lesson": "'worker process ... exited on signal 11' = a segfault, usually in a module. If only some clients break, compare their request headers. Disable the last-added module and report the crash upstream.",
+   "topics": [
+    "Web servers"
+   ],
+   "near": {
+    "fw_block": "Connections are accepted and then reset by a dying worker; a firewall would block curl too."
+   }
+  }
+ ]
+}

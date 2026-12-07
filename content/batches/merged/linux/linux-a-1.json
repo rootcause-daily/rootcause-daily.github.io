@@ -1,0 +1,524 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxa_noexec_mount": {
+   "name": "Filesystem mounted noexec",
+   "cat": "fs",
+   "aka": [
+    "noexec",
+    "mount options",
+    "script",
+    "permission denied",
+    "/tmp"
+   ]
+  },
+  "lxa_sata_link": {
+   "name": "Bad SATA/SAS cable or link (CRC errors)",
+   "cat": "fs",
+   "aka": [
+    "sata",
+    "cable",
+    "link reset",
+    "crc",
+    "udma_crc_error_count",
+    "failed command"
+   ]
+  },
+  "lxa_dns_search": {
+   "name": "Wrong DNS search domain",
+   "cat": "net",
+   "aka": [
+    "dns",
+    "search domain",
+    "short name",
+    "fqdn",
+    "resolv.conf"
+   ]
+  },
+  "lxa_tz_wrong": {
+   "name": "System time zone set wrong",
+   "cat": "cfg",
+   "aka": [
+    "timezone",
+    "time zone",
+    "timedatectl",
+    "utc",
+    "localtime",
+    "clock"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "fsck_needed",
+   "from": "Night operator",
+   "subj": "stor04 sitting at a maintenance prompt after the power cut",
+   "body": "After last night's power cut in the server room, stor04 never came back properly. The console says 'You are in emergency mode' and wants the root password. The other racks booted fine.",
+   "c": {
+    "journal": "systemd-fsck[611]: /dev/mapper/vg0-data contains a file system with errors, check forced.\nsystemd-fsck[611]: /dev/mapper/vg0-data: Inode 1835021 has illegal block(s).\nsystemd-fsck[611]: /dev/mapper/vg0-data: UNEXPECTED INCONSISTENCY; RUN fsck MANUALLY.\nsystemd-fsck[611]:         (i.e., without -a or -p options)\nsystemd[1]: Failed to start File System Check on /dev/mapper/vg0-data.\nsystemd[1]: Dependency failed for /srv/data.",
+    "history": "/etc/fstab (unchanged since March):\nUUID=5b1e...c2  /          ext4  errors=remount-ro  0 1\n/dev/mapper/vg0-data  /srv/data  ext4  defaults  0 2\nblkid and 'lvs' show vg0/data present with the expected name.",
+    "dmesg": "No ATA or SCSI errors. sda and sdb attach normally.",
+    "change": "\"Nothing changed on the box. The UPS ran out after about 20 minutes.\""
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "The data volume was not cleanly unmounted when power was lost. At boot, the automatic check (fsck -p) found damage it is not allowed to repair on its own, so the mount was skipped and systemd dropped to emergency mode.",
+   "lesson": "'UNEXPECTED INCONSISTENCY; RUN fsck MANUALLY' means: from emergency/rescue mode run 'fsck -f /dev/...' on the UNMOUNTED device and answer the prompts. Only check a device that is not mounted. A UPS with automatic shutdown prevents most of these.",
+   "topics": [
+    "Boot",
+    "Filesystems"
+   ],
+   "near": {
+    "fstab_bad": "The fstab entry and the device both exist. Read what the boot-time check said about the filesystem itself."
+   }
+  },
+  {
+   "dx": "fsck_needed",
+   "from": "Monitoring (Zabbix)",
+   "subj": "Some folders on the files02 share won't open at all",
+   "body": "Alert: write test to /srv/uploads on files02 returned an error. Users say opening some folders in the share gives a strange message instead of a listing. Rocky Linux 9, XFS.",
+   "c": {
+    "dmesg": "XFS (dm-3): Metadata corruption detected at xfs_dir3_block_read_verify+0xc6/0x120 [xfs], xfs_dir3_block block 0x1a3f80\nXFS (dm-3): Unmount and run xfs_repair\nXFS (dm-3): Corruption of in-memory data (0x8) detected at xfs_trans_cancel+0x12d/0x160 [xfs]. Shutting down filesystem.\nXFS (dm-3): Please unmount the filesystem and rectify the problem(s)",
+    "error": "\"ls: cannot open directory '/srv/uploads/2026/q3': Structure needs cleaning\"",
+    "df": "df: /srv/uploads: Input/output error\n(XFS has shut the filesystem down, so every access now fails.)",
+    "change": "\"The hypervisor host was hard-reset on Monday after it froze. files02 came back up by itself.\"",
+    "selinux": "No AVC denials for smbd."
+   },
+   "key": [
+    "dmesg",
+    "error"
+   ],
+   "why": "The hard reset of the hypervisor left XFS metadata damaged. XFS detected the bad directory block, reported 'Structure needs cleaning' (EUCLEAN) and then shut the whole filesystem down to prevent further damage.",
+   "lesson": "'Structure needs cleaning' = on-disk metadata is corrupt. For XFS: unmount, run 'xfs_repair' (fsck.xfs does nothing), and check the storage for errors before trusting it again. Never 'repair' a mounted filesystem.",
+   "topics": [
+    "Filesystems",
+    "Storage"
+   ],
+   "near": {
+    "fs_readonly": "There are no I/O errors from the block layer here: the filesystem's own metadata check failed."
+   }
+  },
+  {
+   "dx": "clock_wrong",
+   "from": "Marta, service desk",
+   "subj": "Nobody can log in to app07 with their domain account",
+   "body": "Domain users get 'Permission denied' on SSH to app07 since this morning. Local accounts still work. Password resets didn't help. app07 joined the domain last year with sssd.",
+   "c": {
+    "journal": "krb5_child[22817]: Clock skew too great\nsssd_be[1093]: pam_sss(sshd:auth): received for user j.ortega: 4 (System error)",
+    "systemctl": "chronyd.service: active (running).\ntimedatectl: Local time: Thu 2026-11-12 09:58:41 CET\n             System clock synchronized: no\n             NTP service: active",
+    "history": "chronyc sources:\nMS Name/IP address         Stratum Poll Reach LastRx Last sample\n===============================================================================\n^? dc01.corp.example             0   8     0     -     +0ns[   +0ns] +/-    0ns\n^? dc02.corp.example             0   8     0     -     +0ns[   +0ns] +/-    0ns",
+    "fw": "nftables output chain (added last week): policy drop; tcp dport { 22, 53, 88, 389, 443, 636 } accept; udp dport { 53, 88 } accept",
+    "others": "\"The domain controllers show 10:07. app07 is about 8.5 minutes behind.\"",
+    "dig": "dc01.corp.example and the _kerberos SRV records resolve correctly."
+   },
+   "key": [
+    "journal",
+    "history",
+    "others"
+   ],
+   "why": "A new outbound firewall policy left out UDP 123, so chronyd has not reached an NTP server for days (Reach 0) and the clock drifted more than 5 minutes from the domain controllers. Kerberos rejects tickets with that much skew.",
+   "lesson": "Kerberos allows 5 minutes of clock skew by default. 'Clock skew too great' or sudden domain login trouble on one host: check 'chronyc sources' (Reach 0 / '^?' = no NTP replies) and allow UDP 123 to your time source.",
+   "topics": [
+    "Time",
+    "Authentication"
+   ],
+   "near": {
+    "fw_block": "The firewall is the trigger, but domain logins don't use port 123. What did losing NTP do to this host?"
+   }
+  },
+  {
+   "dx": "script_not_exec",
+   "from": "Priya, reporting team",
+   "subj": "Nightly sales export stopped appearing",
+   "body": "The CSV export on rpt01 that lands in /srv/exports every night at 01:30 hasn't shown up since Tuesday. We moved the job into our git repo that day; the code itself didn't change.",
+   "c": {
+    "journal": "CRON[40112]: (report) CMD (/opt/reports/bin/export_sales.sh >> /var/log/reports/export.log 2>&1)",
+    "history": "crontab -l -u report:\n30 1 * * * /opt/reports/bin/export_sales.sh >> /var/log/reports/export.log 2>&1\n/var/log/reports/export.log (last lines):\n/bin/sh: 1: /opt/reports/bin/export_sales.sh: Permission denied",
+    "perms": "ls -l /opt/reports/bin/\n-rw-r--r-- 1 report report 2214 Nov 10 16:02 export_sales.sh\nhead -1 export_sales.sh → #!/bin/bash\ngit ls-files -s bin/export_sales.sh → 100644 ...",
+    "systemctl": "cron.service: active (running) since 23 days ago.",
+    "df": "findmnt /opt → ext4 rw,relatime (no noexec)."
+   },
+   "key": [
+    "history",
+    "perms"
+   ],
+   "why": "The file was committed to git without the executable bit (mode 100644), so the checkout on rpt01 is -rw-r--r--. Cron runs the job, but /bin/sh can't execute a file that has no x bit.",
+   "lesson": "'Permission denied' when running a script you own → 'ls -l' for the x bit. Fix with 'chmod +x', and in git with 'git update-index --chmod=+x file' so the mode survives the next checkout.",
+   "topics": [
+    "Cron",
+    "Shell scripting"
+   ],
+   "near": {
+    "crond_stopped": "Cron is running and logs the CMD line every night. The job starts; read what it says next."
+   }
+  },
+  {
+   "dx": "script_not_exec",
+   "from": "Dev team lead",
+   "subj": "New ingest service never stays up",
+   "body": "We added ingest.service on etl02 using a small wrapper that sets env vars and starts the Python app. 'systemctl start' returns instantly but status shows it as failed. The app runs fine by hand with 'bash start.sh'.",
+   "c": {
+    "systemctl": "× ingest.service - Ingest worker\n     Loaded: loaded (/etc/systemd/system/ingest.service; enabled; preset: disabled)\n     Active: failed (Result: exit-code) since Wed 2026-11-18 14:02:09 UTC; 6s ago\n    Process: 51877 ExecStart=/opt/ingest/start.sh (code=exited, status=203/EXEC)",
+    "journal": "(start.sh)[51877]: ingest.service: Failed to execute /opt/ingest/start.sh: Permission denied\n(start.sh)[51877]: ingest.service: Failed at step EXEC spawning /opt/ingest/start.sh: Permission denied",
+    "perms": "ls -lZ /opt/ingest/start.sh\n-rw-r--r--. 1 root root unconfined_u:object_r:usr_t:s0 389 Nov 18 13:55 /opt/ingest/start.sh",
+    "selinux": "ausearch -m avc -ts recent → <no matches>",
+    "df": "/opt is part of / (xfs, rw, no noexec)."
+   },
+   "key": [
+    "systemctl",
+    "journal",
+    "perms"
+   ],
+   "why": "status=203/EXEC means systemd could not exec() the ExecStart program. The wrapper has no execute bit; 'bash start.sh' works by hand only because bash reads the file as an argument instead of executing it.",
+   "lesson": "systemd exit status 203/EXEC = the ExecStart binary could not be executed: check 'ls -l' for x, the shebang, noexec mounts and SELinux, in that order. 'bash file.sh' working proves nothing about the x bit.",
+   "topics": [
+    "systemd",
+    "Shell scripting"
+   ],
+   "near": {
+    "selinux_context": "SELinux can cause 203/EXEC, but there are no AVC denials here. Look at the mode bits."
+   }
+  },
+  {
+   "dx": "failing_disk",
+   "from": "smartd (root mail)",
+   "subj": "Warning mails from bkp01 with a number that keeps climbing",
+   "body": "bkp01 keeps sending root mail about /dev/sdc having 'currently unreadable' things. Monday it said 8, today 24. Backups still finish, mostly. Should I care?",
+   "c": {
+    "history": "smartctl -A /dev/sdc (excerpt)\nID# ATTRIBUTE_NAME          FLAG     VALUE WORST THRESH TYPE      UPDATED  WHEN_FAILED RAW_VALUE\n  5 Reallocated_Sector_Ct   0x0033   097   097   010    Pre-fail  Always       -       312\n  9 Power_On_Hours          0x0032   042   042   000    Old_age   Always       -       51188\n197 Current_Pending_Sector  0x0012   100   100   000    Old_age   Always       -       24\n198 Offline_Uncorrectable   0x0010   100   100   000    Old_age   Offline      -       24\n199 UDMA_CRC_Error_Count    0x003e   200   200   000    Old_age   Always       -       0",
+    "dmesg": "ata3.00: exception Emask 0x0 SAct 0x40000 SErr 0x0 action 0x0\nata3.00: failed command: READ FPDMA QUEUED\nata3.00: status: { DRDY ERR }\nata3.00: error: { UNC }\nblk_update_request: I/O error, dev sdc, sector 3907012488 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0",
+    "df": "/dev/sdc1 on /backup: 3.6T, 71% used. ext4, rw.",
+    "change": "\"Nothing, it's a 6-year-old box nobody touches.\""
+   },
+   "key": [
+    "history",
+    "dmesg"
+   ],
+   "why": "The drive's reallocated and pending sector counts are climbing and the kernel logs uncorrectable (UNC) read errors on it. The disk surface is failing. The CRC count is 0, so this is not a cable problem.",
+   "lesson": "Rising Reallocated/Pending/Offline_Uncorrectable counts = the disk is dying: copy the data off and replace it. UDMA_CRC errors point at the cable instead. Old_age/Pre-fail is the attribute type, not a verdict.",
+   "topics": [
+    "Storage",
+    "Hardware"
+   ],
+   "near": {
+    "lxa_sata_link": "A cable problem shows up as UDMA_CRC_Error_Count and link resets. That counter is 0 here."
+   }
+  },
+  {
+   "dx": "failing_disk",
+   "from": "Ops on-call",
+   "subj": "DegradedArray mail from web-db01",
+   "body": "Got an mdadm mail overnight: 'DegradedArray event detected on md device /dev/md1'. The site is up and fast, so I'm not sure it matters. Can someone look before standup?",
+   "c": {
+    "history": "cat /proc/mdstat\nPersonalities : [raid1]\nmd1 : active raid1 sda3[0] sdb3[1](F)\n      468253696 blocks super 1.2 [2/1] [U_]\n      bitmap: 3/4 pages [12KB], 65536KB chunk",
+    "dmesg": "sd 1:0:0:0: [sdb] tag#7 FAILED Result: hostbyte=DID_OK driverbyte=DRIVER_OK\nsd 1:0:0:0: [sdb] tag#7 Sense Key : Medium Error [current]\nsd 1:0:0:0: [sdb] tag#7 Add. Sense: Unrecovered read error - auto reallocate failed\nmd/raid1:md1: Disk failure on sdb3, disabling device.\nmd/raid1:md1: Operation continuing on 1 devices.",
+    "proc": "Load 0.6, no processes stuck in D state. The site is served from sda alone.",
+    "systemctl": "mariadb.service and nginx.service: active (running)."
+   },
+   "key": [
+    "history",
+    "dmesg"
+   ],
+   "why": "sdb returned an unrecoverable medium error, so md marked its member (F)aulty and the RAID1 now runs on one disk ([U_]). Nothing is visibly wrong yet, but there is no redundancy left.",
+   "lesson": "In /proc/mdstat, [U_] or (F) = a member has failed. Replace it soon ('mdadm --manage /dev/md1 --remove', swap disk, '--add') because the next error on the surviving disk loses data. RAID is not a backup.",
+   "topics": [
+    "Storage",
+    "RAID"
+   ],
+   "near": {
+    "io_saturation": "Performance is fine. The question is why md kicked one of the disks out."
+   }
+  },
+  {
+   "dx": "mounted_ro",
+   "from": "Kenji, data engineer",
+   "subj": "Can't save anything to /data on etl05 after the reboot",
+   "body": "Since this morning's patch reboot every job that writes to /data on etl05 errors out. Root gets the same thing. Reads are fine, all the files are there.",
+   "c": {
+    "error": "\"touch /data/test → touch: cannot touch '/data/test': Read-only file system\"",
+    "history": "/etc/fstab (edited Friday, per etckeeper log):\n-UUID=9c0f...71  /data  xfs  defaults,noatime  0 0\n+UUID=9c0f...71  /data  xfs  defaults,ro,noatime  0 0\nCommit message: 'copy options from the iso mount line'",
+    "df": "findmnt /data\nTARGET SOURCE    FSTYPE OPTIONS\n/data  /dev/sdb1 xfs    ro,noatime,attr2,inode64,logbufs=8,logbsize=32k,noquota",
+    "dmesg": "XFS (sdb1): Mounting V5 Filesystem\nXFS (sdb1): Ending clean mount\n(no I/O errors since boot)",
+    "perms": "drwxrwxr-x etl etl /data"
+   },
+   "key": [
+    "history",
+    "df"
+   ],
+   "why": "Someone added 'ro' to the /data line in fstab on Friday. It only took effect at the next mount, which was this morning's reboot. The disk is healthy and the mount was clean.",
+   "lesson": "Read-only with a clean dmesg = someone asked for it: check 'findmnt' options and /etc/fstab. 'mount -o remount,rw /data' fixes it now; fixing fstab keeps it fixed. Test fstab edits with 'mount -a' or 'findmnt --verify'.",
+   "topics": [
+    "Filesystems",
+    "Boot"
+   ],
+   "near": {
+    "fs_readonly": "There are no I/O errors and XFS reports a clean mount. Who asked for read-only?"
+   }
+  },
+  {
+   "dx": "mounted_ro",
+   "from": "Package build pipeline",
+   "subj": "dnf install fails on build02 during image build",
+   "body": "Pipeline step 'install deps' on build02 exits 1. Last green run was yesterday afternoon. Other build hosts pass the same step.",
+   "c": {
+    "error": "\"[Errno 30] Read-only file system: '/var/cache/dnf/metadata_lock.pid'\"",
+    "df": "findmnt -o TARGET,SOURCE,OPTIONS /\nTARGET SOURCE                OPTIONS\n/      /dev/mapper/rl-root  ro,relatime,seclabel,attr2,inode64,logbufs=8,logbsize=32k,noquota",
+    "history": "root's history (yesterday 17:40):\n  412  systemctl stop builder\n  413  mount -o remount,ro /\n  414  xfs_db -r -c 'freesp -s' /dev/mapper/rl-root\n  415  logout",
+    "dmesg": "No XFS or block device errors since boot 12 days ago.",
+    "change": "\"Lars was checking fragmentation on build02 yesterday evening.\""
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "During maintenance the root filesystem was remounted read-only for an xfs_db check and never remounted read-write. There are no I/O errors, so the kernel did not do this by itself.",
+   "lesson": "Always pair a maintenance 'remount,ro' with 'remount,rw' (or reboot). Read-only plus a clean dmesg means a person or a mount option did it; read-only plus I/O errors means the kernel protected a sick disk.",
+   "topics": [
+    "Filesystems"
+   ],
+   "near": {
+    "fs_readonly": "Look at dmesg: no errors. Look at the shell history instead."
+   }
+  },
+  {
+   "dx": "dns_resolver",
+   "from": "Tomasz, platform team",
+   "subj": "Hardened Ubuntu image can't reach git, apt or anything else",
+   "body": "VMs built from the new CIS-hardened Ubuntu 22.04 template can ping 10.20.0.1 and 192.0.2.10 fine, but curl, apt and git all say 'Could not resolve host'. The old template is fine.",
+   "c": {
+    "error": "\"curl: (6) Could not resolve host: git.corp.example\"",
+    "dig": "dig git.corp.example\n;; communications error to 127.0.0.53#53: connection refused\n;; no servers could be reached\n\ndig @10.20.0.53 git.corp.example +short\n10.20.4.17",
+    "systemctl": "systemd-resolved.service\n     Loaded: masked (Reason: Unit systemd-resolved.service is masked.)\n     Active: inactive (dead)",
+    "history": "ls -l /etc/resolv.conf\nlrwxrwxrwx 1 root root 39 Oct  2 /etc/resolv.conf -> ../run/systemd/resolve/stub-resolv.conf\nHardening role task: 'Disable unneeded services: avahi-daemon, cups, systemd-resolved'",
+    "ip": "Default route via 10.20.0.1. ping 192.0.2.10: OK."
+   },
+   "key": [
+    "dig",
+    "systemctl",
+    "history"
+   ],
+   "why": "/etc/resolv.conf still sends every lookup to the local stub at 127.0.0.53, but the hardening role masked systemd-resolved, so nothing is listening there. The real DNS server answers fine when asked directly.",
+   "lesson": "If resolv.conf says 127.0.0.53, systemd-resolved must be running. Either keep it, or replace the symlink with a file listing real nameservers. 'dig @server' vs plain 'dig' separates a broken server from a broken client config.",
+   "topics": [
+    "DNS",
+    "systemd"
+   ],
+   "near": {
+    "svc_not_running": "Something isn't running, yes, but the fault users see is that the resolver config points at nothing.",
+    "lxb_unit_masked": "Masking was deliberate hardening. The mistake is resolv.conf still pointing at the stub that was switched off."
+   }
+  },
+  {
+   "dx": "ipv6_broken",
+   "from": "Sven, sysadmin",
+   "subj": "apt update takes ten minutes on the new office VLAN",
+   "body": "Moved lab01 to the new office VLAN. apt update now sits on 'Connecting to mirror.corp.example' for ages, then eventually finishes. Same on two other boxes in that VLAN. ping mirror.corp.example works instantly.",
+   "c": {
+    "error": "\"0% [Connecting to mirror.corp.example (2001:db8:40::21)]\" (stays there ~2 minutes per source)",
+    "ip": "ip -6 addr: inet6 2001:db8:77:10:5054:ff:fe2a:91c3/64 scope global dynamic mngtmpaddr (SLAAC)\nip -6 route: default via fe80::1 dev ens18 proto ra metric 100 expires 1788sec\nping -6 -c3 2001:db8:40::21 → 3 packets transmitted, 0 received, 100% packet loss\nping -4 -c3 mirror.corp.example → 3 packets transmitted, 3 received, 0% packet loss",
+    "dig": "dig +short mirror.corp.example A → 10.40.0.21\ndig +short mirror.corp.example AAAA → 2001:db8:40::21\n(answers in 2 ms)",
+    "fw": "ufw inactive. No local nft rules.",
+    "change": "\"Network team says the new VLAN is 'IPv4 only for now'. Funny, the hosts got v6 addresses.\""
+   },
+   "key": [
+    "error",
+    "ip"
+   ],
+   "why": "Something on the new VLAN sends IPv6 router advertisements, so hosts configure a global address and a default route, but nothing beyond the router forwards IPv6. Programs try the AAAA address first and wait for it to time out.",
+   "lesson": "Long pauses at 'Connecting to ... (2001:...)' with fast IPv4 = IPv6 configured but not routed. Test with 'ping -6' and 'curl -4' vs '-6'. Fix the routing or stop the stray RAs; don't just disable IPv6 everywhere.",
+   "topics": [
+    "Networking",
+    "IPv6"
+   ],
+   "near": {
+    "dns_resolver": "Names resolve in 2 ms, both A and AAAA. The wait is in connecting, not resolving."
+   }
+  },
+  {
+   "dx": "no_sudo",
+   "from": "Dana, ops",
+   "subj": "Lost my rights on jump01 after getting added to docker",
+   "body": "Yesterday I asked for docker access on jump01 and now I can run docker but I can't do anything as root. sudo just tells me off and says it will be reported. I had full rights there for two years.",
+   "c": {
+    "error": "\"dana is not in the sudoers file.  This incident will be reported.\"",
+    "perms": "id dana\nuid=1004(dana) gid=1004(dana) groups=1004(dana),998(docker)",
+    "history": "root's history on jump01 (yesterday):\n  877  usermod -G docker dana",
+    "journal": "sudo[30155]:     dana : user NOT in sudoers ; TTY=pts/2 ; PWD=/home/dana ; USER=root ; COMMAND=/usr/bin/systemctl restart sshd",
+    "others": "\"Others in the sudo group on jump01 are fine.\" grep '^%sudo' /etc/sudoers → %sudo   ALL=(ALL:ALL) ALL"
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "'usermod -G docker dana' REPLACES the supplementary group list instead of appending to it, so dana was dropped from the sudo group when docker was added.",
+   "lesson": "Always 'usermod -aG group user' (-a = append). Without -a, -G sets the complete list and silently removes every other group. Check with 'id user' after any group change.",
+   "topics": [
+    "User management",
+    "sudo"
+   ],
+   "near": {
+    "sudoers_syntax": "sudo parses its config fine and others can use it. Compare dana's groups with the %sudo rule."
+   }
+  },
+  {
+   "dx": "ssh_key_missing",
+   "from": "Release engineer",
+   "subj": "Deploy job can't get into app12",
+   "body": "Our new runner can SSH into every app box except app12, which was added last week. Ticket CHG-2211 says the runner's key was installed there. Error is 'Permission denied (publickey)'.",
+   "c": {
+    "error": "ssh -v deploy@app12 (excerpt)\ndebug1: Offering public key: /home/runner/.ssh/id_ed25519 ED25519 SHA256:pXh2b6Vc0mQe1kd8XfT3sNw9aLzR5uYoJ4gEiH7tBvA\ndebug1: Authentications that can continue: publickey\ndebug1: No more authentication methods to try.\ndeploy@app12: Permission denied (publickey).",
+    "journal": "sshd[8821]: Connection closed by authenticating user deploy 10.30.1.15 port 50918 [preauth]",
+    "perms": "ls -la ~deploy/.ssh → drwx------ deploy deploy .ssh; -rw------- deploy deploy authorized_keys (1 key: ops-legacy)\nls -la /root/.ssh → -rw------- root root authorized_keys (modified Nov 9, 2 keys incl. 'runner@ci')",
+    "history": "Engineer's history on app12 (Nov 9):\n  sudo -i\n  vi .ssh/authorized_keys",
+    "others": "\"The same key works for deploy@app10 and deploy@app11.\""
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "The engineer became root with 'sudo -i' and then edited .ssh/authorized_keys in the current directory, which was /root. The runner key was added for root, not for deploy, so sshd finds no matching key for deploy.",
+   "lesson": "authorized_keys is per user: the key must be in the home of the account you log in AS. Use 'ssh-copy-id deploy@host' or edit '~deploy/.ssh/authorized_keys' explicitly, then test before closing the change.",
+   "topics": [
+    "SSH",
+    "Authentication"
+   ],
+   "near": {
+    "ssh_wrong_key": "The client offers the right key (it works on app10/11). Is that key on app12 for this user?",
+    "ssh_perms": "deploy's .ssh modes are already 700/600. Check what the file actually contains."
+   }
+  },
+  {
+   "dx": "sudoers_syntax",
+   "from": "Linux on-call",
+   "subj": "sudo is broken for every user on db03",
+   "body": "Nobody can sudo on db03 (CentOS 7). Not just me, the whole DBA team. It prints a wall of text about a parse problem. We still have root's password in the vault if needed.",
+   "c": {
+    "error": "\">>> /etc/sudoers: syntax error near line 101 <<<\nsudo: parse error in /etc/sudoers near line 101\nsudo: no valid sudoers sources found, quitting\nsudo: unable to initialize policy plugin\"",
+    "history": "sed -n '99,101p' /etc/sudoers (read as root via console)\n## Allows people in group wheel to run all commands\n%wheel  ALL=(ALL)       ALL\n%dba    ALL=(postgres) NOPASSWD /usr/bin/psql",
+    "change": "\"Ravi added the DBA rule yesterday, with vim, because visudo 'kept complaining'.\"",
+    "perms": "-r--r----- 1 root root 4012 /etc/sudoers (mode and owner are correct)"
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "The new line is missing the colon after the NOPASSWD tag ('NOPASSWD: /usr/bin/psql'). sudo refuses to run at all when its policy file doesn't parse, so it is broken for everyone, not only the DBA group.",
+   "lesson": "Only edit sudoers with 'visudo' (or 'visudo -f /etc/sudoers.d/file'); it refuses to save a broken file. If it is already broken: root console, 'pkexec visudo', or single-user mode. Tags need a colon: NOPASSWD:, SETENV:.",
+   "topics": [
+    "sudo",
+    "Permissions"
+   ],
+   "near": {
+    "no_sudo": "Even wheel members are refused, and sudo never gets as far as checking who you are. Read the first line of the error."
+   }
+  },
+  {
+   "dx": "io_saturation",
+   "from": "Customer support lead",
+   "subj": "Order search crawls every night around 2 a.m.",
+   "body": "Night shift says order search in the portal takes 20-30 seconds between about 02:00 and 03:15, then it's fast again. Started a couple of weeks ago. Daytime is perfect.",
+   "c": {
+    "proc": "top at 02:20:\nload average: 14.82, 13.97, 11.40\n%Cpu(s):  3.1 us,  1.9 sy,  0.0 ni, 41.6 id, 53.2 wa,  0.0 hi,  0.2 si,  0.0 st\nMiB Swap:   4096.0 total,   4096.0 free,      0.0 used.\niotop: rsync (PID 62210) DISK READ 182.40 M/s",
+    "history": "crontab -l (root), added Oct 30:\n0 2 * * * rsync -a /var/lib/mysql-snap/ backup01:/vault/db01/",
+    "dmesg": "No I/O errors, no hung task warnings.",
+    "df": "iostat -x 5 sda at 02:20 (columns trimmed)\nDevice    r/s     w/s    rkB/s   wkB/s  r_await  w_await  aqu-sz  %util\nsda    1410.0    52.0 186880.0  1904.0    38.40   112.70   58.30  100.0",
+    "others": "\"Only db01 queries are slow. The web servers are idle.\""
+   },
+   "key": [
+    "proc",
+    "df",
+    "history"
+   ],
+   "why": "A new nightly rsync reads the database snapshot from the same disk at full speed. The disk is 100% busy, so MySQL's own reads and writes queue behind it (high await, 'wa' over 50%). There are no errors: the disk is healthy, just saturated.",
+   "lesson": "High load with idle CPU and high 'wa' → 'iostat -x' (%util, await) and 'iotop' to find who is doing the I/O. Throttle bulk jobs (ionice -c3, rsync --bwlimit) or move them off the production disk.",
+   "topics": [
+    "Performance",
+    "Storage"
+   ],
+   "near": {
+    "swap_thrash": "Swap is completely unused. Who is reading 180 MB/s from sda?",
+    "failing_disk": "No errors anywhere in dmesg: the disk is fast and healthy, just fully busy."
+   }
+  },
+  {
+   "dx": "io_saturation",
+   "from": "Samba users (via helpdesk)",
+   "subj": "Shared drive freezes every morning before 7",
+   "body": "Early shift says the S: drive hangs for several seconds when opening folders, every morning from about 06:25 until after 7. By 7:30 it's normal again. files01, Debian 11.",
+   "c": {
+    "proc": "top at 06:40: load average 9.10. %Cpu(s): 2.0 us, 3.5 sy, 61.0 id, 33.2 wa\niotop -o: PID 3011 be/7 root  DISK READ 41.2 M/s  IO> 97.8 %  updatedb.mlocate",
+    "history": "ls /etc/cron.daily → apt-compat dpkg logrotate man-db mlocate\n/etc/crontab: 25 6 * * * root test -x /usr/sbin/anacron || ( cd / && run-parts --report /etc/cron.daily )\n/etc/updatedb.conf PRUNEPATHS=\"/tmp /var/spool /media\" (does not exclude /srv/shares)",
+    "df": "df -i /srv/shares → 9.4M inodes used (18%). df -h → 61% used.",
+    "dmesg": "No disk errors.",
+    "journal": "smbd: no errors; clients just wait on directory listings."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "The daily mlocate job walks the 9-million-file share every morning at 06:25 (from /etc/cron.daily) and hammers the disk with metadata reads, so Samba's directory listings wait behind it.",
+   "lesson": "Periodic slowness at a fixed time → look at cron.daily/timers for the culprit. Exclude big data trees from updatedb (PRUNEPATHS) and run housekeeping with idle I/O priority.",
+   "topics": [
+    "Performance",
+    "Cron"
+   ],
+   "near": {
+    "inode_full": "Inode use is 18%. The issue is how many files get walked every morning, not running out."
+   }
+  },
+  {
+   "dx": "crond_stopped",
+   "from": "Elena, finance IT",
+   "subj": "None of our overnight jobs have run on fin02 for two weeks",
+   "body": "Month-end checks found that nothing from fin02's crontab has run since the 3rd: no rate import, no cleanup, no report mails. Crontab looks the same as always. Rocky Linux 8.",
+   "c": {
+    "systemctl": "○ crond.service - Command Scheduler\n     Loaded: loaded (/usr/lib/systemd/system/crond.service; enabled; vendor preset: enabled)\n     Active: inactive (dead) since Tue 2026-11-03 15:12:44 CET; 2 weeks 0 days ago",
+    "journal": "Nov 03 15:12:44 fin02 systemd[1]: Stopping Command Scheduler...\nNov 03 15:12:44 fin02 systemd[1]: crond.service: Succeeded.\nNov 03 15:12:44 fin02 systemd[1]: Stopped Command Scheduler.",
+    "history": "crontab -l -u finapp shows the usual 6 jobs, unchanged since June.\nroot's history (Nov 3): 'systemctl stop crond   # stop double imports while debugging'",
+    "perms": "Scripts in /opt/fin/bin are -rwxr-x--- finapp finapp with #!/bin/bash.",
+    "proc": "Uptime 41 days (no reboot since the stop)."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "crond was stopped by hand on 3 November during debugging and never started again. It is still enabled, so it would have come back at the next reboot, but the server hasn't rebooted since.",
+   "lesson": "If no cron job runs at all, check the daemon first: 'systemctl status crond' (Debian/Ubuntu: cron). 'Enabled' only means 'starts at boot'; 'active (running)' is what matters now. Leave a note or a timer when you stop something temporarily.",
+   "topics": [
+    "Cron",
+    "systemd"
+   ],
+   "near": {
+    "not_enabled": "It is enabled. It was stopped by hand and the box never rebooted."
+   }
+  },
+  {
+   "dx": "svc_segfault",
+   "from": "Webshop customer (via account manager)",
+   "subj": "Checkout page gives 502 Bad Gateway",
+   "body": "Customers report '502 Bad Gateway' on the checkout and account pages since this morning's update. Product pages mostly load. nginx and php-fpm both show 'active (running)'.",
+   "c": {
+    "journal": "php-fpm[901]: [WARNING] [pool www] child 41227 exited on signal 11 (SIGSEGV) after 0.412783 seconds from start\nphp-fpm[901]: [NOTICE] [pool www] child 41301 started\nphp-fpm[901]: [WARNING] [pool www] child 41301 exited on signal 11 (SIGSEGV) after 0.398110 seconds from start",
+    "dmesg": "php-fpm[41227]: segfault at 0 ip 00007f3a1c2e4b10 sp 00007ffd0d5a8f20 error 4 in redis.so[7f3a1c2d0000+3c000]",
+    "history": "dpkg.log (today 06:10): upgrade php8.2-redis 5.3.7 → 6.0.2 (from a third-party repo)",
+    "error": "nginx error.log: recv() failed (104: Connection reset by peer) while reading response header from upstream, upstream: \"fastcgi://unix:/run/php/php8.2-fpm.sock:\"",
+    "proc": "free -m: 5.1 GB of 16 GB used. No OOM messages."
+   },
+   "key": [
+    "journal",
+    "dmesg"
+   ],
+   "why": "After the php-redis extension upgrade, any request that touches sessions (checkout, account) makes the PHP worker hit a NULL pointer inside redis.so and die with SIGSEGV. The master stays up and respawns children, so systemd shows the service as running while requests get 502.",
+   "lesson": "'exited on signal 11 (SIGSEGV)' + 'segfault ... in X.so' in dmesg names the faulty library. Roll back the last-changed extension/package. A master process that is 'running' can still have every worker dying.",
+   "topics": [
+    "Web servers",
+    "PHP"
+   ],
+   "near": {
+    "oom": "Memory is fine and the signal is 11 (SIGSEGV), not 9 (SIGKILL)."
+   }
+  }
+ ]
+}
