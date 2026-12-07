@@ -24,6 +24,13 @@ renaming a pack, run `python3 tools/validate.py --write` to update `packs/index.
 }
 ```
 
+## Schedule (start_date)
+Each pack has `"start_date": "YYYY-MM-DD"`: the date of its day #1. Day N is the pack's Nth ticket.
+Today and every earlier day are playable; later tickets stay hidden until their day. New batches are
+appended to the end, so they extend the queue of upcoming days. `tools/validate.py` prints how many
+days each pack has queued ahead and warns when it drops below 14: that's when to add tickets.
+Never change start_date or reorder cases on a live pack: it would move every player's past days.
+
 ## Button sets (packs that cover more than one area)
 A pack can have several sets of troubleshooting buttons instead of one `actions` list:
 `"action_sets": {"linux": [...], "virt": [...]}` plus `"default_set": "linux"`. A ticket uses the

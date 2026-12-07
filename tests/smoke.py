@@ -5,7 +5,7 @@ production CSP), one full game per pack, the days menu, button sets, search, and
 Needs: Firefox + geckodriver on PATH (or GECKODRIVER=/path). Standard library only.
   python3 tests/smoke.py
 """
-import json, os, shutil, socket, subprocess, sys, threading, time, urllib.error, urllib.request
+import datetime, json, os, shutil, socket, subprocess, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -104,8 +104,9 @@ def main():
         assert b.js("return getComputedStyle(document.body).backgroundColor !== 'rgba(0, 0, 0, 0)'"), "stylesheet not applied (CSP?)"
 
         for pid, pack in packs.items():
-            n = len(pack["cases"])
-            # every day renders: start at day 1, step with "Next day" (or the menu when on today)
+            today_no = (datetime.date.today() - datetime.date.fromisoformat(pack["start_date"])).days + 1
+            n = min(today_no, len(pack["cases"]))          # playable days: day 1 .. today
+            # every playable day renders: start at day 1, step with "Next day" until today
             b.go(f"{base}?pack={pid}&day=1"); b.wait(SUBJ)
             bad = b.js("""
                 const subjects = arguments[0], bad = [];
@@ -118,13 +119,17 @@ def main():
                   else { document.getElementById('btnMenu').click();
                          document.querySelector(`#days a[data-day="${d + 1}"]`).click(); }
                 }
-                return bad;""", [c["subj"] for c in pack["cases"]])
-            check(not bad, f"{pid}: all {n} days render{'' if not bad else f' (wrong: {bad[:5]})'}")
+                return bad;""", [c["subj"] for c in pack["cases"][:n]])
+            check(not bad, f"{pid}: all {n} playable days render{'' if not bad else f' (wrong: {bad[:5]})'}")
+            # future days are not playable: a link to tomorrow opens today
+            b.go(f"{base}?pack={pid}&day={today_no + 1}"); b.wait(SUBJ)
+            check(b.js(SUBJ) == pack["cases"][today_no - 1]["subj"] and b.js("return document.getElementById('modeBar').hidden"),
+                  f"{pid}: future day link opens today instead")
 
             # button sets: a ticket from each set shows exactly that set's buttons
             if pack.get("action_sets"):
                 for sname, acts in pack["action_sets"].items():
-                    i = next((i for i, c in enumerate(pack["cases"]) if c.get("set", pack["default_set"]) == sname), None)
+                    i = next((i for i, c in enumerate(pack["cases"][:n]) if c.get("set", pack["default_set"]) == sname), None)
                     if i is None:
                         continue
                     b.go(f"{base}?pack={pid}&day={i + 1}"); b.wait(SUBJ)
@@ -132,7 +137,7 @@ def main():
                     check(shown == {a["id"] for a in acts}, f"{pid}: '{sname}' tickets show the {sname} buttons")
 
             # table findings render as tables
-            rich = next(((i, k) for i, c in enumerate(pack["cases"]) for k, v in c["c"].items() if isinstance(v, dict)), None)
+            rich = next(((i, k) for i, c in enumerate(pack["cases"][:n]) for k, v in c["c"].items() if isinstance(v, dict)), None)
             if rich:
                 i, k = rich
                 b.go(f"{base}?pack={pid}&day={i + 1}"); b.wait(SUBJ)
@@ -180,7 +185,7 @@ def main():
             latest = b.js("const x=document.getElementById('btnLatestUnplayed'); return x.hidden ? 0 : +x.dataset.day")
             b.js("document.getElementById('dlgMenu').close()")
             check(latest == (prev or 0), f"{pid}: menu offers latest unplayed day (#{latest})")
-            check("won" in info["today"] and info["tiles"] >= n and info["months"] >= 1,
+            check("won" in info["today"] and info["tiles"] == n and info["months"] >= 1,
                   f"{pid}: days menu ({info['tiles']} days in {info['months']} months, today solved)")
 
             # persistence
@@ -189,11 +194,12 @@ def main():
 
         # accepted alternative answer and near-miss hint
         hd = packs["helpdesk"]
-        i = next(i for i, c in enumerate(hd["cases"]) if c.get("accept"))
+        hd_today = (datetime.date.today() - datetime.date.fromisoformat(hd["start_date"])).days + 1
+        i = next(i for i, c in enumerate(hd["cases"][:hd_today - 1]) if c.get("accept"))
         b.go(f"{base}?pack=helpdesk&day={i + 1}"); b.wait(SUBJ)
         b.js(GUESS, hd["diagnoses"][hd["cases"][i]["accept"][0]]["name"])
         check("also correct" in b.js("return document.getElementById('resultCard').innerText"), "accepted alternative answer")
-        i = next(i for i, c in enumerate(hd["cases"]) if c.get("near"))
+        i = next(i for i, c in enumerate(hd["cases"][:hd_today - 1]) if c.get("near"))
         b.go(f"{base}?pack=helpdesk&day={i + 1}"); b.wait(SUBJ)
         b.js(GUESS, hd["diagnoses"][next(iter(hd["cases"][i]["near"]))]["name"])
         check(b.js("return !!document.querySelector('#guesses .g.orange') && !!document.querySelector('#guesses .hintline')"),

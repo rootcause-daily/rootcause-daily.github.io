@@ -1,12 +1,12 @@
 // Root Cause: a daily IT troubleshooting puzzle. No build step, no dependencies.
 // Content lives in packs/*.json; packs/index.json lists them in display order.
-// Every ticket is a day: day 1 is 1 Dec 2026, day N is the pack's Nth case. You can play any day.
+// Every ticket is a day: a pack's day 1 is its start_date, day N is its Nth case. Today and every
+// earlier day are playable; later tickets stay hidden until their day comes.
 (() => {
 "use strict";
 
 const APP = "Root Cause";
 const MAX_GUESSES = 5;
-const EPOCH = new Date(2026, 11, 1);           // day #1 = 1 Dec 2026 (player's local time)
 const PACK_ALIASES = { aplus: "helpdesk", kubernetes: "cloud", virtualization: "linux", soc: "helpdesk" };
 const $ = id => document.getElementById(id);
 
@@ -23,9 +23,11 @@ function mulberry32(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = M
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function shuffled(n, seed){ const r = mulberry32(seed), a = [...Array(n).keys()];
   for(let i = n - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-function todayNo(){ const now = new Date(), t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.max(0, Math.round((t - EPOCH) / 86400000)) + 1; }
-function dateOf(no){ return new Date(EPOCH.getFullYear(), EPOCH.getMonth(), EPOCH.getDate() + no - 1); }
+const startOf = pack => { const [y, m, d] = pack.start_date.split("-").map(Number); return new Date(y, m - 1, d); };
+// Day numbers are per pack, in the player's local time.
+function todayNo(pack = P){ const now = new Date(), t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(0, Math.round((t - startOf(pack)) / 86400000)) + 1; }
+function dateOf(no){ const e = startOf(P); return new Date(e.getFullYear(), e.getMonth(), e.getDate() + no - 1); }
 const fmtDate = (no, opts = { weekday: "short", day: "numeric", month: "short" }) => dateOf(no).toLocaleDateString(undefined, opts);
 // The schedule is the pack's case order: day N = case N. New cases are only ever appended
 // (tools/merge_batch.py), so adding content never changes an existing day. After the last case
@@ -34,7 +36,7 @@ function caseForDay(pack, no){
   const day = no - 1, n = pack.cases.length, cycle = Math.floor(day / n);
   return cycle === 0 ? day : shuffled(n, hash(pack.id) + cycle)[day % n];
 }
-const lastDay = () => Math.max(P.cases.length, todayNo());
+const lastDay = () => todayNo();                 // nothing after today is playable
 
 // ---------- state ----------
 let packList = [], P = null, dayNo = 1, caseIdx = 0, st = null;
@@ -89,7 +91,6 @@ const nearHint = g => (C().near || {})[g];
 const wrongGuesses = () => st.guesses.filter(g => !isCorrect(g)).length;
 const score = () => st.used.length + wrongGuesses();
 const isToday = () => dayNo === todayNo();
-const isFuture = () => dayNo > todayNo();
 
 // Saved games: { dayNo: state } per pack; state.cid = the ticket's permanent id, so a content change
 // can never attach an old game to a different ticket.
@@ -136,14 +137,14 @@ function setUrl(params){
   }catch(e){}
 }
 
-async function selectPack(id, no = todayNo()){
+async function selectPack(id, no = null){
   P = await loadPack(id);
   store.set("ticketdle:lastPack", P.id);
   migratePractice();
   $("disclaimer").textContent = P.disclaimer || "";
   $("helpCats").textContent = "Categories in this pack: " + Object.values(P.categories).join(" · ");
   buildDxList();
-  open(no);
+  open(no ?? todayNo());              // day numbers depend on the pack, so resolve after loading
 }
 
 function open(no){
@@ -170,9 +171,7 @@ function render(){
   $("modeBar").hidden = isToday();
   if(!isToday()){
     const when = fmtDate(dayNo, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    $("modeText").textContent = isFuture()
-      ? `Day #${dayNo} · ${when}. That's an upcoming day: playing ahead won't count toward your streak.`
-      : `Day #${dayNo} · ${when}. A past day: it won't count toward your streak.`;
+    $("modeText").textContent = `Day #${dayNo} · ${when}. A past day: it won't count toward your streak.`;
     $("btnPrevDay").hidden = dayNo <= 1;
     $("btnNextDay").hidden = dayNo >= lastDay();
   }
@@ -398,7 +397,7 @@ function showStats(){
 // ---------- menu: packs and every day, grouped by month ----------
 function showMenu(){
   $("menuPacks").innerHTML = packList.map(p =>
-    `<button class="packbtn" data-pack="${esc(p.id)}" aria-pressed="${p.id === P.id}" title="${esc(p.blurb)}"><b>${esc(p.title)}</b><small>${p.cases} days</small></button>`).join("");
+    `<button class="packbtn" data-pack="${esc(p.id)}" aria-pressed="${p.id === P.id}" title="${esc(p.blurb)}"><b>${esc(p.title)}</b><small>${Math.min(todayNo(p), p.cases)} days so far</small></button>`).join("");
   $("menuBlurb").textContent = P.blurb;
   $("daysTitle").textContent = `Days · ${P.title}`;
   const t = todayNo(), last = lastDay(), days = loadDays(P.id);
@@ -409,16 +408,15 @@ function showMenu(){
     if(no <= t){ if(status === "won") solved++; if(status !== "new") played++; }
     const m = d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
     if(m !== month){ html += `${month ? "</div>" : ""}<h4>${esc(m)}</h4><div class="daygrid">`; month = m; }
-    const kind = no === t ? "today" : no > t ? "upcoming" : "";
+    const kind = no === t ? "today" : "";
     const s = savedFor(days[no], P.cases[caseForDay(P, no)].id);
-    const sub = no === t && status === "new" ? "Today's ticket" : no > t && status === "new" ? "Upcoming"
+    const sub = no === t && status === "new" ? "Today's ticket"
               : status === "won" ? `Solved · ${s.used.length + s.guesses.length - 1}` : label[status];
     html += `<a class="day ${status} ${kind}" href="?pack=${encodeURIComponent(P.id)}&day=${no}" data-day="${no}" ${no === dayNo ? 'aria-current="true"' : ""}>
       <b>#${no}</b><span>${esc(d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" }))}</span><small>${esc(sub)}</small></a>`;
   }
   $("days").innerHTML = html + "</div>";
-  $("daysSummary").textContent = `Today is day #${t} (${fmtDate(t)}). You've solved ${solved} of ${t} days so far` +
-    (last > t ? `, and ${last - t} upcoming days are ready to play ahead.` : ".");
+  $("daysSummary").textContent = `Today is day #${t} (${fmtDate(t)}). You've solved ${solved} of ${t} days so far.`;
   const prev = latestUnplayedBefore(t);                       // most recent unplayed day before today
   $("btnLatestUnplayed").hidden = !prev;
   if(prev) $("btnLatestUnplayed").textContent = `Latest day I haven't played (#${prev})`;
@@ -512,7 +510,7 @@ async function setupDisclaimer(){
     want = PACK_ALIASES[want] || want;
     if(!packList.some(p => p.id === want)) want = packList[0].id;
     const day = parseInt(qs.get("day") || qs.get("case"), 10);   // ?case=N is the old name for day N
-    await selectPack(want, day > 0 ? day : todayNo());
+    await selectPack(want, day > 0 ? day : null);
     await setupDisclaimer();
   }catch(err){ showError(err); }
 })();

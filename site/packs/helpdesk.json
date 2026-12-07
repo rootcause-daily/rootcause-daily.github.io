@@ -3,6 +3,7 @@
  "id_prefix": "hd",
  "title": "Helpdesk & Desktop Support",
  "blurb": "End users, PCs, laptops, phones, printers, Microsoft 365 and the office network, including A+-style bench tickets.",
+ "start_date": "2025-06-09",
  "disclaimer": "Practice scenarios written in the style of A+ exam topics. Not affiliated with, endorsed by, or sourced from CompTIA. CompTIA and A+ are trademarks of CompTIA, Inc.",
  "categories": {
   "net": "Network",

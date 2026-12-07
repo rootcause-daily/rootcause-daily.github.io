@@ -4,34 +4,39 @@
   "title": "Helpdesk & Desktop Support",
   "blurb": "End users, PCs, laptops, phones, printers, Microsoft 365 and the office network, including A+-style bench tickets.",
   "file": "helpdesk.json",
-  "cases": 577
+  "cases": 577,
+  "start_date": "2025-06-09"
  },
  {
   "id": "linux",
   "title": "Linux & vSphere",
   "blurb": "Linux servers that won't serve, plus VMware vSphere hosts, datastores and storage paths.",
   "file": "linux.json",
-  "cases": 413
+  "cases": 413,
+  "start_date": "2025-11-20"
  },
  {
   "id": "winserver",
   "title": "Windows Server, AD & Hyper-V",
   "blurb": "Domain controllers, Group Policy, Kerberos, certificates and file services, plus Hyper-V clusters.",
   "file": "winserver.json",
-  "cases": 102
+  "cases": 102,
+  "start_date": "2026-09-27"
  },
  {
   "id": "network",
   "title": "Packet Captures",
   "blurb": "Here's the complaint, here's the pcap. SYNs into the void, DNS lies, ARP fights, TLS alerts and the zero window. Find the root cause.",
   "file": "network.json",
-  "cases": 75
+  "cases": 75,
+  "start_date": "2026-10-24"
  },
  {
   "id": "cloud",
   "title": "Cloud & Kubernetes",
   "blurb": "Azure and AWS access denials, networks, quotas and cost spikes, plus Kubernetes pods that won't run.",
   "file": "cloud.json",
-  "cases": 150
+  "cases": 150,
+  "start_date": "2026-08-10"
  }
 ]

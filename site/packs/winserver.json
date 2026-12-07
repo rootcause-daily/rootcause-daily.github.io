@@ -3,6 +3,7 @@
  "id_prefix": "ad",
  "title": "Windows Server, AD & Hyper-V",
  "blurb": "Domain controllers, Group Policy, Kerberos, certificates and file services, plus Hyper-V clusters.",
+ "start_date": "2026-09-27",
  "disclaimer": "Fictional practice scenarios. Microsoft, Windows, Windows Server and Active Directory are trademarks of Microsoft Corporation. This pack is not affiliated with, endorsed by, or sourced from Microsoft. Fictional practice scenarios. VMware, vSphere, ESXi, vCenter, vMotion, Hyper-V, Windows Server and other product names are trademarks of their respective owners. This pack is not affiliated with or endorsed by them.",
  "categories": {
   "repl": "Replication & domain controllers",

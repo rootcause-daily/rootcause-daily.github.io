@@ -3,6 +3,7 @@
  "id_prefix": "cl",
  "title": "Cloud & Kubernetes",
  "blurb": "Azure and AWS access denials, networks, quotas and cost spikes, plus Kubernetes pods that won't run.",
+ "start_date": "2026-08-10",
  "disclaimer": "Fictional practice scenarios for learning. Not affiliated with, endorsed by, or sourced from Microsoft or Amazon. Azure is a trademark of Microsoft Corporation; AWS and Amazon Web Services are trademarks of Amazon.com, Inc. or its affiliates. Account IDs, subscription IDs and names are invented. Practice scenarios for learning, set in fictional clusters. Kubernetes is a registered trademark of The Linux Foundation. This pack is not affiliated with, endorsed by, or sourced from The Linux Foundation or the CNCF.",
  "categories": {
   "iam": "Identity & access (IAM / RBAC)",

@@ -15,6 +15,10 @@ Nine packs became five: Helpdesk + A+ → Helpdesk (577), Cloud + Kubernetes →
 Virtualization split (Hyper-V → Windows Server, vSphere/storage → Linux), SOC removed (still in git history).
 App renamed Root Cause; every ticket is a day.
 
+## 2026-12-07 (later): no future days
+Each pack got a start_date so that 30 tickets are queued ahead and the rest are past days. Keep every
+pack's queue above ~2 weeks (validate.py shows "N days queued ahead"); add tickets as it shrinks.
+
 ## Remaining to a full year (365 days each), one helper at a time, ~30-40 tickets per turn
 - [done] Helpdesk 577, Linux 413
 - Windows Server, AD & Hyper-V: 102 → 365 (Windows Server writer; Hyper-V via the virt set)

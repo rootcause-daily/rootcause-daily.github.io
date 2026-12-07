@@ -3,6 +3,7 @@
  "id_prefix": "lx",
  "title": "Linux & vSphere",
  "blurb": "Linux servers that won't serve, plus VMware vSphere hosts, datastores and storage paths.",
+ "start_date": "2025-11-20",
  "disclaimer": "Fictional practice scenarios. VMware, vSphere, ESXi, vCenter, vMotion, Hyper-V, Windows Server and other product names are trademarks of their respective owners. This pack is not affiliated with or endorsed by them.",
  "categories": {
   "svc": "Services & systemd",

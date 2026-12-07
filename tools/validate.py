@@ -8,7 +8,7 @@ Usage:
 check_pack() is also used by tools/check_batch.py and tools/merge_batch.py.
 Standard library only, so it runs anywhere (local, CI, Cloud Shell).
 """
-import json, math, re, sys
+import datetime, json, math, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -19,7 +19,7 @@ ID_RE = re.compile(r"^[a-z0-9_]+$")
 CASE_ID_RE = re.compile(r"^[a-z0-9]+-\d{4}$")
 CASE_FIELDS = {"id", "set", "dx", "from", "subj", "body", "c", "why", "key", "lesson", "topics", "p1", "accept", "near"}
 REQUIRED_CASE = ("id", "dx", "from", "subj", "body", "c", "why")
-TOP_FIELDS = ("id", "id_prefix", "title", "blurb", "categories", "diagnoses", "cases")
+TOP_FIELDS = ("id", "id_prefix", "title", "blurb", "start_date", "categories", "diagnoses", "cases")
 SIMILAR = 0.55          # Jaccard similarity of ticket wording that counts as a near-duplicate
 
 
@@ -191,6 +191,16 @@ def check_pack(p, name=None, only=None):
     for n, subj, w, m in giveaways(p):
         if mine(n - 1):
             errs.append(f"case {n} ({subj!r}): searching '{w}' leaves only {', '.join(m)}. Add look-alike diagnoses or drop that synonym")
+    try:
+        start = datetime.date.fromisoformat(p["start_date"])
+    except ValueError:
+        errs.append("start_date must be YYYY-MM-DD (the date of day #1)")
+        start = None
+    if only is None and start:
+        today_no = (datetime.date.today() - start).days + 1
+        ahead = len(p["cases"]) - today_no
+        if ahead < 14:
+            warns.append(f"only {ahead} days of tickets queued ahead (today is day #{today_no}); add more tickets soon")
     if only is None:
         cat_n = {}
         for d in p["diagnoses"].values():
@@ -198,8 +208,6 @@ def check_pack(p, name=None, only=None):
         for cat, n in cat_n.items():
             if n < 3:
                 warns.append(f"category '{cat}' has only {n} diagnoses; the yellow 'right category' hint gives too much away")
-        if len(p["cases"]) < 365:
-            warns.append(f"{len(p['cases'])} cases: the daily ticket repeats after {len(p['cases'])} days")
     return errs, warns
 
 
@@ -221,7 +229,13 @@ def main():
             continue
         errs, warns = check_pack(p, path.stem)
         n = len(p.get("cases", []))
-        print(f"[{'FAIL' if errs else 'ok'}] {path.name}: {n} cases, {len(p.get('diagnoses', {}))} root causes")
+        sched = ""
+        try:
+            t = (datetime.date.today() - datetime.date.fromisoformat(p["start_date"])).days + 1
+            sched = f", today is day #{t}, {n - t} days queued ahead"
+        except Exception:
+            pass
+        print(f"[{'FAIL' if errs else 'ok'}] {path.name}: {n} cases, {len(p.get('diagnoses', {}))} root causes{sched}")
         for e in errs[:40]:
             print(f"    ERROR  {e}")
         if len(errs) > 40:
@@ -232,7 +246,8 @@ def main():
         if not errs and n == 0:
             print("    (no tickets yet: not listed in the game)")
         if not errs and n > 0:
-            packs[p["id"]] = {"id": p["id"], "title": p["title"], "blurb": p["blurb"], "file": path.name, "cases": n}
+            packs[p["id"]] = {"id": p["id"], "title": p["title"], "blurb": p["blurb"], "file": path.name, "cases": n,
+                              "start_date": p["start_date"]}
 
     # The page carries the CSP as a <meta> tag too (for GitHub Pages, which can't set headers):
     # it must match the header version, minus frame-ancestors (not allowed in <meta>).

@@ -19,8 +19,9 @@ After each ticket the game shows the **key evidence** (and which of it you check
 | Packet Captures | 75 | Network troubleshooting from Wireshark-style captures |
 | Cloud & Kubernetes | 150 | Azure, AWS and Kubernetes |
 
-Every ticket is a day (day 1 = 1 Dec 2026). ☰ lists every day by month: play today's, catch up on
-past days, or play ahead. Only today's ticket counts toward your streak.
+Every ticket is a day. ☰ lists every day so far by month: play today's or catch up on past days.
+Future tickets stay hidden until their day (each pack keeps about a month queued ahead). Only today's
+ticket counts toward your streak.
 
 Entirely AI-generated, from the website to every ticket. **No rights reserved**: see [LICENSE](LICENSE).
 If you can make a better one, please do.
