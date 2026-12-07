@@ -1,0 +1,577 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxb_nfs_stale": {
+   "name": "Stale NFS file handle",
+   "cat": "fs",
+   "aka": [
+    "nfs",
+    "stale file handle",
+    "estale",
+    "export",
+    "mount"
+   ]
+  },
+  "lxb_nfs_export": {
+   "name": "NFS export doesn't allow the client",
+   "cat": "fs",
+   "aka": [
+    "nfs",
+    "exports",
+    "exportfs",
+    "access denied by server",
+    "mount"
+   ]
+  },
+  "lxb_unit_masked": {
+   "name": "systemd unit masked",
+   "cat": "svc",
+   "aka": [
+    "masked",
+    "unmask",
+    "systemctl",
+    "/dev/null",
+    "systemd"
+   ]
+  },
+  "lxb_tasksmax": {
+   "name": "systemd TasksMax (pids cgroup) limit",
+   "cat": "proc",
+   "aka": [
+    "tasksmax",
+    "pids",
+    "cgroup",
+    "threads",
+    "too many processes"
+   ]
+  },
+  "lxb_account_locked": {
+   "name": "User account locked or expired",
+   "cat": "perm",
+   "aka": [
+    "account",
+    "locked",
+    "expired",
+    "chage",
+    "passwd -l",
+    "login",
+    "faillock"
+   ]
+  },
+  "lxb_upstream_fw": {
+   "name": "Upstream network ACL / security group blocking",
+   "cat": "net",
+   "aka": [
+    "security group",
+    "acl",
+    "network firewall",
+    "port blocked",
+    "timeout",
+    "firewall"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "fstab_bad",
+   "from": "Small-office IT contractor",
+   "subj": "Office server won't come up after the cleaner unplugged things",
+   "body": "Over the weekend somebody tidied the server cupboard and unplugged the external backup drive. I plugged the server's power back in and the Debian file server now sits at a minute-and-a-half countdown, then asks for a maintenance login.",
+   "c": {
+    "error": "[ ***  ] A start job is running for /dev/disk/by-uuid/61a2c3d4-5e6f-4a1b-9c2d-3e4f5a6b7c8d (1min 12s / 1min 30s)\n[ TIME ] Timed out waiting for device dev-disk-by\\x2duuid-61a2c3d4\\x2d5e6f\\x2d4a1b\\x2d9c2d\\x2d3e4f5a6b7c8d.device - /dev/disk/by-uuid/61a2c3d4-5e6f-4a1b-9c2d-3e4f5a6b7c8d.\n[DEPEND] Dependency failed for mnt-backup.mount - /mnt/backup.\n[DEPEND] Dependency failed for local-fs.target - Local File Systems.",
+    "history": "/etc/fstab\nUUID=0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0  /            ext4  errors=remount-ro  0 1\nUUID=61a2c3d4-5e6f-4a1b-9c2d-3e4f5a6b7c8d  /mnt/backup  ext4  defaults           0 2",
+    "df": "lsblk (maintenance shell)\nNAME   SIZE TYPE MOUNTPOINTS\nsda    1.8T disk\n├─sda1 512M part /boot/efi\n└─sda2 1.8T part /\n(no sdb: the USB drive isn't connected)",
+    "dmesg": "No I/O errors on sda. Root filesystem mounted cleanly."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "/mnt/backup is in fstab without nofail, so systemd treats it as required for Local File Systems. With the USB drive unplugged it waits 90 seconds for the device and then stops the boot in emergency mode.",
+   "lesson": "Removable or non-essential disks in fstab need nofail (and perhaps x-systemd.device-timeout=10s); otherwise their absence blocks the whole boot. To boot now, plug the drive in or comment the line out from the maintenance shell.",
+   "topics": [
+    "Boot",
+    "fstab"
+   ],
+   "near": {
+    "fsck_needed": "The root filesystem is clean; the boot waits for a device that isn't connected.",
+    "grub_broken": "GRUB and the kernel did their job; systemd is waiting for a mount."
+   }
+  },
+  {
+   "dx": "crlf",
+   "from": "Julia, operations",
+   "subj": "My loop over the server list fails for every name but works by hand",
+   "body": "I made servers.txt from the asset spreadsheet and loop over it with while read to check uptime on each box. Every single ssh fails, saying the name can't be resolved. ssh web01 typed by hand works fine.",
+   "c": {
+    "error": "bash -x ./check.sh 2>&1 | head -3\n+ read -r h\n+ ssh $'web01\\r' uptime\n: Name or service not known",
+    "perms": "cat -A servers.txt | head -3\nweb01^M$\nweb02^M$\ndb01^M$",
+    "dig": "getent hosts web01\n10.2.0.11       web01.corp.example web01",
+    "change": "\"I exported the sheet as CSV on my laptop and copied it over.\""
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "servers.txt has CRLF line endings, so read gets 'web01\\r'. The carriage return becomes part of the name ssh looks up, which DNS can't resolve; typing the name works because there's no \\r. (The terminal even prints the error garbled, because of the \\r.)",
+   "lesson": "Data files from spreadsheets and other systems carry CRLF too, not only scripts. `cat -A` shows ^M$ at line ends; strip with dos2unix or `tr -d '\\r'` before looping over the file.",
+   "topics": [
+    "Shell scripting"
+   ],
+   "near": {
+    "dns_resolver": "DNS resolves web01 instantly; look at exactly what name was sent.",
+    "host_unresolvable": "The name resolves when typed. Something extra is attached to it in the loop."
+   }
+  },
+  {
+   "dx": "deleted_open",
+   "from": "Lin, researcher",
+   "subj": "Home quota still full after I deleted my huge output file",
+   "body": "My simulation's output was 60 GB so I deleted it from my home dir on compute03, but the quota warning still says I'm at 98% and new jobs can't write. The simulation itself is still running in a screen session.",
+   "c": {
+    "df": "quota -s\nDisk quotas for user lin (uid 3107):\n     Filesystem   space   quota   limit   grace   files   quota   limit   grace\n/dev/mapper/vg-home  98000M* 95000M  100000M  6days    1840       0       0\n\ndu -sh ~\n37G\t/home/lin",
+    "proc": "lsof +L1 -u lin\nCOMMAND   PID USER   FD   TYPE DEVICE    SIZE/OFF NLINK    NODE NAME\nsim_mpi 22817  lin    1w   REG  253,5 64424509440     0 2490391 /home/lin/runs/r42/nohup.out (deleted)",
+    "history": "lin's history (yesterday 17:02):\nrm ~/runs/r42/nohup.out",
+    "others": "\"Only Lin's quota. /home as a whole is at 61%.\""
+   },
+   "key": [
+    "df",
+    "proc"
+   ],
+   "why": "The simulation was started with nohup and still has nohup.out open as its stdout. Deleting the name doesn't release the blocks; they still count against Lin's quota until the process closes the file or exits.",
+   "lesson": "Deleted-but-open files keep using space and quota. Truncate a live output file (`: > file`) instead of deleting it, and send long jobs' output somewhere planned from the start.",
+   "topics": [
+    "Disk space",
+    "Quotas"
+   ],
+   "near": {
+    "disk_full": "The filesystem has room; it's this user's quota, and the deleted file still counts."
+   }
+  },
+  {
+   "dx": "deleted_open",
+   "from": "Facilities office",
+   "subj": "Shared drive still full even after we cleared space",
+   "body": "The S: drive on files03 said it was full. Our admin deleted a 25 GB folder of old ISO images this morning, but S: still shows almost no free space on our PCs.",
+   "c": {
+    "df": "df -h /srv/samba/shared\nFilesystem  Size  Used Avail Use% Mounted on\n/dev/sdb1   500G  497G  3.1G 100% /srv/samba/shared\n\ndu -sh /srv/samba/shared\n471G\t/srv/samba/shared",
+    "proc": "lsof +L1 /srv/samba/shared\nCOMMAND   PID    USER  FD  TYPE DEVICE    SIZE/OFF NLINK  NODE NAME\nsmbd    14402 mfranke 38r  REG   8,17 26843545600     0 77061 /srv/samba/shared/IT/iso/winsrv2019.iso (deleted)",
+    "others": "\"M. Franke from IT has had that ISO mounted as a virtual DVD drive on his PC since last week.\"",
+    "history": "Admin, 09:12: rm -rf /srv/samba/shared/IT/iso"
+   },
+   "key": [
+    "df",
+    "proc"
+   ],
+   "why": "A client PC still has the ISO open over SMB (mounted as a virtual DVD), so his smbd process holds the deleted file open. Its 25 GB stays allocated until he ejects it or his SMB session ends.",
+   "lesson": "On a file server, 'deleted but space not freed' usually means a client still has the file open. lsof (or smbstatus) shows who; ask them to close it or end that session.",
+   "topics": [
+    "Disk space",
+    "Samba"
+   ],
+   "near": {
+    "disk_full": "It's full, but du is 26 GB smaller than df. Something still holds the deleted data."
+   }
+  },
+  {
+   "dx": "fs_readonly",
+   "from": "Web team",
+   "subj": "Uploads on cms02 fail with an error about the file system",
+   "body": "Editors can't upload images to the CMS since about 10:15: PHP says the file system is read-only. Pages still load fine. Nobody touched the server today.",
+   "c": {
+    "dmesg": "EXT4-fs error (device sda3): ext4_lookup:1859: inode #786434: comm php-fpm: deleted inode referenced: 786951\nAborting journal on device sda3-8.\nEXT4-fs (sda3): Remounting filesystem read-only\nEXT4-fs error (device sda3): ext4_lookup:1859: inode #786434: comm php-fpm: deleted inode referenced: 786951",
+    "df": "findmnt /var/www\nTARGET   SOURCE    FSTYPE OPTIONS\n/var/www /dev/sda3 ext4   ro,relatime",
+    "journal": "php-fpm[1220]: PHP Warning:  move_uploaded_file(/var/www/cms/uploads/2026/12/banner.jpg): Failed to open stream: Read-only file system",
+    "others": "\"Virtualisation team: no storage alarms; other VMs on the same datastore are fine.\""
+   },
+   "key": [
+    "dmesg",
+    "df"
+   ],
+   "why": "ext4 found inconsistent metadata (a directory entry pointing at a deleted inode). With the default errors=remount-ro it aborted the journal and made the filesystem read-only to stop further damage. There are no I/O errors this time; the on-disk structures themselves are damaged.",
+   "lesson": "'Remounting filesystem read-only' can come from I/O errors or from metadata corruption; the lines just before it tell you which. Either way: stop writers, unmount, `fsck -f`, mount again, and find out how it got corrupted.",
+   "topics": [
+    "Filesystems",
+    "ext4"
+   ],
+   "accept": [
+    "fsck_needed"
+   ],
+   "near": {
+    "mounted_ro": "Nobody mounted it ro; ext4 did it when it found an error.",
+    "selinux_context": "The message is 'Read-only file system', not 'Permission denied'."
+   }
+  },
+  {
+   "dx": "nfs_hang",
+   "from": "Customer support lead",
+   "subj": "Intranet totally frozen, every page spins forever",
+   "body": "Nobody can open the intranet since 10 minutes ago. The browser just spins, no error page. The IT status page, which is on a different server, loads fine.",
+   "c": {
+    "proc": "ps -eo pid,stat,wchan:22,cmd | grep [h]ttpd | head -4\n 3402 D    rpc_wait_bit_killable  /usr/sbin/httpd -DFOREGROUND\n 3403 D    rpc_wait_bit_killable  /usr/sbin/httpd -DFOREGROUND\n 3407 D    rpc_wait_bit_killable  /usr/sbin/httpd -DFOREGROUND\n 3411 D    rpc_wait_bit_killable  /usr/sbin/httpd -DFOREGROUND\n(150 of 150 workers in D state; CPU 2% busy)",
+    "dmesg": "[Sun Dec  6 09:47:12 2026] nfs: server docstore.corp.example not responding, still trying",
+    "journal": "httpd[3110]: [mpm_prefork:error] [pid 3110] AH00161: server reached MaxRequestWorkers setting, consider raising the MaxRequestWorkers setting",
+    "ss": "ss -tln 'sport = :443'\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port\nLISTEN 511    511          *:443            *:*",
+    "others": "\"The intranet's documents are in /srv/docs, which is mounted from docstore.\""
+   },
+   "key": [
+    "proc",
+    "dmesg"
+   ],
+   "why": "The intranet's document root is on an NFS mount whose server stopped answering. Every worker that touches a file blocks in uninterruptible sleep; once all 150 are stuck, Apache can't accept new requests and connections pile up in the listen queue.",
+   "lesson": "All workers busy but CPU idle → look at what they wait on (ps STAT and WCHAN). D state plus rpc_*/nfs_* waits = network filesystem. Raising MaxRequestWorkers would only create more stuck workers.",
+   "topics": [
+    "NFS",
+    "Apache"
+   ],
+   "near": {
+    "svc_not_running": "httpd is running and listening; its workers are all stuck.",
+    "lxb_nfs_stale": "A stale handle returns an error at once; these workers wait forever."
+   }
+  },
+  {
+   "dx": "nfs_hang",
+   "from": "Patch team",
+   "subj": "app31 stuck shutting down during the patch window",
+   "body": "During patching app31 sat at the shutdown screen for 20+ minutes. We had to hard reset it from vCenter. Same thing happened on app32. The other app servers patched fine.",
+   "c": {
+    "journal": "journalctl -b -1 -n 5\nsystemd[1]: Unmounting mnt-exports.mount - /mnt/exports...\nkernel: nfs: server fs09.corp.example not responding, still trying\nsystemd[1]: mnt-exports.mount: Unmounting timed out. Terminating.\nkernel: nfs: server fs09.corp.example not responding, still trying\n(log ends here: hard reset)",
+    "error": "Console at the time:\n[ ***  ] A stop job is running for /mnt/exports (1min 12s / 1min 30s)",
+    "history": "Patch runbook since last month: 1) shut down fs09 (file server) 2) patch the app servers. It used to be the other way round.",
+    "others": "\"Only app31 and app32 mount /mnt/exports from fs09.\""
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "The new runbook shuts down the NFS server before its clients. When app31 and app32 reboot, systemd tries to unmount /mnt/exports and stop the processes using it, but every operation on the hard mount waits for fs09, which is gone, so shutdown never completes.",
+   "lesson": "A hard NFS mount waits for its server, even during shutdown. Patch and reboot clients first and their file servers last (or unmount the clients before taking the server down).",
+   "topics": [
+    "NFS",
+    "Patching"
+   ],
+   "near": {
+    "lxb_nfs_stale": "Stale handles fail immediately; here everything waits for a server that's switched off."
+   }
+  },
+  {
+   "dx": "fw_block",
+   "from": "Sales manager",
+   "subj": "CRM works in the office but not at the new branch",
+   "body": "Since we opened the Leeds branch, staff there can't open crm.corp.example; it just times out. At head office it works perfectly. The branch can reach email and the intranet.",
+   "c": {
+    "fw": "firewall-cmd --list-all --zone=public   (on crm01)\npublic (active)\n  target: DROP\n  interfaces: ens192\n  services: ssh\n  ports:\n  rich rules:\n\trule family=\"ipv4\" source address=\"10.10.0.0/16\" port port=\"443\" protocol=\"tcp\" accept",
+    "ip": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.4.15",
+       "10.10.5.20",
+       "TCP",
+       66,
+       "55120 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1360 WS=256 SACK_PERM"
+      ],
+      [
+       "1.004112",
+       "10.20.4.15",
+       "10.10.5.20",
+       "TCP",
+       66,
+       "[TCP Retransmission] 55120 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1360 WS=256 SACK_PERM"
+      ],
+      [
+       "2.410877",
+       "10.10.8.31",
+       "10.10.5.20",
+       "TCP",
+       66,
+       "60212 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "2.411020",
+       "10.10.5.20",
+       "10.10.8.31",
+       "TCP",
+       66,
+       "443 → 60212 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM WS=128"
+      ]
+     ],
+     "note": "tcpdump on crm01: the branch PC (10.20.4.15) gets no answer; an HQ PC (10.10.8.31) does."
+    },
+    "dig": "crm.corp.example → 10.10.5.20 from both sites.",
+    "others": "\"Branch subnet is 10.20.4.0/24. Head office is 10.10.0.0/16.\""
+   },
+   "key": [
+    "fw",
+    "ip"
+   ],
+   "why": "crm01 only accepts 443 from head office's 10.10.0.0/16 through a rich rule, and its zone drops everything else. The branch's 10.20.4.0/24 wasn't added, so its SYNs arrive and are silently dropped, and the browsers time out.",
+   "lesson": "'Works from here, not from there' → compare the source addresses with source-restricted rules (rich rules, ipsets, allow-lists). A capture on the server proves the packets arrive and shows whether anything answers.",
+   "topics": [
+    "Firewalls",
+    "firewalld"
+   ],
+   "near": {
+    "no_default_route": "crm01 answers HQ clients on other subnets, so its routing works. The branch's packets are dropped on arrival.",
+    "lxb_upstream_fw": "The branch's SYNs reach crm01 (see the capture); the drop is on the server itself."
+   }
+  },
+  {
+   "dx": "no_default_route",
+   "from": "Monitoring team",
+   "subj": "Monitoring says ldap03 is down, but its neighbours use it fine",
+   "body": "Our Zabbix server in the other data centre marks ldap03 unreachable since its migration to the new VLAN yesterday. Servers in the same rack use it for logins without any trouble.",
+   "c": {
+    "ip": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.60.1.5",
+       "10.44.8.13",
+       "TCP",
+       74,
+       "51320 → 10050 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "1.013220",
+       "10.60.1.5",
+       "10.44.8.13",
+       "TCP",
+       74,
+       "[TCP Retransmission] 51320 → 10050 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "2.200011",
+       "10.60.1.5",
+       "10.44.8.13",
+       "ICMP",
+       98,
+       "Echo (ping) request  id=0x1a2b, seq=1/256, ttl=60 (no response found!)"
+      ]
+     ],
+     "note": "tcpdump on ldap03: requests from the Zabbix server arrive; nothing goes back. 'ip route get 10.60.1.5' → RTNETLINK answers: Network is unreachable."
+    },
+    "fw": "nft list ruleset → (empty). No host firewall on ldap03.",
+    "history": "/etc/network/interfaces on ldap03:\nauto ens18\niface ens18 inet static\n    address 10.44.8.13/24\n\nMigration notes: 'changed address 10.44.2.13 → 10.44.8.13, removed old gateway line'.",
+    "others": "\"Clients on 10.44.8.0/24 log in fine. Everything on other subnets fails.\""
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "When ldap03 was re-addressed, the old gateway line was removed and no new one added. Same-subnet clients work; requests from other subnets arrive, but the kernel has no route to send the replies, so from Zabbix it looks exactly like a firewall drop.",
+   "lesson": "Packets arriving and nothing going back isn't always a firewall: check the host can route the reply (`ip route get <client>`). A server needs a default route even if it 'only serves' and never starts connections itself.",
+   "topics": [
+    "Networking",
+    "Debian"
+   ],
+   "near": {
+    "fw_block": "There's no host firewall at all; the replies simply have no route."
+   }
+  },
+  {
+   "dx": "nologin_shell",
+   "from": "Developer channel",
+   "subj": "git push to our Gitea fails after the server rebuild",
+   "body": "Since the Gitea VM was rebuilt with the new Ansible role, git push and pull over SSH fail for everyone with 'Could not read from remote repository'. HTTPS clone works, and the web UI shows our keys correctly.",
+   "c": {
+    "error": "$ git push\nThis account is currently not available.\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",
+    "perms": "getent passwd git\ngit:x:998:998:Git Version Control:/home/git:/usr/sbin/nologin\n\nls -l /home/git/.ssh/authorized_keys\n-rw------- 1 git git 9214 Dec  5 12:30 /home/git/.ssh/authorized_keys\n(entries look like: command=\"/usr/local/bin/gitea --config=/etc/gitea/app.ini serv key-3\",no-port-forwarding,... ssh-ed25519 AAAA...)",
+    "journal": "sshd[1440]: Accepted publickey for git from 10.3.3.41 port 50122 ssh2: ED25519 SHA256:(fingerprint)",
+    "history": "Role task: user: name=git system=yes shell=/usr/sbin/nologin   # copied from the hardening baseline"
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "Gitea's SSH access works by sshd running the forced command from authorized_keys, and sshd always runs commands through the user's login shell. The rebuilt role gave git /usr/sbin/nologin, so nologin runs instead of `gitea serv`: authentication succeeds but nothing reaches Gitea.",
+   "lesson": "sshd runs every command, including forced commands, as `<login shell> -c \"<command>\"`. Accounts used for git or rsync over SSH need a real shell; restrict them with the forced command instead.",
+   "topics": [
+    "SSH",
+    "Git"
+   ],
+   "near": {
+    "ssh_key_missing": "The key is accepted ('Accepted publickey'); what runs after login fails.",
+    "ssh_perms": "authorized_keys is 600 and sshd uses it; the failure comes after authentication."
+   }
+  },
+  {
+   "dx": "ssh_perms",
+   "from": "Nick, new hire",
+   "subj": "Server keeps asking me for a password I don't have",
+   "body": "IT gave me a key file for the build servers. I saved it in my home folder's ssh directory on my Fedora laptop and ran ssh -i with it, but it prints a big warning and then asks for a password. I was told there is no password.",
+   "c": {
+    "error": "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@         WARNING: UNPROTECTED PRIVATE KEY FILE!          @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\nPermissions 0644 for '/home/nick/.ssh/build_ed25519' are too open.\nIt is required that your private key files are NOT accessible by others.\nThis private key will be ignored.\nLoad key \"/home/nick/.ssh/build_ed25519\": bad permissions\nnick@build02's password:",
+    "perms": "ls -l ~/.ssh/build_ed25519\n-rw-r--r--. 1 nick nick 411 Dec  6 09:31 /home/nick/.ssh/build_ed25519",
+    "journal": "Server side (build02): only 'Failed password for nick' attempts; no public key was offered.",
+    "change": "\"I downloaded the key from the team vault in the browser, which saved it like any other file.\""
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The private key file is readable by everyone (0644). The ssh client refuses to load a private key others can read, ignores it, and falls back to password authentication.",
+   "lesson": "Private keys must be 600 (or 400) and owned by you, or ssh ignores them. The warning names the file and the fix: chmod 600.",
+   "topics": [
+    "SSH",
+    "Permissions"
+   ],
+   "near": {
+    "ssh_wrong_key": "The right key is chosen with -i; ssh refuses to use it because of its permissions.",
+    "ssh_key_missing": "The server never sees the key: the client drops it first."
+   }
+  },
+  {
+   "dx": "ssh_perms",
+   "from": "Ops team",
+   "subj": "Team account 'ops' stopped accepting our keys on jump02",
+   "body": "We all use the shared 'ops' account on jump02 with our own keys. Since this morning everyone gets a password prompt. Yesterday Mia made the account's files editable for the ops group so people stop overwriting each other's scripts.",
+   "c": {
+    "journal": "sshd[8812]: Authentication refused: bad ownership or modes for directory /home/ops",
+    "perms": "namei -l /home/ops/.ssh/authorized_keys\nf: /home/ops/.ssh/authorized_keys\ndr-xr-xr-x root root /\ndrwxr-xr-x root root home\ndrwxrwsr-x ops  ops  ops\ndrwx------ ops  ops  .ssh\n-rw------- ops  ops  authorized_keys",
+    "history": "Mia, yesterday 17:20:\nchmod 2775 /home/ops",
+    "others": "\"Personal accounts on jump02 work fine.\""
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "sshd's StrictModes also checks the home directory. /home/ops is now group-writable (2775), so any group member could replace ~/.ssh; sshd refuses keys for that account even though .ssh and authorized_keys are fine.",
+   "lesson": "The home directory counts: keys are refused if ~ is group- or world-writable, not only ~/.ssh. Share files through a separate group directory instead of loosening a home directory.",
+   "topics": [
+    "SSH",
+    "Permissions"
+   ],
+   "near": {
+    "ssh_key_missing": "The keys are in authorized_keys and unchanged; sshd refuses the path."
+   }
+  },
+  {
+   "dx": "wrong_owner",
+   "from": "Paul, application owner",
+   "subj": "Service dies at start, but works when I run it myself with sudo",
+   "body": "The inventory-sync service on app09 fails right after starting since yesterday. When I run the binary by hand with sudo it starts fine, so the config must be OK. I ran it that way yesterday to test a flag.",
+   "c": {
+    "systemctl": "× inventory-sync.service - Inventory sync\n     Active: failed (Result: exit-code) since Sun 2026-12-06 07:00:03 UTC\n    Process: 4410 ExecStart=/opt/invsync/bin/inventory-sync (code=exited, status=1/FAILURE)\n(unit runs as User=invsync)",
+    "journal": "inventory-sync[4410]: level=fatal msg=\"cannot open log file\" error=\"open /var/log/inventory-sync/sync.log: permission denied\"",
+    "perms": "ls -l /var/log/inventory-sync/\n-rw-r--r-- 1 root    root      18342 Dec  5 15:02 sync.log\n-rw-r--r-- 1 invsync invsync  922133 Dec  4 23:59 sync.log.1\n\nls -ld /var/log/inventory-sync\ndrwxr-xr-x 2 invsync invsync 4096 Dec  5 00:00 /var/log/inventory-sync",
+    "selinux": "SELinux enforcing; no AVC denials."
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "Running the program as root yesterday created a fresh sync.log owned by root with mode 644. The service runs as invsync, can't open that file for writing and exits at startup. Run as root, the same binary can write anything, which is why the manual test 'works'.",
+   "lesson": "Testing a service as root leaves root-owned files (logs, PID files, caches) behind. Test as the service user (`sudo -u invsync ...`), and after a root run look for files it created.",
+   "topics": [
+    "Permissions",
+    "systemd"
+   ],
+   "near": {
+    "selinux_context": "No AVC denials; the file belongs to root and the service isn't root."
+   }
+  },
+  {
+   "dx": "wrong_owner",
+   "from": "Sofia, analyst",
+   "subj": "Can't save changes to my files any more",
+   "body": "IT restored my home folder on the analysis server after the disk swap. Now vim says it can't open the file for writing when I save my scripts. I can open and read everything fine.",
+   "c": {
+    "error": "\"analysis.py\" E212: Can't open file for writing",
+    "perms": "ls -l ~/projects | head -3\n-rw-r--r-- 1 root root 4211 Nov 30 14:02 analysis.py\n-rw-r--r-- 1 root root 9120 Nov 30 14:02 notes.md\n\nid\nuid=3204(sofia) gid=3204(sofia) groups=3204(sofia),3010(analysts)",
+    "history": "Restore, Nov 30 (as root):\ncp -r /mnt/restore/home/sofia /home/",
+    "df": "/home is 44% used."
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "The restore used `cp -r` as root, which doesn't keep ownership, so every file now belongs to root and is only readable by Sofia. She can read her files but can't change them or create new ones.",
+   "lesson": "Restore user data with tools that keep owners and modes (cp -a, rsync -a, tar as root) and spot-check with ls -l afterwards.",
+   "topics": [
+    "Permissions"
+   ],
+   "near": {
+    "fs_readonly": "Other users can write to /home; only Sofia's files are affected.",
+    "disk_full": "/home has plenty of space."
+   }
+  },
+  {
+   "dx": "nproc_limit",
+   "from": "Batch scheduler",
+   "subj": "Jobs for user etl fail with 'failed to execute /bin/bash'",
+   "body": "Since 01:00 every job that switches to the etl user on batch04 fails immediately. Jobs for other users on the same server run fine. Error text below.",
+   "c": {
+    "error": "su: failed to execute /bin/bash: Resource temporarily unavailable",
+    "proc": "ps -L -u etl --no-headers | wc -l\n1024\n\nps -u etl -o pid,etime,cmd | head -3\n  PID     ELAPSED CMD\n 7710    05:12:44 /usr/bin/python3 /opt/etl/extract.py --tbl orders\n 7711    05:12:44 /usr/bin/python3 /opt/etl/extract.py --tbl items\n(about 900 extract.py processes since 01:00, all waiting on a database lock)\n\nfree -m: 40% used, no OOM messages.",
+    "history": "/etc/security/limits.d/90-etl.conf:\netl  soft  nproc  1024\netl  hard  nproc  1024",
+    "others": "\"The DB team had a long-running lock on the orders table overnight.\""
+   },
+   "key": [
+    "error",
+    "proc"
+   ],
+   "why": "The etl user already has 1024 processes, its nproc limit, mostly extract.py jobs stuck behind a database lock since 01:00. Starting the job's shell as etl means one more process for that user, so exec fails with EAGAIN ('Resource temporarily unavailable').",
+   "lesson": "'Resource temporarily unavailable' when starting something as a particular user = that user hit its process limit. Count with `ps -L -u user | wc -l` and clear what's piling up before raising the limit.",
+   "topics": [
+    "Limits",
+    "Batch jobs"
+   ],
+   "near": {
+    "oom": "Memory is fine; the user simply has too many processes.",
+    "script_not_exec": "/bin/bash is fine for everyone else; the error is EAGAIN, not permission denied."
+   }
+  },
+  {
+   "dx": "not_enabled",
+   "from": "Ivo, developer",
+   "subj": "None of my containers are running after the weekend",
+   "body": "Our test box dev-ct01 (Rocky 9) had a power cut on Saturday. Since then 'docker ps' says it cannot connect to the Docker daemon. All the containers have restart: always, so they should come back by themselves.",
+   "c": {
+    "error": "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+    "systemctl": "○ docker.service - Docker Application Container Engine\n     Loaded: loaded (/usr/lib/systemd/system/docker.service; disabled; preset: disabled)\n     Active: inactive (dead)\nTriggeredBy: ○ docker.socket",
+    "history": "Oct 2:\ndnf install docker-ce docker-ce-cli containerd.io\nsystemctl start docker",
+    "df": "/var/lib/docker is 38% used."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "On RHEL-family distros newly installed services are disabled by default (preset: disabled). Docker was started by hand after installation but never set to start at boot, so after the power cut the daemon stayed down, and restart: always only works when the daemon is running.",
+   "lesson": "restart: always is the daemon's job: no daemon, no containers. On RHEL/Rocky use `systemctl enable --now` for new services; Debian and Ubuntu usually enable them on install, RHEL doesn't.",
+   "topics": [
+    "systemd",
+    "Docker"
+   ],
+   "near": {
+    "svc_not_running": "It isn't running, true. Why didn't it start after the power cut?",
+    "docker_disk": "/var/lib/docker has plenty of space."
+   }
+  },
+  {
+   "dx": "not_enabled",
+   "from": "Rui, sysadmin",
+   "subj": "Backup agent dead after every reboot although systemd says it's set up",
+   "body": "Vendor's backup agent on fs12: `systemctl is-enabled fsagent` agrees it should start, yet after every reboot it's dead until someone starts it. No errors in its log. I'm losing my mind.",
+   "c": {
+    "systemctl": "systemctl is-enabled fsagent\nenabled\n\nsystemctl get-default\nmulti-user.target\n\nsystemctl status fsagent\n○ fsagent.service - Vendor backup agent\n     Loaded: loaded (/etc/systemd/system/fsagent.service; enabled; preset: disabled)\n     Active: inactive (dead)",
+    "history": "grep -A1 Install /etc/systemd/system/fsagent.service\n[Install]\nWantedBy=graphical.target\n\nls /etc/systemd/system/graphical.target.wants/\nfsagent.service",
+    "journal": "journalctl -b -u fsagent\n-- No entries --",
+    "others": "\"The vendor's install guide was written for desktop workstations.\""
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "The unit is hooked into graphical.target, but fs12 boots to multi-user.target, which never pulls graphical.target in. The symlink exists, so is-enabled reports 'enabled', yet nothing asks for the unit during boot.",
+   "lesson": "'enabled' only means a symlink exists in some target's .wants/ directory. Check that target is actually reached (systemctl get-default, list-dependencies). Server daemons belong in WantedBy=multi-user.target.",
+   "topics": [
+    "systemd"
+   ],
+   "near": {
+    "lxb_unit_masked": "A masked unit would show 'masked' and refuse to start even by hand.",
+    "svc_segfault": "It never even starts at boot; the journal has no entries for it."
+   }
+  }
+ ]
+}
