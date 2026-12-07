@@ -1,0 +1,404 @@
+{
+ "pack": "virtualization",
+ "cases": [
+  {
+   "dx": "stun_on_removal",
+   "from": "Kim, SAP basis",
+   "subj": "SAP stalls for half a minute every night at 23:41",
+   "body": "Our night batch on SAPDB01 logs a 30-40 second gap every night around 23:41. Users on the night shift see the SAP GUI hang, then it carries on. Network team says no drops.",
+   "c": {
+    "events": "SAPDB01 vmware.log:\n2026-11-25T23:41:07.112Z In(05) vmx - SnapshotVMXConsolidateOnlineCB: Starting consolidation\n2026-11-25T23:41:42.905Z In(05) vcpu-0 - Checkpoint_Unstun: vm stopped for 35792846 us\n2026-11-25T23:41:43.001Z In(05) vmx - SnapshotVMXConsolidateOnlineCB: Done with consolidate",
+    "backup": "Job SAP-Prod: SAPDB01 snapshot created 22:58, data read 23:00-23:40 (2.1 TB disk, 186 GB changed), snapshot removal requested 23:41.",
+    "perf": "SAPDB01 writes ~380 MB/s during the night batch. Datastore DS-SAP-02 on NL-SAS tier, DAVG 12-18 ms at night.",
+    "snap": "Snapshot manager: no snapshots outside the backup window.",
+    "vmkping": "No network loss; guest network counters show no drops."
+   },
+   "key": [
+    "events",
+    "backup"
+   ],
+   "why": "The backup snapshot sits open for 40 minutes while the batch writes heavily into the delta. At removal, ESXi must merge that delta and then briefly stun the VM to switch back to the base disk; with a large delta on slow storage the final stun lasted ~36 seconds (Checkpoint_Unstun). Move the backup away from the batch, use faster storage, or use array snapshot integration.",
+   "lesson": "A regular freeze that lines up with backup snapshot removal is a stun. 'Checkpoint_Unstun: vm stopped for N us' in vmware.log measures it. Keep snapshots short-lived on write-heavy VMs.",
+   "topics": [
+    "vSphere",
+    "Snapshots",
+    "Backup"
+   ],
+   "near": {
+    "vmotion_vmk_down": "The network is fine. What was the hypervisor doing to the VM at 23:41?"
+   }
+  },
+  {
+   "dx": "cbt_corrupt",
+   "from": "Backup admin",
+   "subj": "Nightly FILES01 backup now takes six hours",
+   "body": "The nightly backup of FILES01 used to take 25 minutes. For the last week it takes six hours and reads the whole 4 TB disk, yet only transfers a few GB. Nobody touched the job settings.",
+   "c": {
+    "backup": "Job FILES-Nightly, FILES01, every night since 2026-11-19:\n  Hard disk 2 (4.0 TB): CBT data is invalid, failing over to legacy incremental backup. No action is required, next job run should start using CBT again.\n  Hard disk 2: 4.0 TB read at 190 MB/s, 6.2 GB transferred [hotadd]",
+    "change": "\"FILES01 was restored from backup on 18 November after a ransomware scare (whole VM restore).\"",
+    "datastore": "FILES01 folder: FILES01_1.vmdk, FILES01_1-ctk.vmdk present. Datastore 58% used.",
+    "snap": "No leftover snapshots. Hard disks are base disks.",
+    "perf": "Proxy hot-add transfers at expected speed; the time goes on reading the full disk."
+   },
+   "key": [
+    "backup",
+    "change"
+   ],
+   "why": "Changed Block Tracking for disk 2 has been invalid since the VM restore, so every incremental falls back to reading the entire 4 TB disk and comparing it. The warning says the next run should recover, but it hasn't after a week. Reset CBT on the VM (disable and re-enable it with a snapshot cycle), after which incrementals read only changed blocks again.",
+   "lesson": "An incremental that suddenly reads the whole disk means the change tracking (CBT on vSphere, RCT on Hyper-V) can't be trusted. If it doesn't heal on the next run, reset CBT.",
+   "topics": [
+    "vSphere",
+    "Backup"
+   ],
+   "near": {
+    "transport_mode": "The proxy is using hot-add at full speed. Why is it reading every block?"
+   }
+  },
+  {
+   "dx": "transport_mode",
+   "from": "Felix, Infrastructure",
+   "subj": "Backups crawl at 45 MB/s since we split the clusters",
+   "body": "We moved the backup proxies into the new management cluster last week. Since then the production backup job runs at 45 MB/s and overruns into the morning. The repository is idle most of the time.",
+   "c": {
+    "backup": "Job PROD-Daily:\n  Using backup proxy VBRPROXY03 for disk Hard disk 1 [nbd]\n  Unable to hot add source disk, failing over to network mode...\n  Hard disk 1 (300 GB) 41 MB/s\n  Primary bottleneck: Source",
+    "change": "\"Proxies VBRPROXY01-03 migrated from cluster PROD to cluster MGMT, which can't see the PROD datastores.\"",
+    "vnet": "ESXi management vmkernel ports (vmk0, used for NBD transfers): 1 GbE uplinks on PROD hosts.",
+    "array": "Production array latency 1-2 ms during the job; controllers 20% busy.",
+    "datastore": "Backup repository 62% used, write latency low."
+   },
+   "key": [
+    "backup",
+    "change"
+   ],
+   "why": "Hot-add needs the proxy VM to run on a host that can access the source VM's datastore. In the MGMT cluster it can't, so every disk falls back to NBD, which streams data over the ESXi management network (1 GbE here). The array and repository are idle; the transport is the bottleneck. Put a proxy back in PROD or use direct SAN access.",
+   "lesson": "Backup throughput stuck near one management link's speed with '[nbd]' in the log means the proxy isn't using hot-add or SAN mode. Check where the proxy lives relative to the datastores.",
+   "topics": [
+    "vSphere",
+    "Backup"
+   ],
+   "near": {
+    "cbt_corrupt": "The job isn't reading more data than usual; it's reading it slowly. How is it reading?"
+   }
+  },
+  {
+   "dx": "backup_repo_full",
+   "from": "Backup alert mail",
+   "subj": "Job HV-Tier2 failed: 9 of 22 VMs",
+   "body": "Backup job HV-Tier2 (Hyper-V cluster HVCL1) finished with errors at 01:52. 13 VMs succeeded, 9 failed. Same job worked until Tuesday.",
+   "c": {
+    "backup": "HV-Tier2, 2026-11-27:\n  01:31 APP14: Error: There is not enough space on the disk. Failed to write data to the file [E:\\Backups\\HV-Tier2\\APP14.vm-4412D2026-11-27T010211.vbk].\n  01:33 APP15: Error: There is not enough space on the disk.\n  ...\n  Checkpoints created and removed successfully on all VMs.",
+    "datastore": "Repository REPO02 volume E: 24.0 TB, free 41 MB.",
+    "change": "\"Compliance asked us to keep 60 restore points instead of 14, changed on the 1st.\"",
+    "guestlog": "vssadmin list writers in APP14: all writers [1] Stable, No error.",
+    "cluster": "Cluster healthy; all CSVs Direct, no failed resources."
+   },
+   "key": [
+    "backup",
+    "datastore",
+    "change"
+   ],
+   "why": "Checkpoints and VSS work; the failures happen when writing to the repository, which is full. Raising retention from 14 to 60 restore points needed roughly four times the space, and it ran out on Tuesday. VMs later in the job fail first. Add capacity or reduce retention.",
+   "lesson": "Read where in the pipeline a backup fails: checkpoint/VSS errors are source-side, 'not enough space' on the backup file path is target-side. Size the repository before changing retention.",
+   "topics": [
+    "Hyper-V",
+    "Backup"
+   ],
+   "near": {
+    "vss_writer_fail": "Checkpoints and writers are fine. Where does the error happen?"
+   }
+  },
+  {
+   "dx": "vmotion_vmk_down",
+   "from": "Diego, VMware admin",
+   "subj": "Rebuilt esx27 can't take any migrations",
+   "body": "Reinstalled esx27 after a boot device failure and added it back to the cluster. Every live migration to or from it fails at about 20%. Storage vMotion to its datastores is fine.",
+   "c": {
+    "events": "Migrate APP-22 to esx27: The vMotion migrations failed because the ESX hosts were not able to connect over the vMotion network. Check the vMotion network settings and physical network configuration.",
+    "vmkping": "[root@esx27:~] vmkping -I vmk1 10.30.40.21\nPING 10.30.40.21 (10.30.40.21): 56 data bytes\n\n--- 10.30.40.21 ping statistics ---\n3 packets transmitted, 0 packets received, 100% packet loss\n(vmkping -I vmk1 from esx21 to esx22: OK)",
+    "vnet": "esx27: port group 'vMotion' VLAN ID 0, vmk1 10.30.40.27/24, vMotion service enabled.\nOther hosts: port group 'vMotion' VLAN ID 230.",
+    "cluster": "EVC mode Intel Cascade Lake on the cluster; esx27 accepted into EVC without warnings.",
+    "change": "\"Host profile wasn't applied yet; I recreated the networking by hand.\""
+   },
+   "key": [
+    "vmkping",
+    "vnet"
+   ],
+   "why": "esx27's vMotion port group was recreated with no VLAN tag, so vmk1 sends untagged frames that never reach VLAN 230 where the other hosts' vMotion interfaces live. vmkping over vmk1 fails while other hosts can reach each other. Set VLAN 230 (or apply the host profile).",
+   "lesson": "'Hosts were not able to connect over the vMotion network' is a network fault: test with 'vmkping -I <vmk>' between the hosts' vMotion interfaces, then compare VLAN, subnet and MTU.",
+   "topics": [
+    "vSphere",
+    "vMotion",
+    "Networking"
+   ],
+   "near": {
+    "evc_mismatch": "The CPU check passed. What does vmkping say?"
+   }
+  },
+  {
+   "dx": "vlan_mismatch",
+   "from": "Accounts payable team",
+   "subj": "Invoicing system unreachable since lunchtime",
+   "body": "Nobody in AP can open the invoicing app since about 12:30. IT says the server is 'up'. We have a supplier payment run today!",
+   "c": {
+    "cluster": "Cluster events 12:27: Live migration of INVAPP01, INVDB01 and PRINT07 from HV02 to HV04 (node HV02 drained for firmware).",
+    "vnet": "PS> Get-VMNetworkAdapterVlan -VMName INVAPP01\nVMName   VMNetworkAdapterName Mode     VlanList\n------   -------------------- ----     --------\nINVAPP01 Network Adapter      Access   120\nSwitch config, ports to HV04 (Gi1/0/31-32): switchport trunk allowed vlan 10,20,110,130\nPorts to HV01-HV03: switchport trunk allowed vlan 10,20,110,120,130",
+    "scope": "\"All three VMs that moved to HV04 are unreachable. VMs on VLAN 110 on HV04 are fine.\"",
+    "guestlog": "INVAPP01 (via console): IP 10.12.0.21/24 configured; cannot ping gateway 10.12.0.1.",
+    "change": "\"HV04 was added to the cluster last month; first time VLAN 120 VMs have run on it.\""
+   },
+   "key": [
+    "vnet",
+    "scope"
+   ],
+   "why": "The VMs are tagged for VLAN 120, but the physical trunk to HV04 doesn't allow VLAN 120, so their traffic is dropped at the switch. VMs on other VLANs on HV04 are fine, and the same VMs worked on HV02. Add VLAN 120 to HV04's trunk ports.",
+   "lesson": "If a VM loses network only on certain hosts, compare the physical switch trunk config of those hosts. Every VLAN used by VMs must be allowed on every cluster node's uplinks.",
+   "topics": [
+    "Hyper-V",
+    "Networking",
+    "VLAN"
+   ],
+   "near": {
+    "port_group_missing": "The VM's virtual switch exists and the VM started. Where is its VLAN going missing?"
+   }
+  },
+  {
+   "dx": "nic_teaming_wrong",
+   "from": "Network operations",
+   "subj": "Log spam and patchy connectivity for VMs on esx02",
+   "body": "Our access-layer logs are flooded with MAC move messages for the ports facing esx02 since the hardware swap last week, and the helpdesk has calls about random timeouts to VMs on that host.",
+   "c": {
+    "events": "Switch log:\n%SW_MATM-4-MACFLAP_NOTIF: Host 0050.56a1.2b3c in vlan 30 is flapping between port Gi1/0/11 and port Gi1/0/12\n%SW_MATM-4-MACFLAP_NOTIF: Host 0050.56a1.77d0 in vlan 30 is flapping between port Gi1/0/12 and port Gi1/0/11\n(100+ per hour)",
+    "vnet": "esx02 vSwitch1 (VM traffic): uplinks vmnic2, vmnic3 both active. Load balancing: Route based on IP hash.\nSwitch Gi1/0/11-12: switchport mode trunk, no channel-group configured.",
+    "change": "\"Access switch for rack A replaced last week; config copied from the template, not the old switch.\"",
+    "scope": "\"Only VMs on esx02. Other hosts use 'Route based on originating virtual port' and are fine.\"",
+    "vmkping": "Pings to affected VMs: 2-8% loss, bursts of timeouts."
+   },
+   "key": [
+    "vnet",
+    "events"
+   ],
+   "why": "IP hash teaming sends a VM's frames out of different uplinks per destination, which only works when the switch ports form a static EtherChannel. The replacement switch lacks the port-channel, so it sees the same MACs arriving on two independent ports, flaps its MAC table and drops traffic. Recreate the static port-channel or change the teaming to originating virtual port.",
+   "lesson": "'Route based on IP hash' needs a matching static EtherChannel on the physical switch. Without it you get MAC flapping and intermittent loss. Teaming policy and switch config must change together.",
+   "topics": [
+    "vSphere",
+    "Networking"
+   ],
+   "near": {
+    "mac_conflict": "These MACs are flapping between two ports of the same host, not between two VMs."
+   }
+  },
+  {
+   "dx": "port_group_missing",
+   "from": "Cluster-aware updating report",
+   "subj": "CAU run on HVCL4 failed: node drain incomplete",
+   "body": "Cluster-Aware Updating stopped on HVCL4: HV05 could not be drained. Two VMs stayed on it and the update was skipped. Other nodes updated normally.",
+   "c": {
+    "events": "Hyper-V-High-Availability-Admin, Event 21502:\n  Live migration of 'Virtual Machine ERP-APP2' failed.\n  Virtual machine migration operation for 'ERP-APP2' failed at migration destination 'HV06'.\n  Could not find Ethernet switch 'External_Prod'.",
+    "vnet": "PS> Invoke-Command HV05,HV06,HV07,HV08 { Get-VMSwitch | select Name }\nHV05: External_Prod\nHV06: External-Prod\nHV07: External-Prod\nHV08: External-Prod",
+    "change": "\"HV05 was rebuilt in October; I typed the switch name by hand.\"",
+    "vmkping": "Live migration network test between all nodes OK, no auth errors.",
+    "cluster": "Cluster validation: Hyper-V tests show a warning about virtual switch configuration mismatch between nodes (not reviewed)."
+   },
+   "key": [
+    "events",
+    "vnet"
+   ],
+   "why": "VMs are connected to virtual switches by name. HV05's switch is 'External_Prod' (underscore) while every other node has 'External-Prod' (hyphen). VMs created on HV05 refer to a switch name that doesn't exist on the destinations, so live migration fails and the drain stops. Rename the switch consistently on all nodes.",
+   "lesson": "Virtual switch (and port group) names must be identical on every cluster node. A typo only shows up when a VM tries to move; run cluster validation after any rebuild and read the warnings.",
+   "topics": [
+    "Hyper-V",
+    "Live migration"
+   ],
+   "near": {
+    "kerberos_delegation": "There's no authentication error here. What can't the destination find?"
+   }
+  },
+  {
+   "dx": "time_drift",
+   "from": "Identity team",
+   "subj": "Users randomly failing sign-in, clocks seem off",
+   "body": "Since the weekend some users get 'the time and date differ' errors signing in, and our SIEM shows domain controller DC01 time wandering a few minutes ahead and back. DC01 is the PDC emulator and runs on Hyper-V.",
+   "c": {
+    "tools": "PS> Get-VMIntegrationService -VMName DC01 | ft Name, Enabled\nName                    Enabled\nGuest Service Interface False\nHeartbeat               True\nKey-Value Pair Exchange True\nShutdown                True\nTime Synchronization    True\nVSS                     True",
+    "guestlog": "On DC01:\nC:\\> w32tm /query /source\nVM IC Time Synchronization Provider\nSystem log: Time-Service Event 37: The time provider NtpClient is currently receiving valid time data from... (none listed); time corrections of +180 s, -170 s logged.",
+    "change": "\"Hosts HV01-HV04 were domain-joined at the weekend; they now take time from the domain hierarchy.\"",
+    "events": "HV01: w32tm /query /source -> DC01.corp.example",
+    "cluster": "Cluster and storage healthy."
+   },
+   "key": [
+    "tools",
+    "guestlog",
+    "change"
+   ],
+   "why": "DC01, the domain's time root, is taking its time from the host via the Time Synchronization integration service, while the hosts now take their time from DC01. Nothing in the loop has a real reference, so time wanders and Kerberos fails when skew exceeds 5 minutes. Disable the host time provider for DC01 (VMICTimeProvider or the integration service) and point the PDC emulator at an external NTP source.",
+   "lesson": "The PDC emulator must get time from a real external source, never from its hypervisor. 'w32tm /query /source' showing 'VM IC Time Synchronization Provider' on a DC is a red flag.",
+   "topics": [
+    "Hyper-V",
+    "Time",
+    "Active Directory"
+   ],
+   "near": {
+    "host_ntp_wrong": "The hosts aren't independently wrong: where does each side get its time?"
+   }
+  },
+  {
+   "dx": "host_ntp_wrong",
+   "from": "SIEM team",
+   "subj": "Log timestamps jump nine minutes after patch weekend",
+   "body": "Several Linux and Windows servers started sending events stamped about nine minutes in the future, then jump back later. Correlation rules are firing nonsense. It always seems to be different servers.",
+   "c": {
+    "events": "[root@esx07:~] esxcli system time get\n2026-11-29T10:21:44Z\n(Reference NTP time at that moment: 2026-11-29T10:12:40Z)\nesxcli system ntp get: Enabled: false; Servers: (none)",
+    "change": "\"esx07 was reinstalled on patch weekend. DRS has been moving VMs on and off it since.\"",
+    "tools": "VMware Tools on affected VMs: periodic time sync disabled (per standard). Tools still performs one-off time sync on events such as vMotion, resume and snapshot operations.",
+    "guestlog": "Affected VMs' logs: time jumps +9 min exactly when they arrive on esx07 (vMotion events), then chrony/w32time slowly pulls the clock back.",
+    "scope": "\"VMs that never touched esx07 are fine.\""
+   },
+   "key": [
+    "events",
+    "guestlog"
+   ],
+   "why": "The reinstalled esx07 has no NTP configured and runs 9 minutes fast. Even with periodic Tools time sync off, VMware Tools corrects the guest clock to the host's on certain events such as vMotion. So every VM DRS moves onto esx07 jumps 9 minutes ahead, then the guest's own NTP drags it back.",
+   "lesson": "Guests can inherit a wrong host clock even with periodic sync disabled. Treat host NTP as mandatory, and check 'esxcli system time get' / 'esxcli system ntp get' after any rebuild.",
+   "topics": [
+    "vSphere",
+    "Time"
+   ],
+   "near": {
+    "time_drift": "The guests' own config is standard. Which host's clock is wrong?"
+   }
+  },
+  {
+   "dx": "ics_outdated",
+   "from": "Ben, Warehouse IT",
+   "subj": "Old WMS box goes offline for two minutes every night",
+   "body": "Our warehouse management box WMS-OLD (Windows 2012 R2) drops off the network for about two minutes at 23:05 each night since we moved it to the new Hyper-V 2022 cluster. Scanner guns lose their session on night shift.",
+   "c": {
+    "tools": "PS> Get-VM WMS-OLD | fl Name, State, IntegrationServicesState, IntegrationServicesVersion\nName                       : WMS-OLD\nState                      : Running\nIntegrationServicesState   : Update required\nIntegrationServicesVersion : 6.3.9600.16384\n(Other guests: 'Up to date')",
+    "backup": "Job HV-Legacy 23:04: WMS-OLD: guest backup integration not available; VM will be placed in saved state while the checkpoint is created.\n23:05:12 WMS-OLD saved. 23:07:03 WMS-OLD resumed.",
+    "change": "\"Migrated from the old 2012 R2 Hyper-V hosts three weeks ago. The guest's Windows Update is pointed at an old WSUS group with no approvals.\"",
+    "guestlog": "No crashes or reboots in WMS-OLD's System log.",
+    "vnet": "Virtual switch, VLAN and teaming identical to other working VMs."
+   },
+   "key": [
+    "tools",
+    "backup"
+   ],
+   "why": "The guest still has its original 2012-era integration components, so the backup (VSS) integration doesn't work with the new hosts. The backup falls back to an offline method: it puts the VM in saved state for each checkpoint, freezing it for two minutes. Update the integration components (via Windows Update for this guest OS) so online backups work.",
+   "lesson": "After moving VMs to a newer Hyper-V version, check IntegrationServicesState. Outdated integration services break features silently: online backup, time sync, shutdown, KVP.",
+   "topics": [
+    "Hyper-V",
+    "Backup"
+   ],
+   "near": {
+    "stun_on_removal": "It's not a snapshot merge stun. Why is the VM being saved instead of backed up online?"
+   }
+  },
+  {
+   "dx": "tools_outdated",
+   "from": "Grace, Linux team",
+   "subj": "HA keeps resetting the reporting VM",
+   "body": "RPTLNX03 gets hard-reset by vCenter two or three times a week since we updated its kernel. The application logs show nothing wrong before each reset. Is HA broken?",
+   "c": {
+    "events": "RPTLNX03 events:\n  This virtual machine reset by vSphere HA. Reason: VMware Tools heartbeat failure. A screenshot is saved at /vmfs/volumes/DS-RPT-01/RPTLNX03/RPTLNX03-1.png.\nScreenshot shows the login prompt (guest was running normally).",
+    "tools": "VMware Tools: Running (version 10.0.6, installed from the old tar bundle, status: Unsupported). open-vm-tools package not installed.",
+    "guestlog": "RPTLNX03 journal: vmtoolsd[811]: segfault at 0 ip 00007f3c... in libvmtools.so; systemd: vmtoolsd.service: Main process exited, code=killed, status=11/SEGV (several times a day, restarted by cron script).",
+    "cluster": "CL-RPT: VM Monitoring 'VM Monitoring Only', sensitivity High. Other VMs never reset.",
+    "change": "\"Kernel and glibc upgraded during the distro point-release update two weeks ago.\""
+   },
+   "key": [
+    "events",
+    "tools",
+    "guestlog"
+   ],
+   "why": "The legacy tar-bundle Tools are unsupported on the updated distro and vmtoolsd keeps crashing. When heartbeats stop for long enough during a quiet period, HA VM Monitoring assumes the guest has hung and resets it, though the screenshot shows the guest was fine. Replace the old Tools with the distro's open-vm-tools package.",
+   "lesson": "'Reset by vSphere HA: VMware Tools heartbeat failure' with a healthy screenshot means Tools died, not the guest. On Linux use the distribution's open-vm-tools and keep it updated with the OS.",
+   "topics": [
+    "vSphere",
+    "VMware Tools",
+    "Linux"
+   ],
+   "near": {
+    "ha_isolation": "No host was isolated. HA reset just this VM: based on what signal?"
+   }
+  },
+  {
+   "dx": "dynamic_memory",
+   "from": "Monitoring (PRTG)",
+   "subj": "WEB-HV12 page file usage 95%, response times high",
+   "body": "Sensor alert: WEB-HV12 (Hyper-V, IIS) page file usage 95% and HTTP response time 4.2 s. Began after the marketing campaign launched this morning.",
+   "c": {
+    "vmcfg": "PS> Get-VMMemory -VMName WEB-HV12 | fl DynamicMemoryEnabled, Startup, Minimum, Maximum, Buffer\nDynamicMemoryEnabled : True\nStartup              : 2147483648\nMinimum              : 1073741824\nMaximum              : 4294967296\nBuffer               : 20",
+    "perf": "PS> Get-VM WEB-HV12 | fl MemoryAssigned, MemoryDemand, MemoryStatus\nMemoryAssigned : 4294967296\nMemoryDemand   : 7516192768\nMemoryStatus   : Warning\nHost HV07: 212 GB of 384 GB free.",
+    "guestlog": "WEB-HV12: Resource Exhaustion Detector warnings; w3wp.exe working set stable per request rate, no growth over idle periods.",
+    "scope": "\"Its siblings WEB-HV10/11 have Maximum 16 GB and are fine under the same traffic.\"",
+    "change": "\"WEB-HV12 was built from an older template last month.\""
+   },
+   "key": [
+    "vmcfg",
+    "perf"
+   ],
+   "why": "Dynamic Memory is capped at a 4 GB maximum, and the VM is already assigned all 4 GB while demand is ~7 GB. The host has plenty free but won't give more past the maximum, so the guest pages. The worker process isn't leaking; it grows with load. Raise the maximum (it can be raised while running on recent Hyper-V).",
+   "lesson": "Hyper-V MemoryAssigned equal to Maximum with MemoryDemand above it means the VM is starved by its own Dynamic Memory ceiling, not by the host.",
+   "topics": [
+    "Hyper-V",
+    "Memory"
+   ],
+   "near": {
+    "guest_mem_leak": "Memory use follows the load and the siblings are fine. What caps this VM?"
+   }
+  },
+  {
+   "dx": "noisy_neighbor",
+   "from": "Helpdesk",
+   "subj": "Everything on the shared datastore slow since Wednesday",
+   "body": "Several departments' servers feel slow at random times since Wednesday: the intranet, a file server, the HR app. They're on different hosts, which confuses everyone.",
+   "c": {
+    "perf": "esxtop disk device view (esx15): naa...0441 (DS-SHARED-03) DAVG/cmd 27.8 ms, KAVG 0.1, ACTV 64, QUED 18.\nesxtop VM disk view (v):\n  NAME       CMDS/s  READS/s  WRITES/s  MBWRTN/s  LAT/wr\n  LOGSRV02   14210     310    13900     108.6    29.1\n  INTRA01      220     150       70       0.9    28.4\n  FILES07      410     380       30       1.2    27.9",
+    "change": "\"App team enabled debug logging on LOGSRV02 on Wednesday for a vendor case.\"",
+    "array": "Array: volume DS-SHARED-03 at 15,000 IOPS (disk group limit ~16,000), other volumes normal. Cache healthy, no rebuilds.",
+    "datastore": "DS-SHARED-03: 61% used. Storage I/O Control: disabled.",
+    "paths": "All paths active, Round Robin."
+   },
+   "key": [
+    "perf",
+    "change"
+   ],
+   "why": "LOGSRV02 is issuing ~14,000 writes/s after debug logging was enabled, consuming nearly all the IOPS the shared datastore's disk group can deliver. Every other VM on that datastore, on any host, waits behind it (DAVG ~28 ms, low KAVG means the delay is in the array). Turn off the debug logging or move LOGSRV02; consider SIOC or per-VM IOPS limits.",
+   "lesson": "When unrelated VMs on different hosts slow down together, look for what they share: the datastore. esxtop's VM disk view shows which VM is consuming the I/O.",
+   "topics": [
+    "vSphere",
+    "Storage performance"
+   ],
+   "near": {
+    "queue_depth": "KAVG is near zero: the host isn't queuing. Who is filling the array?"
+   }
+  },
+  {
+   "dx": "fc_zoning",
+   "from": "Mia, Server build team",
+   "subj": "New host sees no shared datastores",
+   "body": "esx44 is racked, patched and joined to cluster PROD-E, but the only datastore it shows is its local boot disk. The array team says they've already added it to the host group.",
+   "c": {
+    "paths": "[root@esx44:~] esxcli storage core adapter list\nHBA Name  Driver     Link State  UID                                       Description\nvmhba0    vmw_ahci   link-n/a    sata.vmhba0                               Local SATA\nvmhba2    qlnativefc link-up     fc.20000024ff7c1a40:21000024ff7c1a40     QLogic FC HBA\nvmhba3    qlnativefc link-up     fc.20000024ff7c1a41:21000024ff7c1a41     QLogic FC HBA\nesxcli storage core path list: only paths on vmhba0 (local disk). Rescan done.",
+    "array": "Array host group PROD-E: esx41-esx44 listed; initiators for esx44 (21:00:00:24:ff:7c:1a:40/41) status 'Not logged in'. LUNs 1-12 mapped to the host group.",
+    "change": "\"Fabric team got the request for zoning but it's still in their queue.\"",
+    "events": "Fabric switch A: active zoneset 'PROD_A' has no zone containing 21:00:00:24:ff:7c:1a:40. Port shows the HBA logged in to the fabric (F-port online).",
+    "vnet": "Network config matches other PROD-E hosts."
+   },
+   "key": [
+    "array",
+    "events",
+    "paths"
+   ],
+   "why": "The HBAs have link and are logged into the fabric, and the array has the host group and LUN mapping ready, but no zone puts esx44's WWPNs together with the array ports. So the HBAs never log in to the array ('Not logged in') and no LUNs appear. Add the zones to the active zoneset and rescan.",
+   "lesson": "FC LUN visibility needs three things: fabric login (link up), zoning (initiator and target in the same active zone) and array masking (host group). 'Not logged in' at the array with a link-up HBA points to zoning.",
+   "topics": [
+    "vSphere",
+    "Fibre Channel"
+   ],
+   "near": {
+    "pdl": "Nothing was ever presented to this host. Can its HBAs even reach the array?"
+   }
+  }
+ ]
+}

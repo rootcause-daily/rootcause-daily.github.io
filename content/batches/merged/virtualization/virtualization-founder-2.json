@@ -1,0 +1,403 @@
+{
+ "pack": "virtualization",
+ "cases": [
+  {
+   "dx": "csv_redirected",
+   "from": "Nadia, VDI team",
+   "subj": "Hyper-V desktops sluggish since the security agent rollout",
+   "body": "Since Tuesday the virtual desktops on cluster HVCL3 take twice as long to log on and the storage graphs look awful. Only VMs on HV02 and HV03 are bad; HV01 is fine. Security says their new agent 'can't be the cause'.",
+   "c": {
+    "cluster": "PS> Get-ClusterSharedVolumeState -Name 'Cluster Disk 3'\nName                         : Cluster Disk 3\nNode                         : HV01\nStateInfo                    : Direct\nFileSystemRedirectedIOReason : NotFileSystemRedirected\nBlockRedirectedIOReason      : NotBlockRedirected\n\nName                         : Cluster Disk 3\nNode                         : HV02\nStateInfo                    : FileSystemRedirected\nFileSystemRedirectedIOReason : IncompatibleFileSystemFilter\nBlockRedirectedIOReason      : NotBlockRedirected\n(HV03: same as HV02)",
+    "change": "\"Endpoint agent v7 pushed to HV02 and HV03 on Tuesday. HV01 is still waiting for a reboot window.\"",
+    "events": "HV02: fltmc instances lists 'epsfilter' attached to C:\\ClusterStorage\\Volume3. Cluster network 'CSV-Net' shows 1.6 Gbit/s steady traffic from HV02/HV03 to HV01 (owner of Cluster Disk 3).",
+    "paths": "Get-MPIOSetting and mpclaim on HV02/HV03: all 4 paths to the CSV LUN Active/Optimized.",
+    "array": "Array latency for the VDI volume 0.8 ms."
+   },
+   "key": [
+    "cluster",
+    "change"
+   ],
+   "why": "On HV02 and HV03 the CSV is in file-system redirected mode because an incompatible filter driver from the new agent is attached to the volume. All their I/O is sent over the network to the coordinator node HV01 instead of straight to the LUN, which is why only those two nodes are slow while the paths and array are healthy.",
+   "lesson": "When some cluster nodes are slow on a CSV and others aren't, run Get-ClusterSharedVolumeState: anything other than 'Direct' means I/O is detouring through the owner node, and the Reason field tells you why.",
+   "topics": [
+    "Hyper-V",
+    "Failover Clustering",
+    "CSV"
+   ],
+   "near": {
+    "wrong_psp": "Paths and the array look healthy. Is I/O even going to the LUN directly from these nodes?"
+   }
+  },
+  {
+   "dx": "quorum_loss",
+   "from": "On-call engineer",
+   "subj": "Entire Hyper-V cluster went offline during patching",
+   "body": "Patch tool rebooted HV01 at 03:00. Normally VMs just move. This time every clustered VM on HV02 and HV03 went offline too, even though those nodes stayed up. Took us an hour to get it back.",
+   "c": {
+    "events": "HV02 System log 03:01:44, FailoverClustering Event ID 1177:\n  The Cluster service is shutting down because quorum was lost. This could be due to the loss of network connectivity between some or all nodes in the cluster, or a failover of the witness disk.\n(HV03: identical event at 03:01:44)",
+    "cluster": "PS> Get-ClusterNode | ft Name, State, NodeWeight, DynamicWeight\nName State NodeWeight DynamicWeight\n---- ----- ---------- -------------\nHV01 Up            1             1\nHV02 Up            0             0\nHV03 Up            0             0\nPS> Get-ClusterQuorum : QuorumResource (none), Node Majority",
+    "change": "\"During the DR test last month we followed the runbook step 'remove votes from DR-site nodes'. Not sure anyone reverted it. HV02 and HV03 aren't even DR nodes.\"",
+    "vmkping": "Ping and cluster network tests between all nodes: OK, no loss before or after the reboot.",
+    "paths": "All CSV paths active on all nodes."
+   },
+   "key": [
+    "events",
+    "cluster"
+   ],
+   "why": "Only HV01 had a quorum vote; HV02 and HV03 had NodeWeight 0 from a misapplied runbook step, and there is no witness. When HV01 rebooted, the surviving nodes held zero votes, so the cluster service shut down on them (event 1177) and every role went offline.",
+   "lesson": "Cluster survival is about votes, not live nodes. Check Get-ClusterNode NodeWeight/DynamicWeight and Get-ClusterQuorum after any DR or quorum change, and configure a witness.",
+   "topics": [
+    "Hyper-V",
+    "Failover Clustering"
+   ],
+   "near": {
+    "cluster_network_partition": "The nodes could still talk to each other. Look at what they were allowed to vote."
+   }
+  },
+  {
+   "dx": "witness_unreachable",
+   "from": "SCOM alert",
+   "subj": "ALERT: Cluster resource failed in Cluster Group on HVCL1",
+   "body": "Critical: A resource in the core cluster group on HVCL1 is in a Failed state (repeats every 15 minutes since Saturday 22:10). All VMs running, no user impact reported.",
+   "c": {
+    "events": "HV01 System log, FailoverClustering:\n  Event 1564: File share witness resource 'File Share Witness' failed to arbitrate for the file share '\\\\fs01.corp.example\\hvcl1fsw$'. Please ensure that file share '\\\\fs01.corp.example\\hvcl1fsw$' exists and is accessible by the cluster.\n  Event 1069: Cluster resource 'File Share Witness' of type 'File Share Witness' in clustered role 'Cluster Group' failed.",
+    "change": "\"File services migration weekend: FS01 shares moved to FS11, FS01 powered off Saturday 22:00.\"",
+    "cluster": "Get-ClusterResource 'File Share Witness': State Failed. Get-ClusterNode: HV01-HV04 Up, NodeWeight 1, DynamicWeight 1 on three nodes and 0 on one (dynamic quorum adjusting).",
+    "scope": "\"Nothing else seems broken. VMs migrate fine.\"",
+    "vmkping": "Cluster networks all Up."
+   },
+   "key": [
+    "events",
+    "change"
+   ],
+   "why": "The cluster's file share witness lived on FS01, which was shut down in the migration. The witness resource can't arbitrate, so the cluster has lost its tie-breaking vote. Everything still runs (dynamic quorum is compensating), but a further node failure is now much riskier. Point the witness at a new share or a cloud witness.",
+   "lesson": "A failed witness doesn't take a cluster down by itself, but it removes resilience. Include cluster witnesses in the dependency list of any file server or storage migration.",
+   "topics": [
+    "Hyper-V",
+    "Failover Clustering"
+   ],
+   "near": {
+    "quorum_loss": "The cluster still has quorum right now. Which resource actually failed?"
+   }
+  },
+  {
+   "dx": "cluster_network_partition",
+   "from": "Hannah, Service Desk lead",
+   "subj": "Hyper-V VMs rebooted in the night for no reason",
+   "body": "Users report their sessions on the RDS servers were dropped around 02:15 and the servers had restarted. Nobody scheduled anything. The cluster is HVCL2.",
+   "c": {
+    "events": "HV01 System log 02:14:21, FailoverClustering Event ID 1135:\n  Cluster node 'HV02' was removed from the active failover cluster membership. The Cluster service on this node may have stopped. This could also be due to the node having lost communication with other active nodes in the failover cluster.\nFollowed by roles RDS01, RDS02, RDS05 coming online on HV01/HV03 at 02:15.",
+    "guestlog": "HV02 System log: 02:13:49 NIC team 'ConvergedTeam': member NIC1 disconnected; 02:13:50 member NIC2 disconnected; 02:14:41 both members connected.",
+    "change": "\"Network team upgraded firmware on the top-of-rack switch stack for rack B overnight; 'hitless', they said.\"",
+    "cluster": "Cluster networks: 'Mgmt', 'LM', 'CSV' all run as vNICs on ConvergedTeam on every host. Both team uplinks on HV02 go to the same rack-B switch stack. Quorum: 3 nodes + disk witness, never lost.",
+    "paths": "FC paths on HV02 stayed active throughout (separate fabric)."
+   },
+   "key": [
+    "events",
+    "guestlog",
+    "change"
+   ],
+   "why": "All of HV02's cluster networks ride on one NIC team whose two uplinks both connect to the rack-B switch stack. When the stack reloaded, HV02 lost every network path for ~50 seconds, the other nodes stopped hearing its heartbeats and evicted it (1135), and its VMs were restarted elsewhere. Storage was fine and quorum held.",
+   "lesson": "Event 1135 means heartbeats stopped, not that the node crashed. Make sure cluster communication has paths that don't share a single switch, and coordinate switch maintenance with cluster maintenance.",
+   "topics": [
+    "Hyper-V",
+    "Failover Clustering",
+    "Networking"
+   ],
+   "near": {
+    "quorum_loss": "The cluster itself stayed up. What happened to just HV02?"
+   }
+  },
+  {
+   "dx": "ha_isolation",
+   "from": "Owen, Application owner",
+   "subj": "12 VMs rebooted at 03:20 but the host never crashed",
+   "body": "Our order-processing VMs all bounced onto other hosts at 03:20. The infra team says esx14 never went down and still shows weeks of uptime. So why did my VMs reboot?",
+   "c": {
+    "events": "vCenter events:\n  03:19:52 vSphere HA detected that host esx14.corp.example is isolated from cluster PROD-A in datacenter DC1\n  03:20:31 vSphere HA restarted virtual machine ORD-APP01 on host esx11.corp.example in cluster PROD-A in DC1\n  (x12)\nesx14 uptime: 41 days.",
+    "cluster": "PROD-A vSphere HA: Host isolation response: Power off and restart VMs. Isolation address: default gateway 10.10.0.1. Heartbeat datastores: DS-PRD-01, DS-PRD-04 (both still accessible from esx14 during the event).",
+    "vnet": "esx14 vSwitch0 (Management Network, vmk0): single uplink vmnic0. Other hosts: vmnic0 + vmnic4 active/standby.",
+    "change": "\"esx14 came back from RMA on Monday; the second management NIC wasn't re-cabled yet.\"",
+    "vmkping": "esx14 vmk0 lost link 03:19:28-03:22:10 (switch port Gi2/0/14 errdisabled, then recovered)."
+   },
+   "key": [
+    "events",
+    "cluster",
+    "vnet"
+   ],
+   "why": "esx14's only management uplink went down, so the host couldn't reach the other HA agents or its isolation address and declared itself isolated. The cluster's isolation response is 'Power off and restart VMs', so it powered its VMs off and HA restarted them elsewhere, while the host itself stayed up.",
+   "lesson": "'Host isolated' means the host lost its management network but is still running. Give the management network redundant uplinks, and choose the isolation response deliberately.",
+   "topics": [
+    "vSphere",
+    "HA"
+   ],
+   "near": {
+    "heartbeat_ds": "Heartbeat datastores were reachable. Which network did the host lose?"
+   }
+  },
+  {
+   "dx": "heartbeat_ds",
+   "from": "Ines, VMware admin",
+   "subj": "Yellow warning on every host after storage consolidation",
+   "body": "We merged six small datastores into one big one last week. Since then every host in cluster CL-EDGE has a yellow triangle, but nothing is broken. Do I need to care?",
+   "c": {
+    "cluster": "Host esx61 > Summary > Configuration Issues:\n  The number of vSphere HA heartbeat datastores for this host is 1, which is less than required: 2\n(Same on esx62-esx64.)",
+    "datastore": "Shared datastores visible to all CL-EDGE hosts: DS-EDGE-ALL (12 TB). Other datastores: local only (esx6x-local).",
+    "change": "\"DS-EDGE-01..06 were Storage vMotioned to DS-EDGE-ALL and unmounted on Wednesday.\"",
+    "events": "No HA failures, no isolations, all hosts connected.",
+    "paths": "DS-EDGE-ALL: 4 active paths per host."
+   },
+   "key": [
+    "cluster",
+    "datastore"
+   ],
+   "why": "vSphere HA wants at least two shared datastores per host for datastore heartbeating, so it can tell an isolated host from a failed one. After the consolidation only one shared datastore is left. Nothing breaks today, but HA has less information during a network failure. Add a second shared datastore (or set das.ignoreInsufficientHbDatastore only if you accept the risk).",
+   "lesson": "HA datastore heartbeats are the backup channel when the management network fails. Keep at least two shared datastores available to every host, preferably on different storage.",
+   "topics": [
+    "vSphere",
+    "HA"
+   ],
+   "near": {
+    "ha_isolation": "No host was isolated. What is the warning actually counting?"
+   }
+  },
+  {
+   "dx": "admission_control",
+   "from": "Lars, Database team",
+   "subj": "Cannot power on new SQL VM, cluster is half empty",
+   "body": "Built SQL-NEW07 and it refuses to power on. vCenter shows the cluster using only about 50% of its memory and 30% CPU. Is there a licence limit or something?",
+   "c": {
+    "events": "Power On task for SQL-NEW07 failed:\n  Insufficient resources to satisfy configured failover level for vSphere HA.",
+    "cluster": "Cluster PROD-DB (4 hosts, 512 GB each). HA admission control: Cluster resource percentage, reserved failover memory 25%, CPU 25%.\n  Current failover capacity: CPU 61%, Memory 26%.\nMemory reservations: 11 SQL VMs with full memory reservation (64-192 GB each).",
+    "vmcfg": "SQL-NEW07: 128 GB RAM, reservation 128 GB (reserve all guest memory: on).",
+    "perf": "Cluster memory consumed 49%. No ballooning or swapping on any host.",
+    "change": "\"DBA policy since this year: every SQL VM gets its memory fully reserved.\""
+   },
+   "key": [
+    "events",
+    "cluster"
+   ],
+   "why": "Percentage-based admission control counts reservations, not actual usage. The fully reserved SQL VMs have used up the unreserved capacity: only 26% failover memory remains, and powering on another 128 GB reservation would drop below the 25% kept for host failure, so HA refuses. The cluster isn't actually short of RAM today.",
+   "lesson": "'Insufficient resources to satisfy configured failover level for vSphere HA' is admission control. It works from reservations, so large reservations can block power-ons in a cluster that looks half empty.",
+   "topics": [
+    "vSphere",
+    "HA"
+   ],
+   "near": {
+    "mem_reservation": "The reservation matters, but which cluster feature is refusing the power-on?"
+   }
+  },
+  {
+   "dx": "drs_rule_conflict",
+   "from": "Ravi, Platform team",
+   "subj": "esx06 drain stuck at 2% on patch night",
+   "body": "Patching night. esx05 is already patched and parked. Now esx06 won't empty: the task has sat at 2% for 40 minutes. The cluster is set to fully automatic, so it should just move everything.",
+   "c": {
+    "cluster": "Cluster CL-APP (esx01-esx06), DRS: Fully Automated.\nVM/Host rules:\n  ORA-licensing  Virtual Machines to Hosts  'Must run on hosts in group'  VM group: ORA-VMs (ORA01, ORA02)  Host group: ORA-Hosts (esx05, esx06)",
+    "events": "Task 'Enter maintenance mode' esx06: 2%. All other VMs migrated to esx01-esx04. Remaining on esx06: ORA01, ORA02 (powered on).",
+    "change": "\"Same as every month. Except last month esx05 was patched last, this month first.\"",
+    "vmkping": "vMotion network tests between all hosts OK.",
+    "perf": "esx01-esx04 at 55% CPU, 60% memory after evacuation; plenty of room."
+   },
+   "key": [
+    "cluster",
+    "events"
+   ],
+   "why": "ORA01 and ORA02 are bound by a mandatory VM-Host rule to esx05 and esx06. With esx05 in maintenance mode, the only allowed host for them is esx06, so DRS can't move them anywhere and the maintenance task waits forever. Exit esx05 first (or shut the Oracle VMs down for the window).",
+   "lesson": "'Must run on' VM-Host rules are never broken by DRS, not even for maintenance mode. When an evacuation stalls with plenty of capacity, check which rules the remaining VMs are bound by.",
+   "topics": [
+    "vSphere",
+    "DRS"
+   ],
+   "near": {
+    "drs_manual": "DRS is fully automated here. What is stopping it moving those two VMs?"
+   }
+  },
+  {
+   "dx": "thin_overcommit",
+   "from": "Facilities app support",
+   "subj": "Building-management servers frozen with a 'Retry/Cancel' question",
+   "body": "The BMS servers stopped responding this morning. In vCenter each VM shows a yellow question box asking me to Retry or Cancel. I clicked Retry twice and they froze again within minutes.",
+   "c": {
+    "events": "VM question (BMS-DB01): There is no more space for virtual disk 'BMS-DB01_1.vmdk'. You might be able to continue this session by freeing disk space on the relevant volume, and clicking Retry. Click Cancel to terminate this session.",
+    "datastore": "DS-FAC-01: Capacity 3.0 TB, Free 0.4 GB, Provisioned 5.6 TB. All 14 VMs thin-provisioned. No delta (-00000N) files on the datastore.",
+    "snap": "Snapshot manager: no snapshots on any VM on DS-FAC-01.",
+    "change": "\"Annual sensor-data import ran over the weekend; it always grows the databases.\"",
+    "array": "Array pool 48% used. Volume DS-FAC-01 is thick on the array (3 TB)."
+   },
+   "key": [
+    "datastore",
+    "snap"
+   ],
+   "why": "Fourteen thin disks promised 5.6 TB on a 3 TB datastore. That's fine until the guests actually write the data: the annual import filled the remaining space and VMs that need to grow their disks are paused with the 'no more space' question. There are no snapshots, and the array pool has room, so this is VMFS-level thin overcommit. Add capacity or Storage vMotion VMs off before clicking Retry.",
+   "lesson": "Thin provisioning is a promise, not free space. Alarm on datastore 'provisioned vs capacity' and on free space, and know which jobs grow guests suddenly.",
+   "topics": [
+    "vSphere",
+    "Storage"
+   ],
+   "near": {
+    "datastore_full": "That's the symptom. Why did this datastore run out?",
+    "snap_chain_growth": "Are there any snapshot delta files on this datastore?"
+   }
+  },
+  {
+   "dx": "vmfs_lock",
+   "from": "Jules, Night shift",
+   "subj": "Payroll VM refuses to start on esx09 after esx08 dropped out",
+   "body": "esx08 went 'not responding' in vCenter at 22:40. PAYROLL02 shows as disconnected, so I tried to register and power it on on esx09 and got an error about its disk being in use. HR needs it by 07:00.",
+   "c": {
+    "events": "Power On PAYROLL02 on esx09:\n  Failed to lock the file\n  Cannot open the disk '/vmfs/volumes/DS-HR-01/PAYROLL02/PAYROLL02.vmdk' or one of the snapshot disks it depends on.",
+    "datastore": "[root@esx09:~] vmkfstools -D /vmfs/volumes/DS-HR-01/PAYROLL02/PAYROLL02-flat.vmdk\nLock [type 10c00001 offset 220155904 v 1184, hb offset 3964928\ngen 223, mode 1, owner 6541a3f2-7d1e2b4c-91aa-3cecef12ab34 mtime 2289341\nnum 0 gblnum 0 gblgen 0 gblbrk 0]",
+    "vnet": "esx08 vmk0 MAC: 3c:ec:ef:12:ab:34. esx08 management uplink switch port down since 22:39 (vMotion and storage NICs still up).",
+    "cluster": "HA on cluster CL-HR: Host isolation response 'Disabled' (leave powered on).",
+    "scope": "\"Users who were already connected to PAYROLL02 say it still works!\""
+   },
+   "key": [
+    "datastore",
+    "vnet"
+   ],
+   "why": "The lock owner in vmkfstools -D ends in esx08's MAC address: the VM is still running on esx08, which only lost its management network. Its isolation response leaves VMs powered on, so the disk is legitimately locked. Don't force it; restore esx08's management link (or shut the VM down from the guest) and vCenter will reconnect.",
+   "lesson": "'Failed to lock the file' means another host still holds the disk. vmkfstools -D shows the owner, whose last segment is that host's MAC. Find that host before trying to break locks.",
+   "topics": [
+    "vSphere",
+    "VMFS"
+   ],
+   "near": {
+    "host_disconnected": "esx08 is unreachable from vCenter, but why can't esx09 open the disk?"
+   }
+  },
+  {
+   "dx": "array_thin_pool_full",
+   "from": "Megan, VMware admin",
+   "subj": "VMs paused for space, yet datastore has 1.2 TB free",
+   "body": "Around 30 VMs across four datastores paused at 14:05 with out-of-space messages. vCenter says each datastore still has hundreds of GB free. I'm baffled.",
+   "c": {
+    "events": "vmkernel.log esx22:\n14:01:12Z ScsiDeviceIO: ... Cmd(0x45b8c2...) 0x2a, CmdSN 0x8f12 from world 2101853 to dev \"naa.6000d31000c3d4000000000000000023\" failed H:0x0 D:0x2 P:0x0 Valid sense data: 0x7 0x27 0x7.\nvCenter event 11:46: Space utilization on thin-provisioned device naa.6000d31000c3d4000000000000000023 exceeded configured threshold. Affected datastores (if any): DS-GEN-23.",
+    "datastore": "DS-GEN-21: 2 TB, 38% free. DS-GEN-22: 41% free. DS-GEN-23: 60% free. DS-GEN-24: 33% free.",
+    "array": "Array pool POOL-B: physical capacity 40 TB, used 100%. Volumes DS-GEN-21..24 (thin, 2 TB each on the array) plus 'BACKUP-STAGE' (thin, 30 TB written over the last 48 h).",
+    "change": "\"Backup team started staging full backups to the SAN on Monday because their appliance is full.\"",
+    "snap": "No VM snapshots on DS-GEN-21..24."
+   },
+   "key": [
+    "events",
+    "array"
+   ],
+   "why": "The datastores are thin volumes on the array, and the array's pool has run out of physical space because a new backup staging volume consumed it. ESXi gets sense 0x7 0x27 0x7 (write protected, space allocation failed) and pauses VMs that write, even though VMFS believes it has free space. The earlier threshold event was the warning.",
+   "lesson": "Two layers of thin provisioning means two places to run out. Free space in vCenter means nothing if the array pool is full; watch pool usage and the 'thin-provisioned device exceeded threshold' event.",
+   "topics": [
+    "vSphere",
+    "SAN"
+   ],
+   "near": {
+    "datastore_full": "Each datastore has free space. Where did the space actually run out?",
+    "thin_overcommit": "The VMFS level isn't overcommitted here. Look one layer lower."
+   }
+  },
+  {
+   "dx": "cache_battery",
+   "from": "Sofia, ERP developer",
+   "subj": "ERP posting runs three times slower on the Hyper-V cluster",
+   "body": "Since about Thursday every batch in our ERP that saves data takes ages. Reports (read-only) are as fast as ever. We haven't deployed anything new.",
+   "c": {
+    "perf": "HV02 perfmon, PhysicalDisk(CSV Volume2):\n  Avg. Disk sec/Read  0.002\n  Avg. Disk sec/Write 0.041\n  Disk Writes/sec     2,950\nSame pattern on all three nodes for every CSV on array SAN-B.",
+    "array": "SAN-B system status:\n  Controller A: Online, Cache battery: FAILED (replace) \n  Controller B: Online, Cache battery: OK\n  Write cache: DISABLED - write-through mode (mirrored cache unavailable)\n  Data reduction: enabled, ratio 1.8:1, controller CPU 24%",
+    "events": "Array event log (Thu 06:12): 'Battery backup unit on controller A failed self-test; write-back caching suspended.'",
+    "cluster": "All CSVs Online, StateInfo Direct on all nodes.",
+    "paths": "MPIO: 4 paths per LUN, all healthy."
+   },
+   "key": [
+    "array",
+    "perf"
+   ],
+   "why": "Controller A's cache battery failed its test, so the array stopped write-back caching to protect data and now writes straight to disk (write-through). Reads are unaffected, but every write waits for the drives, so writes jumped from ~1 ms to ~40 ms. Replace the battery; caching resumes automatically.",
+   "lesson": "Slow writes with normal reads on every volume of one array: check the controller cache. A failed battery/BBU or a failed partner controller makes arrays fall back to write-through.",
+   "topics": [
+    "Hyper-V",
+    "SAN"
+   ],
+   "near": {
+    "dedupe_latency": "Data reduction is on, but the controller CPU is low. What does the cache status say?",
+    "csv_redirected": "Every node is in Direct mode. Look at the array."
+   }
+  },
+  {
+   "dx": "dedupe_latency",
+   "from": "Storage monitoring",
+   "subj": "Latency warning on SAN-C volumes HV-VDI-01..04",
+   "body": "Warning: average latency above 15 ms on four volumes for 3 hours. Hosted on the Hyper-V VDI cluster. Desktop users report slow logons.",
+   "c": {
+    "array": "SAN-C dashboard:\n  Controller CPU: A 94%, B 92%\n  Write cache: enabled, mirrored, batteries OK\n  Drives: 24/24 healthy, no rebuild running\n  Volumes HV-VDI-01..04: inline deduplication ON, inline compression ON (enabled yesterday 17:00)\n  Volume latency read 14 ms / write 19 ms (7-day baseline 1.5 ms / 2 ms)",
+    "change": "\"Storage enabled inline dedupe and compression on the VDI volumes yesterday to reclaim space. Vendor said it's fine for VDI.\"",
+    "perf": "HVDI hosts perfmon: Avg. Disk sec/Read 0.016, sec/Write 0.020 on all CSVs; IOPS unchanged from last week.",
+    "cluster": "CSVs Direct on all nodes. No cluster events.",
+    "paths": "All paths active/optimized."
+   },
+   "key": [
+    "array",
+    "change"
+   ],
+   "why": "The same I/O load now costs much more controller CPU because every write is fingerprinted and compressed inline. Both controllers are near saturation, so reads and writes queue. Cache, drives and paths are healthy. Throttle or schedule data reduction (or move it to post-process), or size the controllers for it.",
+   "lesson": "Data reduction isn't free: inline dedupe/compression spends controller CPU on every write. If latency rises right after enabling it while IOPS are unchanged, check controller CPU first.",
+   "topics": [
+    "Hyper-V",
+    "SAN"
+   ],
+   "near": {
+    "cache_battery": "Cache and batteries are healthy here. What is the controller busy doing?"
+   }
+  },
+  {
+   "dx": "avhdx_merge_stuck",
+   "from": "Paul, Windows team",
+   "subj": "File server disk keeps growing though it has no checkpoints",
+   "body": "FS03's VHDX folder on the CSV keeps growing by ~20 GB a day. Hyper-V Manager shows no checkpoints at all. Backups run fine every night. What's eating the space?",
+   "c": {
+    "snap": "PS> Get-VMSnapshot -VMName FS03\n(no output)\nPS> Get-VMHardDiskDrive -VMName FS03 | ft Path\nPath\n----\nC:\\ClusterStorage\\Volume4\\FS03\\FS03_Data_7D3A51C2-8E1B-4F60-9A2D-1C3B5E7F9A11.avhdx\nC:\\ClusterStorage\\Volume4\\FS03\\FS03_OS.vhdx\nFolder also contains FS03_Data.vhdx (2.0 TB, unchanged since 2026-10-30) and the .avhdx above (612 GB).",
+    "backup": "Job FS-Daily: Success every night. 2026-10-30 run: 'Error: proxy service terminated unexpectedly' then job restarted and succeeded.",
+    "events": "Hyper-V-VMMS-Admin, 2026-10-30 23:58: 'FS03' failed to remove checkpoint: background disk merge did not complete (file in use).",
+    "change": "\"Backup server was rebooted mid-job on 30 October for patching.\"",
+    "datastore": "CSV Volume4: 81% used, was 52% a month ago."
+   },
+   "key": [
+    "snap"
+   ],
+   "why": "The data disk is still attached as a differencing .avhdx left over from the interrupted backup on 30 October. The checkpoint record was removed but the merge into the parent VHDX never finished, so every write since lands in the .avhdx. Hyper-V Manager shows nothing because there's no checkpoint object any more. Merge it back (live merge by creating and deleting a checkpoint, or offline with the VM stopped after taking a backup).",
+   "lesson": "Compare Get-VMSnapshot with Get-VMHardDiskDrive: if a VM runs on an .avhdx without a matching checkpoint, a merge has failed and the differencing disk will grow until it's fixed.",
+   "topics": [
+    "Hyper-V",
+    "Checkpoints"
+   ],
+   "near": {
+    "snap_chain_growth": "There's no checkpoint anyone forgot. Why is the VM still on a differencing disk?"
+   }
+  },
+  {
+   "dx": "consolidation_needed",
+   "from": "Backup admin",
+   "subj": "Yellow warning on APP09 after last night's backup job",
+   "body": "vCenter has a configuration warning on APP09 since last night's backup. The backup itself says success with a warning. Snapshot manager shows nothing. Should I ignore it?",
+   "c": {
+    "events": "APP09 > Summary > Configuration Issues: Virtual machine disks consolidation is needed.\nTask 'Remove snapshot' (backup, 01:12): completed with error: Unable to access file [DS-APP-01] APP09/APP09.vmdk since it is locked.",
+    "snap": "Snapshot manager: no snapshots.\nHard disk 1: [DS-APP-01] APP09/APP09-000002.vmdk",
+    "backup": "Job APP-Nightly: APP09 Success (warning): 'Using backup proxy VBRPROXY01 for disk Hard disk 1 [hotadd]'... 'Failed to remove snapshot; disk still attached to proxy'.",
+    "vmcfg": "Proxy VM VBRPROXY01 settings: Hard disk 3 = [DS-APP-01] APP09/APP09.vmdk (left hot-added after the job).",
+    "datastore": "DS-APP-01: 64% used."
+   },
+   "key": [
+    "events",
+    "snap",
+    "vmcfg"
+   ],
+   "why": "During snapshot removal the base disk was still hot-added to the backup proxy, so the commit failed. The snapshot entry was deleted but APP09 still runs on the -000002.vmdk delta, which vCenter flags as 'consolidation needed'. Detach the disk from the proxy (without deleting it!) and run Snapshot > Consolidate.",
+   "lesson": "Snapshot manager empty but disks named -00000N.vmdk = orphaned deltas. Consolidate them; if consolidation fails, find what still locks the base disk (often a hot-add backup proxy).",
+   "topics": [
+    "vSphere",
+    "Backup",
+    "Snapshots"
+   ],
+   "near": {
+    "transport_mode": "Hot-add worked here. What did it leave behind?"
+   }
+  }
+ ]
+}

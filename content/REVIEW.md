@@ -168,3 +168,13 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Cases with an earlier cause in the evidence ask for the alerted activity (mailbox_rule_abuse after phishing,
   cryptominer after PHP plugin, dcsync after Kerberoasting, ransomware_precursor via PsExec) with "near" hints. Confirm.
 - Product names invented (FleetOps, QuickHelp, VaultBackup, Guardline); rclone only as OriginalFilename.
+
+## Virtualization & Storage (founder turn 2: 30 tickets)
+- Confident: FailoverClustering 1135/1177/1564/1069; fairly sure: Hyper-V-High-Availability 21502. VMMS merge-failure text paraphrased.
+- Backup log lines follow Veeam-style wording from memory ([nbd]/[hotadd], hot-add failover, "CBT data is invalid...");
+  integration-services saved-state checkpoint line is generic.
+- Assumes outdated ICs in a 2012 R2 guest force saved-state backups on a 2022 host (check).
+- VMware Tools one-off time sync on vMotion stepping the clock forward 9 min (believed correct).
+- Dedupe ticket uses a generic array dashboard; impact varies by array.
+- vmware.log stun lines real format, timestamps approximate; AVHDX "create+delete checkpoint" is a field workaround.
+- CSV ticket: IncompatibleFileSystemFilter real, filter name `epsfilter` invented; MACFLAP lines Cisco-format; IDs invented.
