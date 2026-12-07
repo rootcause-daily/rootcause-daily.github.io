@@ -1,0 +1,586 @@
+{
+ "pack": "helpdesk",
+ "cases": [
+  {
+   "dx": "browser_cache",
+   "from": "Tom, Warehouse supervisor",
+   "subj": "HR keeps rejecting my leave form as the old version",
+   "body": "I download the leave request form from the intranet and fill it in, and HR sends it back saying it's last year's form. I've downloaded it three times now. Priya in HR says the same link gives her the new one.",
+   "c": {
+    "remote": "Edge DevTools, Network tab, intranet.corp.example/forms/leave-request.pdf: '200 (from disk cache)'. Cached copy: Cache-Control: max-age=31536000, Last-Modified: 2025-12-02. After Ctrl+F5: Last-Modified 2026-11-28, and the form footer says 'v2027'.",
+    "chg": "CHG-3166 (28 Nov): HR forms replaced in place on the intranet, same file names.",
+    "dns": "intranet.corp.example -> 10.20.1.15 on Tom's PC, same as everyone else.",
+    "others": "\"Two of my lads on the warehouse PC got the old one too.\""
+   },
+   "key": [
+    "remote",
+    "chg"
+   ],
+   "why": "The intranet serves PDFs with a one-year cache lifetime, and HR replaced the forms under the same URLs. Browsers that downloaded the old form keep serving their stored copy without asking the server. A hard refresh (or clearing cached files) gets the new one.",
+   "lesson": "A file replaced under the same URL, served with a long Cache-Control lifetime, stays stale in browsers that already have it. Clear the cached copy, and ask for versioned file names or shorter cache headers.",
+   "topics": [
+    "Browsers",
+    "Web"
+   ],
+   "near": {
+    "hosts_file": "The name resolves to the right server, and a hard refresh on the same PC gets the new form."
+   }
+  },
+  {
+   "dx": "failed_disk",
+   "from": "Aisha, Payroll",
+   "subj": "Laptop just says no bootable device",
+   "body": "Turned my laptop on this morning and got a black screen saying 'No bootable device'. Last week it was making a faint ticking noise now and then. Windows updated on Friday, could that be it?",
+   "c": {
+    "remote": "Firmware setup: boot list shows 'Windows Boot Manager' greyed out. System information, storage: no drive detected.",
+    "res": "Built-in pre-boot hardware diagnostics: 'Hard Drive 0 - not detected'. Memory, battery and fan tests: pass.",
+    "chg": "Friday's Windows cumulative update installed on 340 laptops; no boot problems reported on any other.",
+    "when": "\"The ticking started maybe a week ago. It's an older model, it has a proper spinning disk.\""
+   },
+   "key": [
+    "remote",
+    "res"
+   ],
+   "why": "The firmware no longer detects the drive at all, after a week of the ticking that a failing hard disk makes. Windows Update can't make a disk vanish from the firmware. Replace the drive and restore her data from OneDrive/backup.",
+   "lesson": "'No bootable device' with the disk missing from firmware and diagnostics is hardware, below Windows. Check that the firmware sees the disk before trying any boot repair.",
+   "topics": [
+    "Hardware",
+    "Storage"
+   ],
+   "near": {
+    "hdd_update_stuck": "The firmware can't even see a disk, which no update can cause. 339 other laptops took the same update fine."
+   }
+  },
+  {
+   "dx": "keyboard",
+   "from": "Hiroshi, Quality",
+   "subj": "Password stopped working after I moved desks",
+   "body": "I'm at a hot desk by the window today. Every time I put my password in it says it's wrong. I went really slowly, same thing. It worked at my old desk yesterday.",
+   "c": {
+    "remote": "The sign-in screen shows 'Caps Lock is on' under the password box. The wireless keyboard at this desk has no indicator lights.",
+    "ad": "Account enabled, not locked. badPwdCount 4 (lockout threshold 5). Last good logon yesterday 17:02.",
+    "ipcfg": "Hot-desk PC: 10.30.5.88/24 from the normal staff DHCP scope; DCs reachable.",
+    "change": "\"Only the desk. Nothing else.\""
+   },
+   "key": [
+    "remote"
+   ],
+   "why": "Caps Lock is on at the borrowed keyboard, which has no light to show it, so every password he types is sent in the wrong case. Turn Caps Lock off and he signs in. He's one attempt from a lockout.",
+   "lesson": "Before resetting a password, check the obvious: Caps Lock (Windows warns under the password box), Num Lock and the input language. Keyboards without indicator lights hide all of these.",
+   "topics": [
+    "Windows",
+    "Authentication"
+   ],
+   "near": {
+    "locked_out": "Not yet locked (4 of 5). The question is why each attempt is wrong.",
+    "wrong_vlan": "The PC is on the normal staff network and reaches the DCs. The DC says the password is wrong."
+   }
+  },
+  {
+   "dx": "profile_corrupt",
+   "from": "Sven, Engineering",
+   "subj": "Start, search and photos all broken, only for me",
+   "body": "Clicking Start does nothing, the search box does nothing, and double-clicking a JPG says 'Class not registered'. My colleague logged into my PC and it all works for him.",
+   "c": {
+    "logs": "Application log at each logon: User Profile Service, Event 1542: 'Windows cannot load classes registry file. DETAIL - The file or directory is corrupted and unreadable.' (C:\\Users\\sven\\AppData\\Local\\Microsoft\\Windows\\UsrClass.dat)",
+    "res": "C: 40% free. chkdsk /scan found no problems. CPU and RAM normal.",
+    "chg": "Windows 11 feature update installed on this PC Monday; same update on 60 other PCs without issue.",
+    "others": "\"Mehmet logged in on my PC and Start works for him.\""
+   },
+   "key": [
+    "logs",
+    "others"
+   ],
+   "why": "His per-user classes hive (UsrClass.dat), which holds his app and file-type registrations, is damaged, so Start, search and file associations fail only for him. Sign him out, rename UsrClass.dat from another admin session (Windows creates a new one), or rebuild the profile.",
+   "lesson": "Broken only for one user on a PC that works for others = that user's profile data. Event 1542 names UsrClass.dat, the hive with per-user app and class registrations.",
+   "topics": [
+    "Windows",
+    "User profiles"
+   ],
+   "near": {
+    "pending_reboot": "He has restarted since, the update is fine on 60 other PCs, and it works for another user on this PC."
+   }
+  },
+  {
+   "dx": "conditional_access",
+   "from": "Report automation alert",
+   "subj": "Daily licence report job failed (3rd day)",
+   "body": "Scheduled task 'M365-LicenceReport' on OPS01 failed again at 06:00. Error output below. Nobody has touched the script since spring.",
+   "c": {
+    "error": "AADSTS50076: Due to a configuration change made by your administrator, or because you moved to a new location, you must use multi-factor authentication to access '00000003-0000-0000-c000-000000000000'.",
+    "logs": "Entra sign-in log, svc-reports, app 'M365 Licence Report' (username + password flow), 06:00 daily. Since Thursday: Interrupted, 50076. Conditional Access: 'Require MFA - all users' = Failure.",
+    "chg": "Thursday: CA policy 'Require MFA - all users' switched from Report-only to On. Exclusions: break-glass accounts only.",
+    "ad": "svc-reports: enabled, not locked, password not expired, no MFA methods registered."
+   },
+   "key": [
+    "logs",
+    "chg"
+   ],
+   "why": "The script signs in as a user with just a password. The newly enforced Conditional Access policy now demands MFA for every user, which an unattended script can't do. Rebuild the job on an app registration with a certificate (app-only access) rather than excluding the account.",
+   "lesson": "Before switching a CA policy from Report-only to On, check its report-only results for service accounts and scripts. Automation should use workload identities (app + certificate), not user passwords.",
+   "topics": [
+    "Microsoft Entra ID",
+    "Conditional Access"
+   ],
+   "near": {
+    "pw_expired": "The password is valid and unchanged. The sign-in is being asked for MFA."
+   }
+  },
+  {
+   "dx": "locked_out",
+   "from": "Nadia, Customer Service",
+   "subj": "Back from lunch and my PC won't let me in",
+   "body": "It was fine this morning. Came back from lunch, typed my password and it said it was wrong a few times, now it says something about the account being 'referenced' and won't let me try any more.",
+   "c": {
+    "change": "\"Oh, the PC made me change my password at 9 this morning. Does that matter?\"",
+    "ad": "Locked out: True. lockoutTime 13:14:52. badPwdCount 5 (threshold 5). pwdLastSet today 09:02.",
+    "logs": "DC01: 4625 x5 from CS-PC11 (her own PC) 13:13-13:14, Sub Status 0xC000006A (bad password), then 4740 for nadia.k, Caller Computer Name CS-PC11.",
+    "error": "\"'The referenced account is currently locked out and may not be logged on to.'\"",
+    "remote": "Caps Lock off, input language ENG (UK)."
+   },
+   "key": [
+    "ad",
+    "logs"
+   ],
+   "why": "She changed her password this morning, then after lunch typed the old one out of habit five times at her own PC, which tripped the lockout threshold. Unlock the account and remind her of the new password.",
+   "lesson": "4740 tells you which computer caused a lockout. If the caller is the user's own PC and the password changed that day, it's usually just the old password typed from habit.",
+   "topics": [
+    "Active Directory",
+    "Authentication"
+   ],
+   "near": {
+    "pw_expired": "Her password was changed this morning; it's brand new. Look at what happened after lunch."
+   }
+  },
+  {
+   "dx": "share_perms",
+   "from": "Facilities office",
+   "subj": "Scan to folder fails for everyone on floor 1",
+   "body": "The floor 1 copier can't save scans to the Scans folder any more, it says 'Server connection error'. And when I open \\\\files03\\scans on my PC Windows says I might not have permission. IT tested it with their admin login and it opened fine.",
+   "c": {
+    "svc": "FILES03:\nGet-SmbShareAccess -Name Scans\nName  ScopeName AccountName            AccessControlType AccessRight\n----  --------- -----------            ----------------- -----------\nScans *         BUILTIN\\Administrators Allow             Full\n\nicacls E:\\Scans\n  CORP\\svc-scanner:(OI)(CI)(M)\n  CORP\\Floor1-Staff:(OI)(CI)(RX)\n  BUILTIN\\Administrators:(OI)(CI)(F)",
+    "chg": "CHG-3170 (Sat): FILES03 rebuilt; shares recreated by script: New-SmbShare -Name Scans -Path E:\\Scans -FullAccess 'BUILTIN\\Administrators'.",
+    "ad": "svc-scanner: enabled, not locked, password unchanged since 2025.",
+    "ping": "Copier 10.60.1.22: reaches FILES03 on TCP 445 (connection test on its web page passes)."
+   },
+   "key": [
+    "svc",
+    "chg"
+   ],
+   "why": "The rebuild script recreated the share granting only Administrators at share level. NTFS still allows the scanner account and staff, but over the network the more restrictive share permission wins, so everyone except admins is refused.",
+   "lesson": "If admins can open a share and nobody else can while NTFS looks right, check the share permissions (Get-SmbShareAccess). Testing access with an admin account hides permission problems.",
+   "topics": [
+    "File services",
+    "Permissions"
+   ],
+   "near": {
+    "locked_out": "svc-scanner is enabled and not locked. The account is fine; the share won't let it in.",
+    "group_missing": "NTFS still grants the scanner account and Floor1-Staff the right access. Look at the share layer."
+   }
+  },
+  {
+   "dx": "trust_broken",
+   "from": "Rahel, Research",
+   "subj": "Laptop says the server has no account for it",
+   "body": "I'm back after 7 months away. The laptop starts, but signing in at the office gives a message about the security database not having an account for this workstation. Never seen that before.",
+   "c": {
+    "error": "\"'The security database on the server does not have a computer account for this workstation trust relationship.'\"",
+    "ad": "Get-ADComputer LT-0219 -> Cannot find an object with identity: 'LT-0219'. AD Recycle Bin: LT-0219 deleted 2026-09-14 by svc-adcleanup.",
+    "chg": "Monthly job 'Stale computer cleanup': disable computers with no logon for 90 days, delete after 180.",
+    "ping": "DC01 and DC02 reply; their names resolve correctly from the laptop."
+   },
+   "key": [
+    "error",
+    "ad"
+   ],
+   "why": "The laptop sat unused long enough for the clean-up job to disable and then delete its computer object, so the domain no longer knows the machine at all. Restore the object from the AD Recycle Bin or rejoin the laptop to the domain.",
+   "lesson": "'No computer account for this workstation trust relationship' means the computer object is missing, not just out of step. Check the Recycle Bin, and let stale-device clean-ups skip devices of people on long leave.",
+   "topics": [
+    "Active Directory",
+    "Windows"
+   ],
+   "near": {
+    "computer_disabled": "The object isn't just disabled, it's been deleted. Check the Recycle Bin.",
+    "dc_unreachable": "The DCs answer. They just don't know this computer any more."
+   }
+  },
+  {
+   "dx": "ost_corrupt",
+   "from": "Leah, Accounts Receivable",
+   "subj": "Shared AR mailbox in Outlook frozen at last Tuesday",
+   "body": "The shared 'Accounts Receivable' mailbox in my Outlook stops at last Tuesday, nothing newer shows up. My colleagues see today's mail in it. My own inbox is fine.",
+   "c": {
+    "others": "\"Jamal and Sue see everything up to today in the same mailbox.\"",
+    "remote": "Outlook desktop, AR Inbox status bar: 'This folder was last updated on Tue 14:12.' Outlook on the web, shared mailbox opened: mail up to 10 minutes ago. With 'Download shared folders' unticked (online access) Outlook shows today's mail too.",
+    "logs": "Outlook Sync Issues > Local Failures: 310 items since Tuesday, all for the Accounts Receivable folders.",
+    "ad": "Leah has Full Access on the shared mailbox (auto-mapped), unchanged since 2024.",
+    "res": "OST 38 GB; C: 75 GB free."
+   },
+   "key": [
+    "remote",
+    "logs"
+   ],
+   "why": "The shared mailbox is cached in Leah's local OST, and that part of the cache has been failing to update since Tuesday. The server copy is current (webmail and online mode show it). Rebuild the OST, and consider not caching large shared mailboxes.",
+   "lesson": "One person sees stale folders that everyone else sees current, and online mode or webmail is fine: the local cached copy is damaged. Rebuild it rather than chasing permissions.",
+   "topics": [
+    "Outlook",
+    "Microsoft 365"
+   ],
+   "near": {
+    "group_missing": "She has Full Access and can see current mail in online mode. The server isn't refusing her."
+   }
+  },
+  {
+   "dx": "spam_content",
+   "from": "Marcus, Sales",
+   "subj": "Customers say my emails end up in their junk folder",
+   "body": "Two customers told me my emails go to their junk. My colleagues' emails to the same customers arrive fine. The only thing I changed was my email signature, IT doesn't do anything weird to that, right?",
+   "c": {
+    "remote": "Test to a partner test mailbox: same text without the signature -> Inbox, SCL 1. With the signature -> Junk, SCL 5. Signature: animated banner image plus 6 links whose text reads 'www.corp.example/...' but which point to https://trk.mailtrack.example/c/... (tracking redirects).",
+    "logs": "Header of a customer's copy: spf=pass; dkim=pass header.d=corp.example; dmarc=pass ... X-Forefront-Antispam-Report: ...;IPV:NLI;SFV:SPM;...;SCL:5;",
+    "others": "\"Only my emails, not the rest of the team.\"",
+    "chg": "No changes to connectors, DNS or the company signature tool."
+   },
+   "key": [
+    "remote",
+    "logs"
+   ],
+   "why": "His new personal signature adds links whose visible text names our domain but whose real target is a tracking domain, plus an animated banner. Link text that doesn't match the target is a classic phishing signal, so filters score his messages as spam. Remove the tracked links and banner.",
+   "lesson": "A/B test the same message with and without a suspect part (signature, attachment, link). Links whose text shows one domain while pointing to another are a strong spam/phishing signal even in legitimate mail.",
+   "topics": [
+    "Email",
+    "Exchange Online Protection"
+   ],
+   "near": {
+    "spf_fail": "SPF, DKIM and DMARC pass. It's what's in the message.",
+    "blocklisted": "Colleagues send from the same servers without trouble; IPV:NLI shows the IP is clean."
+   }
+  },
+  {
+   "dx": "dns_record",
+   "from": "Carl, Infrastructure",
+   "subj": "QC stations can't find LICSRV01 since the weekend",
+   "body": "The QC scanning stations show 'Cannot contact licence server LICSRV01'. If I put the IP 10.20.2.44 into the config instead it works. Nothing changed on that server.",
+   "c": {
+    "dns": "nslookup licsrv01.corp.example\nServer:  dc01.corp.example\nAddress:  10.20.0.10\n\n*** dc01.corp.example can't find licsrv01.corp.example: Non-existent domain",
+    "logs": "DC01 DNS Server event log, Sun 02:00: scavenging removed 37 stale resource records from corp.example.",
+    "chg": "Sat: aging/scavenging enabled on the corp.example zone (no-refresh 7 days, refresh 7 days).",
+    "svc": "LICSRV01: static IP 10.20.2.44, licence service running. Its A record was created by hand in 2023 with 'Delete this record when it becomes stale' ticked; 'Register this connection's addresses in DNS' is off on its NIC.",
+    "ping": "ping 10.20.2.44 -> replies."
+   },
+   "key": [
+    "dns",
+    "chg"
+   ],
+   "why": "Enabling scavenging deleted LICSRV01's A record: it was a manual record marked as able to go stale, and the server never refreshes it because dynamic registration is off. The name now doesn't exist. Recreate it as a static record (no timestamp) and review what else was removed.",
+   "lesson": "Turning on DNS scavenging deletes every timestamped record that hasn't been refreshed. Before enabling it, make sure servers either register dynamically or have truly static records.",
+   "topics": [
+    "DNS",
+    "Windows Server"
+   ]
+  },
+  {
+   "dx": "mtu",
+   "from": "Ines, Web team",
+   "subj": "Intranet loads the menu then hangs since the VM move",
+   "body": "Since the intranet VM moved to the new host cluster last night, pages show the top menu and then spin forever. Remote desktop to the VM connects but freezes after the logon screen.",
+   "c": {
+    "chg": "CHG-3175: WEB06 migrated to cluster C2 (software-defined overlay network). Physical switch ports for the overlay transport VLAN left at MTU 1500; the design document says 1600 minimum.",
+    "ping": "From WEB06 to WEBDB02 (10.20.6.30, on another host):\nping -f -l 1422 10.20.6.30 -> Reply\nping -f -l 1423 10.20.6.30 -> Request timed out.\nping -f -l 1472 10.20.6.30 -> Request timed out.",
+    "res": "WEB06: CPU 6%, RAM 40%.",
+    "dns": "intranet.corp.example -> 10.20.6.25 (WEB06), correct."
+   },
+   "key": [
+    "ping",
+    "chg"
+   ],
+   "why": "The overlay wraps each VM frame in an extra header of about 50 bytes. With the physical network still at 1500, VM packets bigger than about 1450 bytes no longer fit and are dropped without any ICMP. Small packets (menu, RDP handshake) pass; large ones vanish. Raise the transport MTU to 1600 or more end to end.",
+   "lesson": "Any tunnel or overlay (VPN, GRE, VXLAN/Geneve) eats into the MTU. If a VM works until data gets big after a move to an overlay network, test with ping -f -l and check the underlay MTU.",
+   "topics": [
+    "Networking",
+    "Virtualisation"
+   ]
+  },
+  {
+   "dx": "stp_loop",
+   "from": "Building manager",
+   "subj": "Floors 1 and 2 freezing since the electricians finished",
+   "body": "Since the electricians finished in the comms room this afternoon, floors 1 and 2 keep freezing every few minutes, desk phones reboot, and all the lights on both switches flash together. Floor 3 is fine.",
+   "c": {
+    "remote": "Comms room: a new copper patch lead runs from SW-F1 Gi1/0/24 to SW-F2 Gi1/0/24. The two switches are already connected by the fibre uplink on port 49.",
+    "logs": {
+     "table": {
+      "columns": [
+       "Time",
+       "Device",
+       "Message"
+      ],
+      "rows": [
+       [
+        "15:41:03",
+        "SW-F1",
+        "%SW_MATM-4-MACFLAP_NOTIF: Host 0011.3a42.7c10 in vlan 110 is flapping between port Gi1/0/49 and port Gi1/0/24"
+       ],
+       [
+        "15:41:09",
+        "SW-F1",
+        "%SW_MATM-4-MACFLAP_NOTIF: Host 00a0.c9d4.0b2e in vlan 120 is flapping between port Gi1/0/24 and port Gi1/0/49"
+       ],
+       [
+        "15:41:12",
+        "SW-F2",
+        "%SW_MATM-4-MACFLAP_NOTIF: Host 0011.3a42.7c10 in vlan 110 is flapping between port Gi1/0/49 and port Gi1/0/24"
+       ]
+      ]
+     }
+    },
+    "svc": "SW-F1 and SW-F2: spanning tree disabled on all VLANs (removed in 2023, note: 'to speed up DHCP at boot'). CPU 99%, broadcast counters climbing by tens of thousands per second.",
+    "chg": "Electrical refit in the comms room today; no network change logged."
+   },
+   "key": [
+    "remote",
+    "svc"
+   ],
+   "why": "A second cable between two switches that are already linked creates a loop. With spanning tree turned off there is nothing to block one path, so broadcasts circle forever and swamp both switches. Remove the lead, then turn spanning tree back on (use portfast for fast client startup instead).",
+   "lesson": "Never disable spanning tree to fix slow port startup: use portfast on edge ports. Spanning tree is what turns an accidental second cable into a harmless blocked port instead of an outage.",
+   "topics": [
+    "Switching",
+    "Spanning Tree"
+   ]
+  },
+  {
+   "dx": "wrong_vlan",
+   "from": "Sofia, IT support",
+   "subj": "New meeting rooms: laptops join corporate Wi-Fi but get nowhere",
+   "body": "In the new meeting rooms on floor 3 laptops connect to CORP-WIFI but sit on 'No internet' with a strange address. GUEST in the same rooms works, and CORP-WIFI is fine everywhere else.",
+   "c": {
+    "ipcfg": "Wi-Fi: 169.254.77.12, no gateway. SSID CORP-WIFI, signal 92%, 802.1X authentication succeeded.",
+    "svc": "SW-3F-02 Gi1/0/40 (AP-3F-07): 'switchport mode access' / 'switchport access vlan 50'. Every other AP port: 'switchport mode trunk', native VLAN 50, allowed VLANs 50,120. CORP-WIFI maps to VLAN 120; GUEST to VLAN 50.",
+    "logs": "Wireless controller: AP-3F-07 joined 09:14; CORP-WIFI clients on it: 'DHCP timeout'.",
+    "chg": "CHG-3180: AP-3F-07 installed by contractor; switch port configured from the 'desk port' template."
+   },
+   "key": [
+    "svc",
+    "chg"
+   ],
+   "why": "The new access point's switch port is an access port in VLAN 50 instead of a trunk. Untagged traffic (AP management, GUEST) works, but CORP-WIFI traffic tagged for VLAN 120 is dropped at the port, so those clients never reach DHCP. Configure the port as a trunk like the other AP ports.",
+   "lesson": "An AP that serves several SSIDs needs a trunk carrying every SSID's VLAN. If one SSID works and another gets 169.254 on just one AP, compare that AP's switch port with a working one.",
+   "topics": [
+    "Wireless",
+    "VLANs"
+   ],
+   "near": {
+    "wifi_guest": "They really are on CORP-WIFI and authenticated. Their traffic has nowhere to go from this AP.",
+    "dhcp_exhausted": "CORP-WIFI clients on other APs get leases from the same scope. Only this AP's clients fail."
+   }
+  },
+  {
+   "dx": "queue_paused",
+   "from": "Greta, Legal",
+   "subj": "Printer ignores me, prints for everyone else",
+   "body": "My documents go into the printer's list and just sit there. Everyone else prints to the same printer fine. Yesterday I was cancelling a huge document that came out wrong and clicked loads of things in that print window.",
+   "c": {
+    "remote": "Greta prints to a direct-IP printer 'Legal MFP (Direct)' (port IP_10.60.2.15). Queue window title: 'Legal MFP (Direct) - Paused'. Printer menu: 'Pause Printing' ticked. 4 documents waiting.",
+    "ping": "10.60.2.15 replies; the MFP's web page shows Ready.",
+    "svc": "Print Spooler on Greta's PC: Running.",
+    "others": "\"Nobody else has a problem with that printer.\""
+   },
+   "key": [
+    "remote"
+   ],
+   "why": "While cancelling the bad job she ticked 'Pause Printing' on her own local queue. Her PC holds all jobs; the printer and spooler are fine. Untick Pause Printing and the four documents print.",
+   "lesson": "One user's jobs sit while everyone else prints to the same device: look at that user's own queue window and Printer menu (Pause Printing, Use Printer Offline) before touching the spooler or drivers.",
+   "topics": [
+    "Printing",
+    "Windows"
+   ],
+   "near": {
+    "spooler": "The spooler is running and accepting jobs. Something is telling it to hold them."
+   }
+  },
+  {
+   "dx": "phish",
+   "from": "Jonas, Accounts Payable",
+   "subj": "Supplier got a payment-change request 'from me' in our real thread",
+   "body": "A supplier rang to check a request from me to change their payment details. It was a reply in our real conversation from last month, with the right invoice numbers. I never sent it and it isn't in my Sent Items.",
+   "c": {
+    "logs": "Unified audit log: Mon 16:20 'Consent to application' by jonas.b, app 'PDF Secure Viewer' (unverified publisher), permissions Mail.ReadWrite, Mail.Send, offline_access. Since then: about 4,000 MailItemsAccessed by that app; 2 messages sent via Graph on Tue, not saved to Sent Items.",
+    "ad": "Password unchanged. Interactive sign-ins only from Jonas's own laptop, MFA normal. No inbox rules or forwarding on his mailbox.",
+    "change": "\"On Monday I opened a 'secure invoice' email. It took me to a Microsoft page asking me to accept permissions for a viewer app, so I clicked Accept.\"",
+    "chg": "Tenant setting: users may consent to apps from any publisher (default never tightened)."
+   },
+   "key": [
+    "logs",
+    "change"
+   ],
+   "why": "Jonas granted a malicious app permission to read and send his mail. The attacker didn't need his password: the app's token let it read his threads and send convincing replies. Revoke the consent, delete the app's service principal, check what it read, and restrict user consent.",
+   "lesson": "Not every account takeover involves a password. Check enterprise apps and consent grants: an OAuth app keeps working after a password reset until its consent is revoked.",
+   "topics": [
+    "Security",
+    "Microsoft Entra ID"
+   ],
+   "near": {
+    "hdc_inbox_rule": "There are no rules on his mailbox. Something with its own access is reading and sending mail.",
+    "spf_fail": "The email really came from his mailbox, so it passes authentication."
+   }
+  },
+  {
+   "dx": "db_blocking",
+   "from": "Customer support team lead",
+   "subj": "CRM: can't close any tickets since lunch",
+   "body": "Since around 13:00 nobody can close or update a ticket in the CRM. The page spins and then shows a timeout. Looking at tickets works fine.",
+   "c": {
+    "svc": {
+     "table": {
+      "columns": [
+       "session_id",
+       "blocking_session_id",
+       "status",
+       "open_tran",
+       "wait_type",
+       "host",
+       "program_name",
+       "last_batch"
+      ],
+      "rows": [
+       [
+        "61",
+        "0",
+        "sleeping",
+        "1",
+        "",
+        "DEV-LT14",
+        "DBeaver 24.1.0 - Main",
+        "12:58"
+       ],
+       [
+        "88",
+        "61",
+        "suspended",
+        "1",
+        "LCK_M_U",
+        "APP02",
+        "CRM-Web",
+        "13:02"
+       ],
+       [
+        "93",
+        "61",
+        "suspended",
+        "1",
+        "LCK_M_U",
+        "APP02",
+        "CRM-Web",
+        "13:05"
+       ],
+       [
+        "104",
+        "61",
+        "suspended",
+        "1",
+        "LCK_M_X",
+        "APP02",
+        "CRM-Web",
+        "13:07"
+       ]
+      ]
+     },
+     "note": "SQL02, blocking sessions, 13:40. Session 61 holds locks on dbo.Tickets."
+    },
+    "others": "\"Tim from the dev team said he 'fixed a typo in a ticket title straight in the database' at lunch, then went to the dentist.\"",
+    "res": "SQL02: CPU 6%, memory fine, no disk queue.",
+    "chg": "No deployments today."
+   },
+   "key": [
+    "svc",
+    "others"
+   ],
+   "why": "Tim ran an UPDATE in a client with auto-commit off and left without committing. His idle session still holds the row/page locks, so every CRM update queues behind it while reads (under read committed snapshot) still work. Commit or roll back his session (or kill it) and require auto-commit for ad-hoc fixes.",
+   "lesson": "Writes hang but reads work: look for a sleeping session with an open transaction at the head of the blocking chain. GUI database tools in manual-commit mode are a classic source.",
+   "topics": [
+    "SQL Server",
+    "Databases"
+   ],
+   "near": {
+    "service_crashed": "The CRM and SQL services are running and reads work. Writes are waiting for a lock someone else holds."
+   }
+  },
+  {
+   "dx": "service_crashed",
+   "from": "Lena, Service Desk",
+   "subj": "Changed my password, Teams still wants the old one",
+   "body": "I changed my Windows password this morning when it expired. My PC takes the new one, but Teams, Outlook on my phone and the Microsoft 365 website only accept the OLD password. A colleague who changed hers yesterday has the same problem.",
+   "c": {
+    "svc": "SYNC01: service 'Microsoft Azure AD Sync' (ADSync): Stopped. Startup type: Automatic.",
+    "logs": "SYNC01 System log, Mon 22:14: Service Control Manager 7034: 'The Microsoft Azure AD Sync service terminated unexpectedly. It has done this 1 time(s).' Recovery actions: none configured.",
+    "ad": "On-prem AD: pwdLastSet today 08:41. Microsoft Entra ID: last password change Friday; directory 'last sync' Mon 22:10.",
+    "chg": "No changes logged."
+   },
+   "key": [
+    "svc",
+    "logs"
+   ],
+   "why": "The directory sync service crashed on Monday night and nothing restarted it, so password changes since then haven't reached Microsoft Entra ID; cloud apps still hold the old hash. Start the service (and find out why it died), set recovery actions, and watch the next sync.",
+   "lesson": "When cloud and on-prem disagree about a password, check that directory sync is running and when it last synced. Services with no recovery action stay down after one crash.",
+   "topics": [
+    "Microsoft Entra Connect",
+    "Windows Server"
+   ],
+   "near": {
+    "stale_creds": "Her devices aren't replaying an old saved password: Microsoft 365 itself still has the old one.",
+    "pw_expired": "She changed it this morning and the PC accepts the new one. The cloud side hasn't heard about it."
+   }
+  },
+  {
+   "dx": "phish",
+   "from": "Ruth, Production",
+   "subj": "My salary didn't arrive",
+   "body": "Payday was yesterday and my salary didn't arrive. Payroll says my bank details were changed last week in the self-service portal. I never changed anything!",
+   "c": {
+    "logs": "HR portal audit: bank details for employee 10422 changed Wed 23:47 from IP 203.0.113.91, session started by company single sign-on.",
+    "ad": "Entra sign-ins, Wed 23:45: success for ruth.a from 203.0.113.91 (abroad), app 'HR Self-Service', MFA satisfied by a one-time code from Authenticator. No other MFA prompts that evening.",
+    "change": "\"Last Wednesday evening I got an email about choosing my benefits for next year. I logged in with my work account and typed the code from the app, then the page said 'session expired'.\"",
+    "others": "\"Payroll says two other people had the same thing this month.\""
+   },
+   "key": [
+    "ad",
+    "change"
+   ],
+   "why": "Ruth entered her password and a one-time code into a fake benefits page, which relayed them to the real sign-in at once. The attacker used her session to change her bank details. Reset the password, revoke sessions, check her methods and mailbox, warn staff, and move to phishing-resistant MFA.",
+   "lesson": "One-time codes can be phished in real time. Unexpected changes made through SSO apps (bank details, MFA methods) plus a sign-in from an unknown IP mean a compromised account, even with MFA 'satisfied'.",
+   "topics": [
+    "Security",
+    "Microsoft Entra ID"
+   ],
+   "near": {
+    "hdb_mfa_fatigue": "There was no flood of prompts. She typed her code into the fake page herself."
+   }
+  },
+  {
+   "dx": "share_perms",
+   "from": "Paul, Engineering",
+   "subj": "Drawings folder works some days and not others",
+   "body": "Some mornings I can open \\\\corp.example\\eng\\drawings fine, other days it tells me I don't have permission. Same for Jo. Rebooting sometimes fixes it, sometimes breaks it.",
+   "c": {
+    "svc": "DFS folder \\\\corp.example\\eng\\drawings has two targets: \\\\FILES04\\drawings and \\\\FILES07\\drawings (added last week).\nFILES04 Get-SmbShareAccess: Everyone Allow Full\nFILES07 Get-SmbShareAccess: BUILTIN\\Administrators Allow Full\nNTFS on both: identical (replicated), CORP\\Eng-Staff Modify.",
+    "remote": "Folder Properties > DFS tab while failing: active target \\\\FILES07\\drawings. On a day it works: \\\\FILES04\\drawings.",
+    "ad": "Paul and Jo: members of CORP\\Eng-Staff, unchanged for a year.",
+    "chg": "CHG-3160: FILES07 added as a second DFS target for drawings, with DFS Replication."
+   },
+   "key": [
+    "svc",
+    "remote"
+   ],
+   "why": "The new DFS target's share was created granting only Administrators, while the old target allows Everyone at share level. Clients get referred to either server, so access depends on which one they picked at logon. Fix the share permissions on FILES07 to match.",
+   "lesson": "Intermittent 'access denied' through a DFS namespace: check which target the client is using (DFS tab) and compare share and NTFS permissions on every target. They must match.",
+   "topics": [
+    "File services",
+    "DFS"
+   ],
+   "near": {
+    "group_missing": "They're in Eng-Staff and NTFS grants it Modify on both servers. One server's share layer is different.",
+    "file_locked": "It isn't one file: the whole folder is refused, and only through one server."
+   }
+  }
+ ]
+}

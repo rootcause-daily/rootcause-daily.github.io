@@ -328,3 +328,13 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Exchange open relay: ms-Exch-SMTP-Accept-Any-Recipient (believed accurate).
 - FSRM ransomware: no event ID; auto "deny share access" is a common script, not built-in.
 - ESXi ransomware chain generic; df/dmesg outputs trimmed; blocklist names fictional.
+
+## Helpdesk (helpdesk-a, turn 1: 40 tickets)
+- stp_loop (Windows Network Bridge across laptop + dock): BPDU guard may not catch it if the bridge sends no BPDUs.
+- stp_loop: Cisco %SW_MATM-4-MACFLAP_NOTIF lines from memory.
+- mtu: ~50 bytes overlay overhead → 1422/1423 ping limit with 1600 design MTU (Geneve can be larger).
+- trust_broken: restored computer object from AD Recycle Bin may not keep a usable machine password (rejoin offered).
+- db_blocking: offline clustered-index rebuild Sch-M lock → LCK_M_SCH_S waits.
+- Skim: AADSTS 53003/53000/50076; WAS 5021/5057/5011/5002; User Profile Service 1508/1500/1542; disk 7/51/153;
+  NDR "550 5.1.8 Access denied, bad outbound sender".
+- failed_disk "no bootable device": firmware/diagnostics output generic.
