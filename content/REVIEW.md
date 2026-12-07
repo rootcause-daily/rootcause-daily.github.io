@@ -289,3 +289,11 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - UEFI case: firmware boot-menu text paraphrased; relies on Debian not installing EFI/BOOT/BOOTX64.EFI by default.
 - /var/tmp inode case assumes no boot-time cleanup and 761 days uptime.
 - dnsmasq without bind-interfaces clashing with systemd-resolved stub (widely reported).
+
+## Linux (linux-c, final file: 17 tickets)
+- OVMF console text (`BdsDxe: failed to load Boot0001 ... Not Found`, "No bootable option or device was found", PXE-E16).
+- grub-install "no BIOS Boot Partition; embedding won't be possible" (fairly confident); follow-on "cross-disk install" error unsure.
+- MariaDB "Disk full (...); waiting for someone to free some space..." errno 28 format.
+- Ansible become timeout assumes ~20 s DNS timeout vs Ansible's 12 s.
+- oom-killer gfp_mask text typical, unchecked. KillMode=process case assumes daemon hands socket to workers.
+- static_ip_wrong (VM given gateway's address) also accepts lxc_duplicate_ip.

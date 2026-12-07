@@ -1,0 +1,514 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxc_pg_max_conn": {
+   "name": "PostgreSQL connection slots exhausted",
+   "cat": "svc",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "max_connections",
+    "too many clients",
+    "connection"
+   ]
+  },
+  "lxc_pg_bad_password": {
+   "name": "Wrong database password or role",
+   "cat": "perm",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "password",
+    "authentication",
+    "role",
+    "login"
+   ]
+  },
+  "lxc_duplicate_ip": {
+   "name": "Duplicate IP address on the LAN",
+   "cat": "net",
+   "aka": [
+    "ip address",
+    "arp",
+    "duplicate ip",
+    "ip conflict",
+    "address"
+   ]
+  },
+  "lxc_cpu_steal": {
+   "name": "CPU steal from a busy hypervisor",
+   "cat": "proc",
+   "aka": [
+    "cpu",
+    "steal",
+    "load average",
+    "slow",
+    "vm",
+    "hypervisor",
+    "load"
+   ]
+  },
+  "lxc_ssh_hostkey_changed": {
+   "name": "SSH host key changed (known_hosts mismatch)",
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "known_hosts",
+    "host key",
+    "remote host identification"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "grub_broken",
+   "from": "Virtualisation team",
+   "subj": "Migrated VM tries network boot on the new cluster",
+   "body": "We exported legacy-erp01 from the old VMware cluster and imported it into the new Proxmox cluster with the standard VM template. The disk imported fine and is attached, but at power-on it just tries PXE and gives up.",
+   "c": {
+    "error": "Console (OVMF):\nBdsDxe: failed to load Boot0001 \"UEFI QEMU HARDDISK QM00005\" from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Secondary,Slave,0x0): Not Found\n>>Start PXE over IPv4.\n  PXE-E16: No valid offer received.\nBdsDxe: No bootable option or device was found.",
+    "history": "Import disk inspected from a helper VM:\nfdisk -l /dev/sdb → Disklabel type: dos\n/dev/sdb1 *  2048  2099199  1G  83 Linux (/boot)\n/dev/sdb2   2099200 ...       LVM\n(no EFI System Partition)\nOld VMware VM: firmware = BIOS. New template: bios = ovmf (UEFI).",
+    "change": "\"We used the new standard template for every imported VM. It has UEFI and Secure Boot settings preset.\"",
+    "systemctl": "Not available: no bootloader is ever started.",
+    "dmesg": "Nothing to read: the kernel never loads."
+   },
+   "key": [
+    "error",
+    "history",
+    "change"
+   ],
+   "why": "The VM was installed for BIOS boot: GRUB lives in the MBR and there is no EFI System Partition. The new template boots with UEFI firmware, which only looks for EFI loaders on an ESP, so it finds nothing and falls back to PXE.",
+   "lesson": "BIOS-installed systems have their bootloader in the MBR; UEFI firmware needs an ESP with an .efi loader. When migrating VMs, match the firmware type (SeaBIOS vs OVMF) or convert the boot setup first (add an ESP, grub-install --target=x86_64-efi).",
+   "topics": [
+    "Boot",
+    "UEFI",
+    "Virtualization"
+   ],
+   "near": {
+    "lxd_initramfs": "The firmware never even finds a loader, so no initramfs is involved yet."
+   }
+  },
+  {
+   "dx": "grub_broken",
+   "from": "Ingrid, sysadmin",
+   "subj": "Restored server won't start from its new 4 TB drive",
+   "body": "The old 1 TB system drive in arch02 died, so I partitioned a new 4 TB drive, restored the filesystem from backup and reinstalled the bootloader from a live USB. There were some warnings but it said it finished. The server won't start from the new drive.",
+   "c": {
+    "history": "Live USB session log:\nparted /dev/sda mklabel gpt; mkpart root ext4 1MiB 100%\n...\ngrub-install /dev/sda\nInstalling for i386-pc platform.\ngrub-install: warning: this GPT partition label contains no BIOS Boot Partition; embedding won't be possible.\ngrub-install: error: embedding is not possible, but this is required for cross-disk install.",
+    "error": "Server console (legacy BIOS mode): 'No boot device found. Press F1 to retry boot.'",
+    "change": "\"The old drive was MBR. The new one is 4 TB, so I used GPT.\"",
+    "dmesg": "Live USB: the restored root filesystem on /dev/sda1 is clean and mounts fine.",
+    "systemctl": "Not available: the OS never starts."
+   },
+   "key": [
+    "history",
+    "change"
+   ],
+   "why": "On a GPT disk booted in legacy BIOS mode, GRUB needs a small 'BIOS boot' partition to store its core image. The new disk has none, so grub-install failed (the error was missed among the warnings) and the drive has no working bootloader.",
+   "lesson": "Read grub-install's last line: 'error' means nothing was installed. GPT + BIOS boot needs a ~1 MiB partition with the bios_grub flag; GPT + UEFI needs an EFI System Partition. Restored data doesn't help if the boot chain isn't there.",
+   "topics": [
+    "Boot",
+    "GRUB",
+    "Partitioning"
+   ],
+   "near": {
+    "fsck_needed": "The restored filesystem is clean. The firmware never gets as far as reading it."
+   }
+  },
+  {
+   "dx": "inode_full",
+   "from": "Compliance officer",
+   "subj": "Audit trail API returning errors since this morning",
+   "body": "The audit trail service on audit01 started returning HTTP 500 for every write this morning. It has been in production for two years. The storage dashboard shows the volume at 35%, so the team says storage is fine.",
+   "c": {
+    "journal": "audit-api[1022]: ERROR could not store event: [Errno 28] No space left on device: '/srv/audit/2026/12/07/09/evt-5f2a91c4.json'",
+    "df": "df -h /srv/audit → /dev/sdb1  100G   35G   61G  35% /srv/audit\ndf -i /srv/audit → /dev/sdb1  6553600 6553600 0 100% /srv/audit",
+    "history": "Design doc: one JSON file per audited API call (~5 KB each), kept for 7 years. About 9,000 events per day.",
+    "perms": "/srv/audit owned by audit:audit, 750. Service runs as audit.",
+    "proc": "Service healthy apart from write errors. Load 0.2."
+   },
+   "key": [
+    "journal",
+    "df"
+   ],
+   "why": "The service stores every event as its own small file. Two years of events used all 6.5 million inodes on a volume sized only for bytes, so writes fail with ENOSPC while 61 GB are still free.",
+   "lesson": "Size filesystems for file count as well as bytes: inode count ≈ size / bytes-per-inode (ext4 default 16 KiB). For millions of tiny records, use a database, append-only log files, or archives per day instead of one file each.",
+   "topics": [
+    "Filesystems",
+    "Application design"
+   ],
+   "near": {
+    "disk_full": "61 GB free. Count the files instead."
+   }
+  },
+  {
+   "dx": "inode_full",
+   "from": "University helpdesk",
+   "subj": "Students on the shared login server can't save anything",
+   "body": "Since about lunchtime no student on login02 can save files in their home directory, and some can't even log in properly. The home volume is nowhere near full according to the quota report.",
+   "c": {
+    "error": "touch ~/test → touch: cannot touch '/home/s1234567/test': No space left on device",
+    "df": "df -h /home → /dev/mapper/vg-home  2.0T  610G  1.4T  31% /home\ndf -i /home → /dev/mapper/vg-home  134217728 134217728 0 100% /home\ndu --inodes -s /home/* | sort -n | tail -1 → 121,044,203 /home/s2098812",
+    "proc": "ps -u s2098812 → python3 gen_samples.py (running 9 h). ls /home/s2098812/out | head → sample_0000001.txt, sample_0000002.txt ... (each 0-40 bytes)",
+    "history": "Quotas are enforced on blocks only (repquota shows no inode limits set).",
+    "others": "\"Every student on login02. login01 uses a different home volume and is fine.\""
+   },
+   "key": [
+    "df",
+    "proc"
+   ],
+   "why": "One student's script has been writing a tiny file per sample for nine hours, over 120 million files. That exhausted the inodes of the shared /home filesystem, so nobody can create files even though 1.4 TB are free.",
+   "lesson": "On shared systems, set inode (file count) quotas as well as block quotas. When writes fail with free space, 'df -i' and 'du --inodes' find the culprit in minutes.",
+   "topics": [
+    "Filesystems",
+    "Quotas"
+   ],
+   "near": {
+    "nproc_limit": "Processes start fine; it's new files that can't be created."
+   }
+  },
+  {
+   "dx": "disk_full",
+   "from": "Ecommerce on-call",
+   "subj": "Checkout hangs, orders stuck in 'processing'",
+   "body": "Since 06:40 checkout spins forever and orders never complete. Browsing the shop still works. The database server db-shop1 answers ping and the MariaDB service shows as running.",
+   "c": {
+    "journal": "mariadbd[811]: [ERROR] mariadbd: Disk full (/var/lib/mysql/mysql-bin.004112); waiting for someone to free some space... (errno: 28 \"No space left on device\")",
+    "df": "df -h /var/lib/mysql → /dev/vdb1  500G  500G     0 100% /var/lib/mysql\ndu -ch /var/lib/mysql/mysql-bin.* | tail -1 → 412G total (4,112 binlog files)",
+    "history": "/etc/mysql/mariadb.conf.d/50-server.cnf: log_bin = mysql-bin, expire_logs_days = 0 (never purge). Binary logs were enabled 14 months ago for a replica that was later decommissioned.",
+    "systemctl": "mariadb.service: active (running).",
+    "proc": "mariadbd mostly sleeping; many client threads waiting."
+   },
+   "key": [
+    "journal",
+    "df",
+    "history"
+   ],
+   "why": "Binary logging is on with no expiry, so 14 months of binlogs filled the data volume. MariaDB doesn't crash when the disk is full; it blocks writes and waits for space, so read-only browsing works while every order hangs.",
+   "lesson": "A 'running' database can still be stuck: MySQL/MariaDB waits on a full disk. Set binlog expiry (binlog_expire_logs_seconds / expire_logs_days) and purge with 'PURGE BINARY LOGS', never rm.",
+   "topics": [
+    "Filesystems",
+    "MySQL/MariaDB"
+   ],
+   "near": {
+    "svc_not_running": "The service runs; it's waiting. Read its error log."
+   }
+  },
+  {
+   "dx": "cron_path",
+   "from": "Integration developer",
+   "subj": "Exchange rate fetch fails overnight, works at my desk",
+   "body": "Our script that pulls daily exchange rates from the vendor's API runs fine on fx01 when I start it. At 05:00 from the crontab it fails every day with a name lookup error, even though the vendor's site is up.",
+   "c": {
+    "journal": "Cron mail:\ncurl: (6) Could not resolve host: api.rates-vendor.example\nfetch_rates.sh: download failed",
+    "history": "crontab -l (fx): 0 5 * * * /opt/fx/fetch_rates.sh\n/etc/profile.d/proxy.sh: export https_proxy=http://proxy.corp.example:3128 no_proxy=.corp.example\nIn an interactive shell: env | grep -i proxy → https_proxy=http://proxy.corp.example:3128",
+    "dig": "Internal DNS only resolves corp.example names; external names are resolved by the proxy. getent hosts proxy.corp.example → 10.0.0.30.",
+    "perms": "fetch_rates.sh -rwxr-xr-x fx fx, #!/bin/bash, LF endings.",
+    "fw": "Outbound traffic from servers is allowed only to the proxy."
+   },
+   "key": [
+    "journal",
+    "history",
+    "dig"
+   ],
+   "why": "Proxy settings come from /etc/profile.d, which only login shells read. Under cron curl has no https_proxy, so it tries to resolve the external name itself, which internal DNS can't do, and fails.",
+   "lesson": "Anything from /etc/profile, /etc/profile.d or ~/.bash_profile is missing in cron. Set proxy variables in the script or crontab (or curl's --proxy). 'Could not resolve host' for external names on a proxied network often means the proxy wasn't used.",
+   "topics": [
+    "Cron",
+    "Proxies"
+   ],
+   "near": {
+    "dns_resolver": "Internal DNS works as designed; external names are meant to go through the proxy. Is the proxy set under cron?"
+   }
+  },
+  {
+   "dx": "bind_localhost",
+   "from": "Web performance team",
+   "subj": "Site twice as slow since the cache got its own VM",
+   "body": "We moved memcached to a dedicated VM (cache02) on Tuesday. No errors on the site, but page times doubled and the database is much busier. The app servers' config points at cache02 correctly.",
+   "c": {
+    "journal": "app log (web01): WARN cache unavailable (10.0.7.30:11211: Connection refused), falling back to database\n(repeated on every request)",
+    "ss": "On cache02:\nLISTEN 0  1024  127.0.0.1:11211  0.0.0.0:*  users:((\"memcached\",pid=702,fd=26))",
+    "history": "/etc/memcached.conf on cache02 (Debian package default):\n-m 64\n-p 11211\n-u memcache\n-l 127.0.0.1",
+    "fw": "ufw on cache02: 11211/tcp ALLOW 10.0.5.0/24.",
+    "proc": "DB server: load 6x normal since Tuesday. cache02: idle, 'stats' shows 0 gets."
+   },
+   "key": [
+    "journal",
+    "ss"
+   ],
+   "why": "The Debian memcached package listens on 127.0.0.1 by default, so the web servers' connections are refused. The app quietly falls back to the database on every request, so nothing errors, it just gets slow and the DB gets hammered.",
+   "lesson": "Silent fallbacks hide outages: watch cache hit rates, not just errors. When moving a service to its own host, check its listen address ('-l' for memcached), then lock it down with the firewall since memcached has no authentication by default.",
+   "topics": [
+    "Networking",
+    "Caching"
+   ],
+   "near": {
+    "io_saturation": "The DB is busy because the cache is never used. Why can't web01 reach cache02?"
+   }
+  },
+  {
+   "dx": "host_unresolvable",
+   "from": "Automation team",
+   "subj": "Ansible: 'Timeout waiting for privilege escalation prompt' on new clones",
+   "body": "Our playbooks time out on become on every VM cloned from the new template this week. SSH login works, and doing sudo by hand on those VMs works too, after a long pause. Older VMs are fine.",
+   "c": {
+    "error": "fatal: [app21]: FAILED! => {\"msg\": \"Timeout (12s) waiting for privilege escalation prompt: \"}",
+    "journal": "On app21: sudo -v (by hand)\nsudo: unable to resolve host app21: Temporary failure in name resolution\n(about 20 seconds before the password prompt)",
+    "dig": "hostname → app21\n/etc/hosts: 127.0.1.1 tmpl-ubuntu24 (left from the template)\ngetent hosts app21 → nothing, after ~20 s\nThe DNS servers in this lab only answer for registered hosts and time out for unknown names.",
+    "history": "Template build notes: cloud-init 'manage_etc_hosts' disabled; hostname set at clone time with hostnamectl.",
+    "perms": "The ansible user is in the sudo group with NOPASSWD."
+   },
+   "key": [
+    "journal",
+    "dig"
+   ],
+   "why": "Each clone gets a new hostname, but /etc/hosts still names the template. sudo resolves the host's own name, the DNS query times out after about 20 seconds, and Ansible gives up waiting after 12.",
+   "lesson": "A slow sudo usually means the host can't resolve its own name. Make the clone process update /etc/hosts (cloud-init manage_etc_hosts: true) and check new VMs with getent hosts $(hostname).",
+   "topics": [
+    "Name resolution",
+    "Ansible"
+   ],
+   "near": {
+    "no_sudo": "The user can sudo (NOPASSWD); it's just very slow to get there."
+   }
+  },
+  {
+   "dx": "static_ip_wrong",
+   "from": "Network operations",
+   "subj": "Whole server VLAN 6 loses internet every few minutes",
+   "body": "Since about 14:00 every server in VLAN 6 drops off the internet for a minute or two, comes back, and drops again. The router looks healthy. Someone was setting up a new VM in that VLAN around lunchtime.",
+   "c": {
+    "ip": "From another server in VLAN 6:\narping -I ens18 -c 4 10.0.6.1\nUnicast reply from 10.0.6.1 [00:1B:2C:AA:06:01]  0.71ms\nUnicast reply from 10.0.6.1 [52:54:00:3E:91:7C]  0.42ms\nip neigh show 10.0.6.1 → lladdr flips between the two MACs",
+    "history": "MAC 52:54:00:3E:91:7C = new VM tools06. Its netplan: addresses: [10.0.6.1/24], routes: [{to: default, via: 10.0.6.1}]\nIPAM allocation for tools06: 10.0.6.11.",
+    "journal": "Router log: duplicate address 10.0.6.1 detected from 52:54:00:3e:91:7c",
+    "fw": "No firewall changes today."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "tools06 was given 10.0.6.1, the gateway's address, instead of 10.0.6.11. It answers ARP for the gateway, so neighbours keep switching their cached MAC between the real router and the VM, and traffic sent to the VM goes nowhere.",
+   "lesson": "Two MACs answering arping for one IP = address conflict. Always take static addresses from IPAM and never reuse .1 or other reserved addresses; arping -D before assigning an address catches conflicts.",
+   "topics": [
+    "Networking",
+    "IP addressing"
+   ],
+   "accept": [
+    "lxc_duplicate_ip"
+   ],
+   "near": {
+    "no_default_route": "The servers have a default route; the gateway's address is being answered by the wrong machine."
+   }
+  },
+  {
+   "dx": "pg_hba_reject",
+   "from": "Finance reporting",
+   "subj": "Sales report server blocked by the database",
+   "body": "The new report server rep02 (10.0.6.15) gets refused by the sales database. The DBA added a rule for it this morning and reloaded, and we checked the reload happened. Our old report server rep01 is still fine.",
+   "c": {
+    "error": "psql: error: connection to server at \"sales-db\" (10.0.4.30), port 5432 failed: FATAL:  pg_hba.conf rejects connection for host \"10.0.6.15\", user \"report\", database \"sales\", SSL off",
+    "history": "pg_hba.conf on sales-db (in order):\n12  host  all    all     10.0.6.0/24   reject      # quarantine VLAN (2024)\n13  host  sales  report  10.0.4.50/32  scram-sha-256   # rep01\n14  host  sales  report  10.0.6.15/32  scram-sha-256   # rep02 (added today)",
+    "journal": "postgres log: 08:30:02 LOG:  received SIGHUP, reloading configuration files",
+    "ss": "LISTEN 0.0.0.0:5432 postgres.",
+    "fw": "5432/tcp allowed from 10.0.0.0/8."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "pg_hba.conf is read top to bottom and the first matching line wins. An older 'reject' rule for the whole 10.0.6.0/24 VLAN matches rep02 before the new line 14 is ever reached.",
+   "lesson": "'pg_hba.conf rejects connection' (not 'no entry') means a reject line matched. Order matters: put specific allow lines above broad reject lines, and check with the pg_hba_file_rules view.",
+   "topics": [
+    "PostgreSQL",
+    "Access control"
+   ],
+   "near": {
+    "fw_block": "The connection reached PostgreSQL; the refusal comes from its own rules."
+   }
+  },
+  {
+   "dx": "ssh_wrong_key",
+   "from": "Automation team",
+   "subj": "Playbooks UNREACHABLE on all hosts after laptop swap",
+   "body": "I moved to a new laptop and copied my Ansible project over. Every host now comes back UNREACHABLE with a publickey error. I can ssh deploy@ to the same hosts by hand without a problem.",
+   "c": {
+    "error": "fatal: [web03]: UNREACHABLE! => {\"changed\": false, \"msg\": \"Failed to connect to the host via ssh: deploy@10.0.2.31: Permission denied (publickey).\", \"unreachable\": true}",
+    "history": "ansible.cfg in the project:\n[defaults]\nremote_user = deploy\nprivate_key_file = ~/.ssh/ansible_2023\nls ~/.ssh (new laptop) → id_ed25519, id_ed25519.pub (the key on the servers), known_hosts. No ansible_2023 file.",
+    "journal": "ansible -m ping web03 -vvv (excerpt): SSH: EXEC ssh ... -o 'IdentityFile=\"/home/lea/.ssh/ansible_2023\"' -o IdentitiesOnly=yes ...",
+    "perms": "web03: ~deploy/.ssh/authorized_keys contains Lea's id_ed25519.pub (600, deploy:deploy).",
+    "dig": "Inventory names resolve; plain ssh deploy@web03 works."
+   },
+   "key": [
+    "history",
+    "journal"
+   ],
+   "why": "The project's ansible.cfg forces a key file from the old laptop that doesn't exist on the new one, and Ansible adds IdentitiesOnly, so ssh never falls back to the id_ed25519 key that the servers trust. Plain ssh works because it uses the default key.",
+   "lesson": "When ssh works but a tool using ssh doesn't, compare the options the tool adds (-vvv shows the exact ssh command). Check ansible.cfg private_key_file, inventory ansible_ssh_private_key_file and ~/.ssh/config.",
+   "topics": [
+    "SSH",
+    "Ansible"
+   ],
+   "near": {
+    "ssh_key_missing": "Lea's current key is installed and works with plain ssh. Which key does Ansible offer?"
+   }
+  },
+  {
+   "dx": "cpu_runaway",
+   "from": "HPC user support",
+   "subj": "Login node hpc-login1 barely responds",
+   "body": "Users report that typing in their shells on hpc-login1 lags by seconds and file transfers crawl. The compute queue itself is fine. This happens on and off this week, mostly in the afternoons.",
+   "c": {
+    "proc": "top: load average: 71.3, 68.9, 52.4 on 64 cores. %Cpu(s): 99.1 us, 0.8 sy, 0.0 wa\n    PID USER    PR NI  VIRT   RES  SHR S %CPU %MEM   TIME+ COMMAND\n 88120 jdoe2   20  0 1.2g  410m  9m  R 99.7  0.3 41:12.9 R\n 88121 jdoe2   20  0 1.2g  402m  9m  R 99.7  0.3 41:12.7 R\n ... (64 R processes for jdoe2, all children of one Rscript)",
+    "history": "jdoe2's analysis.R: results <- parallel::mclapply(samples, fit_model, mc.cores = parallel::detectCores())\nRun directly on the login node, not through the batch scheduler.",
+    "others": "\"jdoe2 started running analyses this week after joining the group.\"",
+    "df": "Home and scratch filesystems healthy; no D-state processes."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "A user is running a parallel R job directly on the login node, and detectCores() tells it to start a worker for every core. Sixty-four CPU-bound processes leave nothing for interactive users.",
+   "lesson": "detectCores()/nproc report the whole machine, not your fair share. Heavy work belongs on compute nodes via the scheduler; on shared hosts limit users with cgroups (systemd slice CPUQuota) or tools like arbiter, and look at per-user CPU in top (press u).",
+   "topics": [
+    "Processes",
+    "HPC"
+   ],
+   "near": {
+    "nfs_hang": "Processes are in state R (running), not D, and the filesystems are fine."
+   }
+  },
+  {
+   "dx": "cpu_runaway",
+   "from": "Ops, cloud team",
+   "subj": "Small cloud VM always busy, suspect noisy neighbour",
+   "body": "edge-gw4, a 2 vCPU cloud VM, has shown one core fully busy ever since we rebuilt it last week, even at night with no traffic. We think the provider put us on an overloaded host and want to open a case with them.",
+   "c": {
+    "proc": "top: %Cpu(s): 50.2 us, 0.1 sy, 49.4 id, 0.0 wa, 0.3 st\n    PID USER  PR NI  VIRT  RES  SHR S  %CPU %MEM     TIME+ COMMAND\n    611 root  20  0  8916 3420 3100 R 100.0  0.1 10021:07 bash\nps -o args -p 611 → /bin/bash /usr/local/sbin/wait-for-vpn.sh",
+    "history": "wait-for-vpn.sh (started by vpn-wait.service at boot):\nuntil [ -e /run/vpn/ready ]; do :; done\nsystemctl restart edge-proxy\n(The VPN component was dropped in the rebuild, so /run/vpn/ready never appears.)",
+    "systemctl": "vpn-wait.service: active (running) since 7 days ago.",
+    "dmesg": "No warnings."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "A boot-time script waits for a file in an empty loop with no sleep. The file will never appear since the VPN component was removed, so bash spins at 100% of one core forever. Steal time is 0.3%, so the hypervisor isn't to blame.",
+   "lesson": "Check st in top before blaming the cloud provider: high steal means the host is overloaded, near zero means the load is yours. Never poll in a bare loop; add a sleep, use inotifywait, or express the dependency in systemd (After=/Requires= or a .path unit).",
+   "topics": [
+    "Processes",
+    "Shell scripting"
+   ],
+   "near": {
+    "lxc_cpu_steal": "st is 0.3%. The busy core belongs to a process inside this VM."
+   }
+  },
+  {
+   "dx": "oom",
+   "from": "Document service team",
+   "subj": "Invoice PDF rendering fails only for big invoices",
+   "body": "Our pdf-render container on doc01 turns small invoices into PDFs without trouble, but anything over about 40 pages fails and the container restarts. No stack trace, and the host has plenty of RAM.",
+   "c": {
+    "systemctl": "docker inspect pdf-render --format '{{.State.OOMKilled}} {{.State.ExitCode}}' → true 137\ndocker inspect --format '{{.HostConfig.Memory}}' → 268435456",
+    "dmesg": "Memory cgroup out of memory: Killed process 41220 (chrome) total-vm:34120412kB, anon-rss:251880kB, file-rss:61204kB, shmem-rss:0kB, UID:999 pgtables:1108kB oom_score_adj:300",
+    "history": "compose file: pdf-render: mem_limit: 256m (copied from the old wkhtmltopdf service). The renderer was switched to headless Chrome last month.",
+    "proc": "free -m on doc01: total 31900, available 24210.",
+    "journal": "pdf-render: 'rendering invoice 88213 (52 pages)'... then container exit code 137."
+   },
+   "key": [
+    "systemctl",
+    "dmesg",
+    "history"
+   ],
+   "why": "The container is limited to 256 MB, a limit inherited from the old, lighter renderer. Headless Chrome needs more for large documents, so the cgroup OOM killer kills it (exit code 137, OOMKilled true) while the host itself has plenty of free memory.",
+   "lesson": "Exit code 137 = SIGKILL (128+9); in containers check State.OOMKilled and the memory limit. Re-measure limits when you change what runs inside a container.",
+   "topics": [
+    "Containers",
+    "Memory"
+   ],
+   "near": {
+    "svc_segfault": "137 = killed by signal 9, not a crash. docker inspect says who did it."
+   }
+  },
+  {
+   "dx": "oom",
+   "from": "Agency hosting support",
+   "subj": "Shop database goes away during every newsletter send-out",
+   "body": "Each time the client sends a newsletter, the shop on lamp03 shows 'Error establishing a database connection' for a few minutes. Web and database run on the same 4 GB VM. MariaDB comes back by itself.",
+   "c": {
+    "dmesg": "php-fpm8.2 invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=0\nOut of memory: Killed process 702 (mariadbd) total-vm:2114208kB, anon-rss:1210044kB, file-rss:0kB, shmem-rss:0kB, UID:106 pgtables:3380kB oom_score_adj:0",
+    "history": "/etc/php/8.2/fpm/pool.d/www.conf: pm = dynamic, pm.max_children = 60 (raised from 10 last month 'for more performance').\nAverage php-fpm child RSS under load: ~85 MB.",
+    "proc": "During a newsletter test: 58 php-fpm children, ~4.9 GB total RSS demanded on a 4 GB VM; swap 0.",
+    "systemctl": "mariadb.service: Main process exited, code=killed, status=9/KILL ... restarted automatically."
+   },
+   "key": [
+    "dmesg",
+    "history",
+    "proc"
+   ],
+   "why": "The newsletter traffic spike makes PHP-FPM spawn up to 60 workers of ~85 MB each, far more than the VM's RAM. The kernel runs out of memory and kills the biggest single process, MariaDB, so the site loses its database.",
+   "lesson": "Size pm.max_children from memory: (RAM left for PHP) / (average child RSS). Raising worker counts without memory to back them turns traffic spikes into OOM kills, often of the database rather than PHP.",
+   "topics": [
+    "Memory",
+    "PHP"
+   ],
+   "near": {
+    "bind_localhost": "The database was reachable until it got killed. Check dmesg around the outage."
+   }
+  },
+  {
+   "dx": "port_in_use",
+   "from": "QA engineer",
+   "subj": "Can't start the throwaway test database container on qa02",
+   "body": "I start a throwaway Postgres container on qa02 before each integration test run, publishing it as 5432 on the host. Since yesterday the run command fails right away. The image pulls fine.",
+   "c": {
+    "error": "docker: Error response from daemon: driver failed programming external connectivity on endpoint pg-test (3b9f0e...): Bind for 0.0.0.0:5432 failed: port is already allocated.",
+    "ss": "LISTEN 0  244  0.0.0.0:5432  0.0.0.0:*  users:((\"postgres\",pid=10211,fd=6))",
+    "history": "apt history (yesterday): 'apt install postgresql-client' was run by mistake as 'apt install postgresql', which installed and started the full server on 5432.",
+    "systemctl": "postgresql@16-main.service: active (running) since yesterday 15:22.",
+    "others": "\"Nobody needs a real Postgres on qa02; the tests only use the container.\""
+   },
+   "key": [
+    "error",
+    "ss",
+    "history"
+   ],
+   "why": "Installing the full PostgreSQL package started a host Postgres listening on 5432. Docker can't publish the container on the same host address and refuses to start it.",
+   "lesson": "'port is already allocated' / 'address already in use' when publishing a container → 'ss -tlnp' on the host. Remove or stop the unintended service, or publish the container on another host number (-p 15432:5432).",
+   "topics": [
+    "Containers",
+    "Networking"
+   ],
+   "near": {
+    "docker_disk": "Docker's storage is fine; the host socket is taken."
+   }
+  },
+  {
+   "dx": "port_in_use",
+   "from": "Legacy apps team",
+   "subj": "reportd won't restart cleanly, works after a reboot",
+   "body": "Every time we restart reportd (after a config change), it fails to come back and we end up rebooting the VM, after which it's fine. The vendor's unit file came with the product. It never used to be a problem on the old CentOS box.",
+   "c": {
+    "journal": "reportd[22410]: FATAL: cannot bind 0.0.0.0:7070: Address already in use\nsystemd[1]: reportd.service: Main process exited, code=exited, status=1/FAILURE",
+    "ss": "LISTEN 0  128  0.0.0.0:7070  0.0.0.0:*  users:((\"reportd-worker\",pid=18233,fd=5))",
+    "proc": "ps -o pid,ppid,lstart,cmd -p 18233\n  PID  PPID                  STARTED CMD\n18233     1 Mon Dec  7 08:01:12 2026 reportd-worker --pool 4   (orphaned child of the previous reportd, now reparented to PID 1)",
+    "systemctl": "Vendor unit /etc/systemd/system/reportd.service:\n[Service]\nExecStart=/opt/reportd/bin/reportd\nKillMode=process\nRestart=on-failure",
+    "history": "The worker processes inherit the listening socket from the main process."
+   },
+   "key": [
+    "journal",
+    "ss",
+    "systemctl"
+   ],
+   "why": "With KillMode=process, systemd stops only the main process on restart. The worker children survive, still holding the inherited listening socket on 7070, so the new reportd can't bind. A reboot clears the orphans.",
+   "lesson": "If 'address already in use' follows every restart, look for leftovers from the old instance (ss -tlnp, ps with PPID 1). Avoid KillMode=process unless you really need it; the default control-group mode stops every process in the service.",
+   "topics": [
+    "systemd",
+    "Processes"
+   ],
+   "near": {
+    "svc_segfault": "It exits cleanly with an error message, not a crash. What holds 7070?"
+   }
+  }
+ ]
+}
