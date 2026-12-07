@@ -308,3 +308,14 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - cloud-init: new instance ID rebuilding 50-cloud-init.yaml (fairly sure); journal line paraphrased.
 - BIND AVC comm="isc-net-0000" (thread name varies; "named" also plausible).
 - Panic traces invented; netconsole UDP 6666 / received format illustrative. Switch err-disabled details invented but typical.
+
+## Helpdesk (helpdesk-b, files 2-3: 40 tickets)
+- Dell iDRAC MEM0701 wording sure; MEM0001 from memory; WHEA-Logger line paraphrased, no event ID.
+- Hyper-V "Paused-Critical" when host storage fills (quick look).
+- Outlook "This add-in caused Outlook to start slowly (38.42 seconds)" approximate.
+- NPS 6273 reason code 16 text (believed accurate).
+- Event 1001 shown as "0x00000124 (WHEA_UNCORRECTABLE_ERROR)": real text lists only hex + params (also in b-1 cases).
+- Fairly confident: 0x8007052E, 0x000006BA, 0x80072EE7. Docker "failed to register layer: mkdir ... no space left" simplified.
+- npm ENOSPC and df -i output approximate (df headers omitted).
+- SPF permerror: 8 includes expanding to 13 lookups via nesting (consistent; maybe show record explicitly).
+- Invented product names: ExampleSign, CRMConnect, ExampleClassify, PrintTrackAgent.

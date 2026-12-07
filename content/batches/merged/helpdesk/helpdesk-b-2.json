@@ -218,7 +218,7 @@
   {
    "dx": "blocklisted",
    "subj": "Clients on Outlook and Hotmail aren't getting anything from us",
-   "body": "Since we switched internet provider on Friday, emails to anyone with an Outlook.com or Hotmail address bounce. Gmail clients seem OK. We send from our own server in the office.",
+   "body": "Since we switched internet provider on Friday, emails to anyone with an Outlook.com or Hotmail address bounce. Gmail clients seem OK. Our mail goes out from our own server in the office.",
    "c": {
     "error": "NDR: 550 5.7.1 Unfortunately, messages from [198.51.100.77] weren't sent. Please contact your Internet service provider since part of their network is on our block list (S3150).",
     "chg": "CHG-4362 (Fri): New ISP circuit, new static public IP 198.51.100.77. Mail server NAT moved to it. PTR record still the ISP default (host-77.dyn.isp.example).",
