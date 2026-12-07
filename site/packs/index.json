@@ -18,7 +18,7 @@
   "title": "Linux Admin",
   "blurb": "Servers that won't serve. systemd, filesystems, permissions, SELinux, networking and the 3 a.m. cron job.",
   "file": "linux.json",
-  "cases": 167
+  "cases": 219
  },
  {
   "id": "network",

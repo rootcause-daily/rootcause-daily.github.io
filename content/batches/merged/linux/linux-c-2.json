@@ -1,0 +1,544 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxc_pg_max_conn": {
+   "name": "PostgreSQL connection slots exhausted",
+   "cat": "svc",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "max_connections",
+    "too many clients",
+    "connection"
+   ]
+  },
+  "lxc_pg_bad_password": {
+   "name": "Wrong database password or role",
+   "cat": "perm",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "password",
+    "authentication",
+    "role",
+    "login"
+   ]
+  },
+  "lxc_duplicate_ip": {
+   "name": "Duplicate IP address on the LAN",
+   "cat": "net",
+   "aka": [
+    "ip address",
+    "arp",
+    "duplicate ip",
+    "ip conflict",
+    "address"
+   ]
+  },
+  "lxc_cpu_steal": {
+   "name": "CPU steal from a busy hypervisor",
+   "cat": "proc",
+   "aka": [
+    "cpu",
+    "steal",
+    "load average",
+    "slow",
+    "vm",
+    "hypervisor",
+    "load"
+   ]
+  },
+  "lxc_ssh_hostkey_changed": {
+   "name": "SSH host key changed (known_hosts mismatch)",
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "known_hosts",
+    "host key",
+    "remote host identification"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "grub_broken",
+   "from": "Remote hands, DC2",
+   "subj": "db04 won't come back after the failed drive was pulled",
+   "body": "iDRAC flagged disk 0 in db04 as failed overnight. We pulled it as per the ticket and rebooted, and now the server just tries network boot and gives up. The other drive is healthy and the RAID is a software mirror, so all the data should be on disk 1.",
+   "c": {
+    "error": "Console: BIOS boot. 'Booting from Hard drive C:' ... then PXE boot attempt ... 'No boot device available.'",
+    "history": "From a rescue USB:\ncat /proc/mdstat\nmd0 : active raid1 sdb1[1]\n      487253824 blocks super 1.2 [2/1] [_U]\ndd if=/dev/sdb bs=446 count=1 2>/dev/null | strings → (nothing: no boot code)\nSame command on sister server db05's disks prints 'GRUB', 'Geom', 'Hard Disk', 'Read', ' Error'.",
+    "change": "\"Disk 1 was itself replaced five weeks ago. The runbook used was: copy the partition table with sfdisk, then mdadm --add. Resync finished fine.\"",
+    "journal": "From the rescue USB, the mirror's data mounts cleanly; the old journal shows normal operation up to the disk failure.",
+    "systemctl": "Not available: the OS never starts.",
+    "dmesg": "Rescue USB kernel: sdb healthy, no I/O errors."
+   },
+   "key": [
+    "history",
+    "change"
+   ],
+   "why": "The OS and data are intact on the surviving mirror member, but the boot code was only ever on disk 0. When disk 1 was replaced, nobody ran grub-install on it, so with disk 0 gone the BIOS finds no bootable disk.",
+   "lesson": "Software RAID mirrors the partitions, not the boot sector. After replacing a disk in a boot mirror, install the bootloader on it too (grub-install /dev/sdX, or EFI partition copy on UEFI systems), and test by booting from each disk alone.",
+   "topics": [
+    "Boot",
+    "GRUB",
+    "RAID"
+   ],
+   "near": {
+    "failing_disk": "The failed disk is out and the remaining disk is healthy. What's missing from it?"
+   }
+  },
+  {
+   "dx": "inode_full",
+   "from": "GIS team",
+   "subj": "Map tile renderer stopped writing new tiles",
+   "body": "Our tile renderer reuses the old video archive volume because it was empty and huge. Since this morning every new tile write fails with Errno 28, yet the volume is less than a third used.",
+   "c": {
+    "error": "tile_writer: OSError: [Errno 28] No space left on device: '/srv/tiles/z16/34121/22510.png'",
+    "df": "df -h /srv/tiles → /dev/mapper/vg_data-archive  2.0T  622G  1.4T  31% /srv/tiles\ndf -i /srv/tiles → /dev/mapper/vg_data-archive  512K  512K     0  100% /srv/tiles",
+    "history": "tune2fs -l /dev/mapper/vg_data-archive:\nInode count:              524288\nBlock count:              536870912\nBlock size:               4096\nThe volume was created in 2023 for video files with 'mkfs.ext4 -T largefile4' (one inode per 4 MiB).",
+    "perms": "/srv/tiles owned by tiles:tiles, mode 755. The renderer runs as 'tiles'.",
+    "proc": "Renderer processes healthy, load 1.2."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "The filesystem was formatted for a few huge video files, with only one inode per 4 MiB: about half a million inodes on 2 TB. Map tiles are tiny files, so the inodes ran out long before the space did.",
+   "lesson": "The number of inodes on ext4 is fixed at mkfs time (-i bytes-per-inode / -T usage type). If you reuse a volume for a different file profile, check 'df -i' and reformat with suitable settings; XFS allocates inodes dynamically.",
+   "topics": [
+    "Filesystems",
+    "ext4"
+   ],
+   "near": {
+    "disk_full": "1.4 TB are free. What else is fixed when a filesystem is created?"
+   }
+  },
+  {
+   "dx": "disk_full",
+   "from": "Customer portal team",
+   "subj": "Uploads fail for customers, but root can still copy files there",
+   "body": "Document uploads on the portal fail with a generic error. To test, I copied a file into the uploads folder as root and it worked fine, so the storage can't be the problem?",
+   "c": {
+    "error": "portal-api: upload failed: OSError: [Errno 28] No space left on device: '/srv/uploads/tmp_chunks/8f2c.../part-0007'",
+    "df": "df -h /srv/uploads\nFilesystem             Size  Used Avail Use% Mounted on\n/dev/mapper/vg1-uploads 493G  469G     0 100% /srv/uploads\ndf -i → 3% inodes used.\ntune2fs -l: Reserved block count: 6553600 (5% of 131072000 blocks)",
+    "history": "du -sh /srv/uploads/* → 181G tmp_chunks (partial uploads; the cleanup job was disabled during a migration in October), 288G documents.",
+    "perms": "/srv/uploads owned by portal:portal 750. portal-api runs as portal.",
+    "proc": "Load 0.6, memory fine. lsof +L1: no deleted files held open."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "The filesystem is full for normal users. ext4 keeps 5% of blocks reserved for root, so root's test copy still succeeded while the portal user got ENOSPC. Abandoned upload chunks filled the disk after their cleanup job was disabled.",
+   "lesson": "ext4 reserves 5% for root by default (tune2fs -m), so 'root can write' doesn't prove there is space. Test as the service user. Look for size as well as count of temp data, and re-enable cleanup jobs after migrations.",
+   "topics": [
+    "Filesystems"
+   ],
+   "near": {
+    "deleted_open": "lsof shows no deleted files held open, and du agrees with df. The space is really used."
+   }
+  },
+  {
+   "dx": "cron_path",
+   "from": "Controlling department",
+   "subj": "Sales dashboard numbers frozen since Thursday",
+   "body": "The ETL that refreshes the sales dashboard shows as successful every night in its log, but the dashboard hasn't moved since Thursday. Running it by hand on Friday fixed that day only.",
+   "c": {
+    "journal": "/var/log/etl/nightly.log (02:00 run):\n2026-12-05 02:00:01 Starting ETL (environment: dev, target db: etl-dev.corp.example)\n2026-12-05 02:14:37 Loaded 1,204,331 rows. Done.\n(Friday's manual run: 'environment: prod, target db: etl-prod.corp.example')",
+    "history": "crontab -l (etl): 0 2 * * * /opt/etl/run.sh >> /var/log/etl/nightly.log 2>&1\n~etl/.bash_profile: export ETL_ENV=prod\n/opt/etl/run.sh: java -jar etl.jar --env \"${ETL_ENV:-dev}\"\nThursday: ETL_ENV moved from /opt/etl/run.sh into .bash_profile 'to keep config out of the script'.",
+    "perms": "run.sh -rwxr-x--- etl etl. Executes fine from cron (log entries appear on time).",
+    "systemctl": "cron.service active. The job runs every night at 02:00."
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "The setting that selects production now lives in .bash_profile, which only login shells read. Cron starts the script with a minimal environment, ETL_ENV is empty, and the script silently falls back to 'dev', loading the dev database every night.",
+   "lesson": "Cron doesn't read .bash_profile or .bashrc. Put variables a job needs in the script, an EnvironmentFile, or at the top of the crontab. Defaults that silently pick a different environment are dangerous: log which config was used, as this job did.",
+   "topics": [
+    "Cron",
+    "Shell scripting"
+   ],
+   "near": {
+    "cron_timezone": "The job runs on time every night. Look at what it connects to."
+   }
+  },
+  {
+   "dx": "bind_localhost",
+   "from": "Freelance web developer",
+   "subj": "WordPress: Error establishing a database connection",
+   "body": "We split the client's WordPress site so the database lives on its own Debian VM db02. The site now only shows 'Error establishing a database connection'. Credentials are copied exactly from the old wp-config.",
+   "c": {
+    "error": "From web01: mysql -h db02 -u wp -p\nERROR 2003 (HY000): Can't connect to MySQL server on 'db02:3306' (111)",
+    "ss": "On db02:\nLISTEN 0  80  127.0.0.1:3306  0.0.0.0:*  users:((\"mariadbd\",pid=702,fd=21))",
+    "history": "/etc/mysql/mariadb.conf.d/50-server.cnf on db02:\n[mysqld]\nbind-address            = 127.0.0.1\nGRANT check: 'wp'@'10.0.3.%' exists with privileges on wordpress.*",
+    "fw": "ufw on db02: 3306/tcp ALLOW 10.0.3.10 (web01).",
+    "dig": "db02 resolves to 10.0.3.20 from web01."
+   },
+   "key": [
+    "error",
+    "ss"
+   ],
+   "why": "Debian's MariaDB package ships with bind-address = 127.0.0.1, so the server only accepts local connections. Error 111 is ECONNREFUSED: web01 reaches db02 but nothing listens on its LAN address. The grant and firewall are already right.",
+   "lesson": "MySQL/MariaDB error 2003 with (111) = connection refused, nothing listening there; (110) = timed out, usually a firewall. Set bind-address to the LAN IP (or 0.0.0.0) and restrict access with grants and the firewall.",
+   "topics": [
+    "Networking",
+    "MySQL/MariaDB"
+   ],
+   "near": {
+    "lxc_pg_bad_password": "With a bad password the server would answer 'Access denied'. Here it never answers at all."
+   }
+  },
+  {
+   "dx": "host_unresolvable",
+   "from": "Integration team",
+   "subj": "RabbitMQ on mq02 won't start after reboot",
+   "body": "mq02 was rebooted for patching and RabbitMQ didn't come back. Messages are piling up on the producers. Config management pushed a new standard hosts file to all servers yesterday, if that matters.",
+   "c": {
+    "systemctl": "rabbitmq-server.service: Failed with result 'exit-code'.",
+    "journal": "rabbitmq-server[1544]: ERROR: epmd error for host mq02: nxdomain (non-existing domain)",
+    "dig": "hostname → mq02\ngetent hosts mq02 → (nothing)\n/etc/hosts (new standard file): 127.0.0.1 localhost, plus entries for the 4 app servers and the 2 DNS servers. No line for mq02.\nDNS: only the FQDN mq02.corp.example exists, and /etc/resolv.conf has no search domain.",
+    "history": "Ansible run yesterday 16:20: template hosts.j2 → /etc/hosts on all servers. Previous file had '127.0.1.1 mq02'.",
+    "ss": "Nothing on 5672 or 4369."
+   },
+   "key": [
+    "journal",
+    "dig"
+   ],
+   "why": "RabbitMQ names its node rabbit@<short hostname> and must resolve that name to reach the Erlang port mapper. The new standard hosts file dropped the 127.0.1.1 mq02 line, and DNS doesn't answer the short name, so startup fails with nxdomain.",
+   "lesson": "Clustered software (RabbitMQ, Erlang, Kafka, Hadoop) needs the node's own name to resolve. When you template /etc/hosts centrally, include the host's own name. 'getent hosts $(hostname)' is a one-line check.",
+   "topics": [
+    "Name resolution",
+    "Messaging"
+   ],
+   "near": {
+    "dns_resolver": "The resolver works for everything else. This exact name is defined nowhere."
+   }
+  },
+  {
+   "dx": "static_ip_wrong",
+   "from": "Service desk",
+   "subj": "Label printer server offline since last night",
+   "body": "prt01 (Rocky 9) dropped off the network last night. Warehouse can't print shipping labels. The VM console works and the NIC shows link up. Network team did some switch work in rack 4 overnight.",
+   "c": {
+    "ip": "ip -4 a show ens192 → inet 192.168.20.50/24 brd 192.168.20.255 scope global noprefixroute ens192\nip link: ens192 state UP\nping 192.168.20.1 → 100% packet loss\nip neigh: 192.168.20.1 dev ens192 FAILED",
+    "fw": {
+     "pcap": [
+      [
+       "0.000000",
+       "VMware_3a:11:02",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 192.168.30.1? Tell 192.168.30.44"
+      ],
+      [
+       "0.812004",
+       "VMware_5c:7e:91",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 192.168.20.1? Tell 192.168.20.50"
+      ],
+      [
+       "1.402117",
+       "Cisco_a1:00:30",
+       "Broadcast",
+       "ARP",
+       60,
+       "Gratuitous ARP for 192.168.30.1 (Request)"
+      ],
+      [
+       "1.830522",
+       "VMware_5c:7e:91",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 192.168.20.1? Tell 192.168.20.50"
+      ]
+     ],
+     "note": "tcpdump -e on prt01 (firewalld itself allows everything needed): only 192.168.30.x traffic is on this segment."
+    },
+    "change": "\"Rack 4 ports were moved to the new server VLAN 30 (192.168.30.0/24) last night. The change ticket said owners would re-address their hosts.\"",
+    "history": "nmcli -f ipv4 con show ens192 → ipv4.method: manual, ipv4.addresses: 192.168.20.50/24, ipv4.gateway: 192.168.20.1"
+   },
+   "key": [
+    "ip",
+    "fw",
+    "change"
+   ],
+   "why": "The switch port now carries VLAN 30, but prt01 still has its old static VLAN 20 address and gateway. Nothing on the segment owns 192.168.20.1, so its ARP requests go unanswered while the capture shows only 192.168.30.x hosts.",
+   "lesson": "Link up but no ARP reply from the gateway → compare your static address with what's actually on the wire (tcpdump -e arp). After VLAN changes, update ipv4.addresses/gateway (nmcli con mod ... ; nmcli con up ...).",
+   "topics": [
+    "Networking",
+    "IP addressing",
+    "NetworkManager"
+   ],
+   "near": {
+    "iface_down": "The link is up and frames are arriving. Look at which addresses they come from."
+   }
+  },
+  {
+   "dx": "static_ip_wrong",
+   "from": "Lars, Linux admin",
+   "subj": "New VM can only see half the office network",
+   "body": "Built mon03 on the office LAN with the fixed address 10.0.9.40. It can reach 10.0.9.x machines, but nothing on 10.0.8.x and nothing outside. Copied the netplan file from mon02, which works.",
+   "c": {
+    "ip": "ip -4 a → inet 10.0.9.40/24 scope global ens18\nip route\n10.0.9.0/24 dev ens18 proto kernel scope link src 10.0.9.40\n(no default route)\nsudo ip route add default via 10.0.8.1\nError: Nexthop has invalid gateway.",
+    "history": "mon03 netplan: addresses: [10.0.9.40/24], routes: [{to: default, via: 10.0.8.1}]\nmon02 netplan: addresses: [10.0.8.31/23], same route.\nIPAM: office LAN = 10.0.8.0/23, gateway 10.0.8.1.",
+    "journal": "netplan apply printed no error; systemd-networkd logged that it could not set the default route on ens18.",
+    "fw": "No firewall on mon03 yet."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The office LAN is a /23 (10.0.8.0-10.0.9.255), but mon03 was given a /24. With that mask, the gateway 10.0.8.1 isn't on mon03's link, so the default route can't be installed and 10.0.8.x hosts look remote.",
+   "lesson": "A gateway must be inside the subnet your own address and mask define. 'Nexthop has invalid gateway' or a default route that won't install → check the prefix length against IPAM, don't just copy the address part.",
+   "topics": [
+    "Networking",
+    "IP addressing",
+    "Netplan"
+   ],
+   "near": {
+    "no_default_route": "The route is missing because the kernel refuses it. Why does it think 10.0.8.1 is unreachable?"
+   }
+  },
+  {
+   "dx": "pg_hba_reject",
+   "from": "Observability team",
+   "subj": "Grafana still can't read the metrics DB after the DBA's fix",
+   "body": "We asked the DBAs to let the new Grafana server (10.0.4.77) read the metrics database. They said it's done at 14:05, and the line is in the file, but Grafana's data source test still fails exactly as before.",
+   "c": {
+    "error": "Grafana data source test: pq: no pg_hba.conf entry for host \"10.0.4.77\", user \"grafana\", database \"metrics\", SSL off",
+    "history": "pg_hba.conf mtime: Dec 4 14:05. New last line:\nhost  metrics  grafana  10.0.4.77/32  scram-sha-256\nSELECT line_number, address, error FROM pg_hba_file_rules WHERE user_name @> '{grafana}';\n → 14 | 10.0.4.77 | (no error)",
+    "journal": "postgres log: no 'received SIGHUP, reloading configuration files' since Nov 20.\nSELECT pg_conf_load_time(); → 2026-11-20 03:12:44+00",
+    "ss": "LISTEN 0.0.0.0:5432 postgres.",
+    "fw": "5432/tcp allowed from 10.0.4.0/24."
+   },
+   "key": [
+    "error",
+    "journal"
+   ],
+   "why": "The new rule is correct and in the file, but PostgreSQL only reads pg_hba.conf at startup or on reload, and nobody reloaded it. The server still uses the rules loaded on Nov 20. pg_hba_file_rules shows the file on disk, not what is active.",
+   "lesson": "After editing pg_hba.conf run 'SELECT pg_reload_conf();' (or systemctl reload postgresql) and check the log for 'reloading configuration files'. pg_conf_load_time() tells you when the config was last loaded.",
+   "topics": [
+    "PostgreSQL",
+    "Access control"
+   ],
+   "near": {
+    "lxc_pg_bad_password": "The error is about rules, not passwords. Is the new rule actually active yet?"
+   }
+  },
+  {
+   "dx": "pg_hba_reject",
+   "from": "Nadia, DBA",
+   "subj": "pg_basebackup for the new standby fails immediately",
+   "body": "Setting up streaming replication from db01 to db01-standby. The replicator role exists with REPLICATION, the password is right, and I added an access rule for the standby and reloaded. pg_basebackup still won't even start.",
+   "c": {
+    "error": "pg_basebackup: error: connection to server at \"db01\" (10.0.4.20), port 5432 failed: FATAL:  no pg_hba.conf entry for replication connection from host \"10.0.4.21\", user \"replicator\", SSL off",
+    "history": "pg_hba.conf on db01 (reloaded at 09:40, confirmed in the log):\nhost  all          replicator  10.0.4.21/32  scram-sha-256\nhost  orders       app         10.0.4.0/24   scram-sha-256",
+    "journal": "db01 log: 09:40:12 LOG:  received SIGHUP, reloading configuration files\n09:41:03 FATAL:  no pg_hba.conf entry for replication connection from host \"10.0.4.21\", user \"replicator\", SSL off",
+    "perms": "\\du replicator → Replication. psql -h db01 -U replicator -d postgres from the standby works fine.",
+    "ss": "db01 listening on 0.0.0.0:5432. max_wal_senders = 10."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "Physical replication connections only match pg_hba lines whose database column is the keyword 'replication'. 'all' covers every database but not replication connections, so pg_basebackup has no matching rule even though normal logins from the same host work.",
+   "lesson": "For streaming replication and pg_basebackup you need: host replication <user> <standby-ip>/32 <method>. The FATAL message says 'replication connection' when that's what is being refused.",
+   "topics": [
+    "PostgreSQL",
+    "Replication"
+   ],
+   "near": {
+    "lxc_pg_bad_password": "Normal logins with the same password work. The refused connection is a different kind."
+   }
+  },
+  {
+   "dx": "ssh_wrong_key",
+   "from": "Raj, SRE",
+   "subj": "Locked out of the build hosts after key rotation",
+   "body": "Security made us rotate our SSH keys this week. I generated a new ed25519 key, the platform team deployed it, and colleagues who rotated can log in. I get Permission denied (publickey) on every build host.",
+   "c": {
+    "error": "ssh -v build03 (excerpt):\ndebug1: Reading configuration data /home/raj/.ssh/config\ndebug1: /home/raj/.ssh/config line 12: Applying options for build*\ndebug1: Will attempt key: /home/raj/.ssh/id_rsa_2019 RSA SHA256:pX2v8Kq0Lb4Wn7Mc1Zt9Rd3Ys6Fe5Hu0Jg2Ao8Ti4Vk explicit\ndebug1: Offering public key: /home/raj/.ssh/id_rsa_2019 RSA SHA256:pX2v8Kq0Lb4Wn7Mc1Zt9Rd3Ys6Fe5Hu0Jg2Ao8Ti4Vk explicit\ndebug1: Authentications that can continue: publickey\ndebug1: No more authentication methods to try.\nraj@build03: Permission denied (publickey).",
+    "history": "~/.ssh/config (Raj's laptop):\nHost build*\n    User raj\n    IdentityFile ~/.ssh/id_rsa_2019\n    IdentitiesOnly yes\nNew key: ~/.ssh/id_ed25519 SHA256:c7Hn2Ru9Wq4Ld0Xs6Kb3Ym8Pt1Fz5Ve0Jo2Ia7Gw4Ne",
+    "perms": "build03: /home/raj/.ssh 700, authorized_keys 600 raj:raj, containing one key: ssh-ed25519 ... SHA256:c7Hn2Ru9Wq4Ld0Xs6Kb3Ym8Pt1Fz5Ve0Jo2Ia7Gw4Ne (old RSA key removed by the rotation).",
+    "journal": "build03 sshd: Connection closed by authenticating user raj 10.0.9.30 port 61022 [preauth]"
+   },
+   "key": [
+    "error",
+    "history",
+    "perms"
+   ],
+   "why": "Raj's ~/.ssh/config pins the old RSA key for build* hosts, and IdentitiesOnly stops ssh from trying anything else. The server only has the new ed25519 key, so the only key offered is the retired one.",
+   "lesson": "'ssh -v' shows which keys are offered and where they came from ('explicit' = IdentityFile in config). Compare the fingerprint with 'ssh-keygen -lf authorized_keys' on the server. After rotating keys, update IdentityFile lines in ~/.ssh/config.",
+   "topics": [
+    "SSH"
+   ],
+   "near": {
+    "ssh_key_missing": "The new key is installed on the server. Which key does the client actually offer?"
+   }
+  },
+  {
+   "dx": "ssh_wrong_key",
+   "from": "CI pipeline (GitLab)",
+   "subj": "Job 'fetch-inventory' fails: Permission denied (publickey)",
+   "body": "Pipeline job fetch-inventory fails at the rsync step to inv01. Platform added the new deploy key for the runner to inv01 yesterday, as requested in the change.",
+   "c": {
+    "error": "rsync -e 'ssh -v' deploy@inv01:/srv/inventory/ ./inv/ (excerpt):\ndebug1: Will attempt key: /home/gitlab-runner/.ssh/id_rsa RSA SHA256:4bWq0Kz8Lm2Vn6Xc9Rt1Yd5Fs3Hu7Jg0Ae4Pi2To8Mk\ndebug1: Will attempt key: /home/gitlab-runner/.ssh/id_ecdsa\ndebug1: Will attempt key: /home/gitlab-runner/.ssh/id_ed25519\n...\ndebug1: Offering public key: /home/gitlab-runner/.ssh/id_rsa RSA SHA256:4bWq0Kz8Lm2Vn6Xc9Rt1Yd5Fs3Hu7Jg0Ae4Pi2To8Mk\ndebug1: Authentications that can continue: publickey\ndeploy@inv01: Permission denied (publickey).\nrsync: connection unexpectedly closed (0 bytes received so far) [Receiver]",
+    "perms": "Runner: ls ~/.ssh → id_rsa (from the 2022 runner image), deploy_inv_ed25519 (new, 600), known_hosts.\ninv01: ~deploy/.ssh/authorized_keys (600) holds deploy_inv_ed25519.pub only.",
+    "history": ".gitlab-ci.yml: rsync -az deploy@inv01:/srv/inventory/ ./inv/ (no -i, no ssh config for inv01 on the runner).",
+    "dig": "inv01 resolves correctly from the runner."
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "ssh only tries the default key names (id_rsa, id_ecdsa, id_ed25519 ...) unless told otherwise. The new deploy key has a custom filename, so the runner only offers the old id_rsa baked into its image, which inv01 doesn't accept.",
+   "lesson": "Keys with custom names are never tried automatically. Point to them with -i, IdentityFile in ~/.ssh/config, or rsync -e 'ssh -i ...'. In 'ssh -v', the list of 'Will attempt key' lines is the full set the client will use.",
+   "topics": [
+    "SSH",
+    "CI/CD"
+   ],
+   "near": {
+    "ssh_perms": "The key files are 600 and the server raises no ownership complaint. Which key is offered?"
+   }
+  },
+  {
+   "dx": "cpu_runaway",
+   "from": "Performance test team",
+   "subj": "New compute node benchmarks at half the speed of the old ones",
+   "body": "Infra handed over cn17 last week, same hardware as cn01-16. Our benchmark suite runs at about half the speed there. We suspect a BIOS power setting or the hypervisor.",
+   "c": {
+    "proc": "top - 10:15:02 up 9 days, 22:41,  1 user,  load average: 32.04, 32.01, 31.98\n%Cpu(s): 99.6 us,  0.3 sy,  0.0 ni,  0.0 id,  0.0 wa,  0.0 hi,  0.1 si,  0.0 st\n    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM      TIME+ COMMAND\n   3311 root      20   0   47012   6200   3800 R  99.9   0.0  14262:11 stress-ng-cpu\n   3312 root      20   0   47012   6200   3800 R  99.9   0.0  14261:57 stress-ng-cpu\n   (16 stress-ng-cpu workers in total, plus the 16 benchmark threads)",
+    "history": "root's shell history: tmux new -s burnin; stress-ng --cpu 16 --timeout 0 --metrics-brief   (9 days ago, during hardware acceptance)\ntmux ls → burnin: 1 windows (created 9 days ago)",
+    "dmesg": "No thermal throttling messages. cpupower frequency-info: governor 'performance', current 3.1 GHz.",
+    "others": "\"cn01-16 were accepted by the same team; their burn-in was stopped.\""
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "The hardware burn-in test was never stopped: 16 stress-ng workers with --timeout 0 have been spinning on every core for nine days, so the benchmarks get half the cores' time. Frequency, thermals and steal are all fine.",
+   "lesson": "Before blaming hardware or the hypervisor, sort top by %CPU and check TIME+ and start times. Test tools started in tmux/screen outlive the session that started them; always give burn-in tests a timeout.",
+   "topics": [
+    "Processes",
+    "Performance"
+   ],
+   "near": {
+    "lxc_cpu_steal": "st is 0.0 and this is bare metal. Which processes own the busy cores?"
+   }
+  },
+  {
+   "dx": "cpu_runaway",
+   "from": "Facilities monitoring",
+   "subj": "sync01 sluggish and its log volume exploded",
+   "body": "sync01 has been crawling since about 13:00: SSH takes ages to give a prompt. The log shipper also reports it sent 40x the usual volume. The cache cluster is down for planned maintenance until 16:00, but sync01 shouldn't care much about that.",
+   "c": {
+    "proc": "top: load average 1.98, 1.95, 1.60 on 2 vCPU\n%Cpu(s): 82.4 us, 16.9 sy,  0.0 wa,  0.0 st\n    PID USER   PR  NI  VIRT   RES  SHR S  %CPU %MEM    TIME+ COMMAND\n   2201 sync   20   0 98112 41020 9800 R 100.0  1.0 182:41.5 python3\n    412 root   20   0 61204 22100 20800 S  62.1  0.5  71:02.9 systemd-journal",
+    "journal": "sync-worker[2201]: redis.exceptions.ConnectionError: Error 111 connecting to cache01:6379. Connection refused.\n(repeated thousands of times per second)\nsystemd-journald[412]: Suppressed 48211 messages from sync-worker.service",
+    "history": "worker.py:\nwhile True:\n    try:\n        job = r.blpop('jobs', timeout=5)\n        ...\n    except redis.ConnectionError as e:\n        log.error(e)\n        continue      # no sleep / backoff",
+    "change": "\"Planned cache maintenance started at 12:58.\"",
+    "df": "/var/log at 41%: journald's size cap is holding."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "With the cache down, every connection attempt fails instantly and the worker retries in a tight loop with no sleep, burning a whole core and flooding the journal. The planned outage is only the trigger; the busy loop is what makes sync01 unusable.",
+   "lesson": "Every retry loop needs a delay and preferably exponential backoff. A process at 100% plus a log flood of identical errors is the signature of a hot retry loop.",
+   "topics": [
+    "Processes",
+    "Python"
+   ],
+   "near": {
+    "svc_not_running": "The cache is down on purpose. The question is what sync01 does about it.",
+    "lxd_journal_size": "The journal is capped and the disk is fine. What is generating all those lines?"
+   }
+  },
+  {
+   "dx": "oom",
+   "from": "Shop operations",
+   "subj": "Database restarts every afternoon since cost-saving week",
+   "body": "Since the 'right-sizing' exercise, MariaDB on db03 restarts every afternoon around peak time and the shop shows errors for a minute. Nothing in the MariaDB error log explains why it stopped.",
+   "c": {
+    "dmesg": "Out of memory: Killed process 1187 (mariadbd) total-vm:13894520kB, anon-rss:7311204kB, file-rss:0kB, shmem-rss:0kB, UID:106 pgtables:15220kB oom_score_adj:0",
+    "change": "\"Finance had the VM shrunk from 16 GB to 8 GB RAM last Monday. Nothing else changed.\"",
+    "history": "/etc/mysql/mariadb.conf.d/60-tuning.cnf: innodb_buffer_pool_size = 12G (tuned for the 16 GB VM).",
+    "proc": "free -m: total 7940, used 7480, available 210. No swap. mariadbd RSS 7.1 GB and growing as the buffer pool fills during the day.",
+    "systemctl": "mariadb.service: Main process exited, code=killed, status=9/KILL ... Scheduled restart job."
+   },
+   "key": [
+    "dmesg",
+    "change",
+    "history"
+   ],
+   "why": "The InnoDB buffer pool is still configured for 12 GB on a VM that now has 8 GB. As the pool fills during the day, the host runs out of RAM and the kernel OOM killer kills mariadbd.",
+   "lesson": "When you shrink a VM, re-check every setting sized from RAM (DB buffer pools, JVM heaps, caches). A database killed with SIGKILL and nothing in its own log → dmesg/journalctl -k for 'Out of memory'.",
+   "topics": [
+    "Memory",
+    "MySQL/MariaDB"
+   ],
+   "near": {
+    "lxd_mem_leak": "The growth is the buffer pool filling up to the size it was told to use. Compare that size with the RAM."
+   }
+  },
+  {
+   "dx": "oom",
+   "from": "Build engineering",
+   "subj": "C++ builds randomly fail on the new build agent",
+   "body": "Our new build agent ba05 fails about half of the C++ builds with a weird compiler error, always in a different file. The same commit builds fine on ba01.",
+   "c": {
+    "error": "g++: fatal error: Killed signal terminated program cc1plus\ncompilation terminated.\nmake[2]: *** [src/engine/CMakeFiles/engine.dir/build.make:412: src/engine/CMakeFiles/engine.dir/render.cpp.o] Error 1",
+    "dmesg": "Out of memory: Killed process 88213 (cc1plus) total-vm:2410112kB, anon-rss:1904332kB, file-rss:0kB, shmem-rss:0kB, UID:1001 pgtables:4612kB oom_score_adj:0",
+    "history": "Agent environment: MAKEFLAGS=-j32 (copied from ba01's profile). ba01: 32 cores, 128 GB RAM. ba05: 8 vCPU, 8 GB RAM, no swap.",
+    "proc": "During a build: 32 cc1plus processes, up to 1.9 GB each on template-heavy files.",
+    "df": "Workspace volume 34% used."
+   },
+   "key": [
+    "error",
+    "dmesg",
+    "history"
+   ],
+   "why": "The build runs 32 compiler processes in parallel, each needing up to about 2 GB, on an 8 GB agent. When several heavy files compile at once, memory runs out and the kernel OOM-kills one cc1plus, which g++ reports as 'Killed signal'.",
+   "lesson": "'Killed signal terminated program cc1plus' = OOM killer, not a compiler bug. Size parallel jobs by memory as well as cores (e.g. -j$(nproc) or less on small agents) and don't copy tuning between differently sized hosts.",
+   "topics": [
+    "Memory",
+    "Build systems"
+   ],
+   "near": {
+    "nproc_limit": "The processes were created fine; one was terminated later. dmesg says by whom."
+   }
+  },
+  {
+   "dx": "port_in_use",
+   "from": "Kemal, monitoring admin",
+   "subj": "Prometheus won't start on fresh Rocky install",
+   "body": "Installed Prometheus on a brand new Rocky 9 VM, nothing else on it. The service fails straight away. Weirdly, opening :9090 in a browser shows some web console login page instead.",
+   "c": {
+    "journal": "prometheus[2219]: ts=2026-12-04T09:12:44.118Z caller=main.go:1024 level=error msg=\"Error starting web server\" err=\"listen tcp 0.0.0.0:9090: bind: address already in use\"",
+    "ss": "LISTEN 0  4096  *:9090  *:*  users:((\"systemd\",pid=1,fd=58))",
+    "systemctl": "systemctl list-sockets → *:9090  cockpit.socket  cockpit.service\ncockpit.socket: loaded (enabled), active (listening)",
+    "fw": "firewalld public zone: services: cockpit dhcpv6-client ssh",
+    "history": "Fresh install from the Rocky 9 'Server with GUI' profile, which enables cockpit.socket."
+   },
+   "key": [
+    "journal",
+    "ss",
+    "systemctl"
+   ],
+   "why": "Cockpit uses socket activation: systemd itself listens on 9090 and starts Cockpit on demand. Prometheus' default is also 9090, so it can't bind. ss shows 'systemd' as the owner, which hides the real service.",
+   "lesson": "If ss shows systemd (pid 1) owning a socket, it's a socket-activated unit: 'systemctl list-sockets' tells you which. Move one of the services (--web.listen-address for Prometheus) or disable the socket unit.",
+   "topics": [
+    "systemd",
+    "Networking"
+   ],
+   "near": {
+    "fw_block": "The firewall isn't stopping anything: something is already answering on 9090."
+   }
+  }
+ ]
+}

@@ -140,3 +140,12 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Pack has no SMART/iostat/docker action: smartctl shown under "Package & shell history", iostat under "df" (reads oddly).
   Consider adding a hardware/disk-health action in a future pack revision (defaults must not contradict existing cases).
 - Masked systemd-resolved dns_resolver case: lxb_unit_masked is a "near", not accepted. Confirm.
+
+## Linux (linux-c, turn 1: 35 tickets)
+- Least sure: Prometheus log line format; RabbitMQ "ERROR: epmd error for host mq02: nxdomain (non-existing domain)";
+  Ubuntu initramfs "Gave up waiting for root file system device… ALERT!"; iproute2 "Error: Nexthop has invalid gateway.";
+  PostgreSQL 15 "..., SSL off" wording.
+- Paraphrased: server console message in the mirror-disk case; systemd-networkd message in the /23 case.
+- /boot-full apt output intentionally partial ("... No space left on device").
+- Assumes sshd INFO logging shows "maximum authentication attempts exceeded".
+- hosts-file cases set on Debian/Ubuntu (`hosts: files dns`; RHEL's myhostname would resolve own name anyway).

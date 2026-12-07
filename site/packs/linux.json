@@ -832,6 +832,63 @@
     "localtime",
     "clock"
    ]
+  },
+  "lxc_pg_max_conn": {
+   "name": "PostgreSQL connection slots exhausted",
+   "cat": "svc",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "max_connections",
+    "too many clients",
+    "connection"
+   ]
+  },
+  "lxc_pg_bad_password": {
+   "name": "Wrong database password or role",
+   "cat": "perm",
+   "aka": [
+    "postgres",
+    "postgresql",
+    "password",
+    "authentication",
+    "role",
+    "login"
+   ]
+  },
+  "lxc_duplicate_ip": {
+   "name": "Duplicate IP address on the LAN",
+   "cat": "net",
+   "aka": [
+    "ip address",
+    "arp",
+    "duplicate ip",
+    "ip conflict",
+    "address"
+   ]
+  },
+  "lxc_cpu_steal": {
+   "name": "CPU steal from a busy hypervisor",
+   "cat": "proc",
+   "aka": [
+    "cpu",
+    "steal",
+    "load average",
+    "slow",
+    "vm",
+    "hypervisor",
+    "load"
+   ]
+  },
+  "lxc_ssh_hostkey_changed": {
+   "name": "SSH host key changed (known_hosts mismatch)",
+   "cat": "perm",
+   "aka": [
+    "ssh",
+    "known_hosts",
+    "host key",
+    "remote host identification"
+   ]
   }
  },
  "cases": [
@@ -5354,6 +5411,1457 @@
    "near": {
     "crond_stopped": "This job is a systemd timer, not cron.",
     "cron_path": "The script works; it simply never runs."
+   }
+  },
+  {
+   "id": "lx-0168",
+   "dx": "ssh_wrong_key",
+   "from": "Ana, consultant",
+   "subj": "Bastion kicks me out before I can type anything",
+   "body": "Since Monday I can't get into bastion02. It disconnects me immediately with something about failures. My key is definitely on there, it worked last week and nobody changed the server.",
+   "c": {
+    "error": "ssh -v ana@bastion02 (excerpt):\ndebug1: Will attempt key: work-2021 ED25519 SHA256:Qe0m7Gk2b9TzYwL1pA4cV8nR5sXhU3dJ6fK0iO2yBqM agent\n... (7 keys from the agent listed)\ndebug1: Offering public key: work-2021 ED25519 SHA256:Qe0m7Gk2b9TzYwL1pA4cV8nR5sXhU3dJ6fK0iO2yBqM agent\ndebug1: Offering public key: customer-acme ED25519 SHA256:Lm3Wq9sTn0Vb7Xc2Zr5Yd8Ku1Fh4Jg6Pe0Ta3Ns9Rw agent\n(4 more offered)\nReceived disconnect from 10.0.1.5 port 22:2: Too many authentication failures\nDisconnected from 10.0.1.5 port 22",
+    "journal": "sshd on bastion02:\nerror: maximum authentication attempts exceeded for ana from 10.0.9.14 port 50122 ssh2 [preauth]\nDisconnecting authenticating user ana 10.0.9.14 port 50122: Too many authentication failures [preauth]",
+    "change": "\"I loaded keys for two new customer projects into my agent on Monday.\"",
+    "perms": "bastion02: ~ana/.ssh 700, authorized_keys 600, owned by ana. It contains the id_ed25519_bastion public key (7th in Ana's agent).",
+    "history": "bastion02 sshd_config: MaxAuthTries 6 (default). No changes in months."
+   },
+   "key": [
+    "error",
+    "journal"
+   ],
+   "why": "The client offers every key in the agent in turn. The bastion key is seventh, but sshd disconnects after six failed attempts, so the right key is never tried.",
+   "lesson": "'Too many authentication failures' usually means too many keys, not a wrong password. Add a Host block with IdentityFile and 'IdentitiesOnly yes' so only the right key is offered; check with 'ssh-add -l' and 'ssh -v'.",
+   "topics": [
+    "SSH"
+   ],
+   "near": {
+    "ssh_key_missing": "The right key is in authorized_keys. Did the client ever get as far as offering it?"
+   }
+  },
+  {
+   "id": "lx-0169",
+   "dx": "bind_localhost",
+   "from": "Ivo, backend developer",
+   "subj": "Queue workers crash at startup since the Redis move",
+   "body": "We moved Redis off the app servers onto its own VM (cache01, 10.0.7.12) yesterday. Now every worker on app02 exits right after starting. The firewall rule for the app subnet is in, I checked it twice.",
+   "c": {
+    "error": "worker: Error: connect ECONNREFUSED 10.0.7.12:6379\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1595:16)",
+    "ss": "ss -tlnp on cache01:\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0      511        127.0.0.1:6379      0.0.0.0:*    users:((\"redis-server\",pid=944,fd=6))\nLISTEN 0      511            [::1]:6379         [::]:*    users:((\"redis-server\",pid=944,fd=7))",
+    "fw": "ufw status on cache01:\n6379/tcp    ALLOW    10.0.5.0/24\n22/tcp      ALLOW    Anywhere",
+    "history": "/etc/redis/redis.conf: bind 127.0.0.1 -::1  (package default, unchanged). protected-mode yes.",
+    "ip": "app02 → cache01 ping OK, 0.4 ms."
+   },
+   "key": [
+    "ss",
+    "error"
+   ],
+   "why": "Redis is still using its packaged default and listens only on the loopback addresses. The firewall lets the packets through, but nothing listens on 10.0.7.12:6379, so the kernel answers with a reset (ECONNREFUSED).",
+   "lesson": "Look at the Local Address column in 'ss -tlnp': 127.0.0.1 or [::1] means local clients only. 'Refused' means no listener on that address; a firewall drop usually times out. When you open a service to the network, also set authentication and limit the firewall to the clients.",
+   "topics": [
+    "Networking",
+    "Redis"
+   ],
+   "near": {
+    "fw_block": "The rule allows the app subnet, and a dropped packet would time out rather than be refused."
+   }
+  },
+  {
+   "id": "lx-0170",
+   "dx": "oom",
+   "from": "Reporting team",
+   "subj": "report-api restarts several times a day",
+   "body": "Our report-api keeps dropping in-flight requests, three or four times a day. The host has 16 GB and is mostly idle, so it can't be the box. Nothing in our app log before it happens.",
+   "c": {
+    "systemctl": "● report-api.service - Reporting API\n     Loaded: loaded (/etc/systemd/system/report-api.service; enabled; preset: disabled)\n    Drop-In: /etc/systemd/system/report-api.service.d\n             └─limits.conf\n     Active: active (running) since Thu 2026-12-03 10:42:07 UTC; 1h 3min ago\n     Memory: 498.7M (max: 512.0M available: 13.3M)\nDec 03 10:42:02 rpt01 systemd[1]: report-api.service: A process of this unit has been killed by the OOM killer.\nDec 03 10:42:02 rpt01 systemd[1]: report-api.service: Failed with result 'oom-kill'.",
+    "dmesg": "Memory cgroup out of memory: Killed process 22914 (node) total-vm:1902212kB, anon-rss:519880kB, file-rss:31244kB, shmem-rss:0kB, UID:998 pgtables:2104kB oom_score_adj:0",
+    "history": "/etc/systemd/system/report-api.service.d/limits.conf (platform hardening sprint, 2 weeks ago):\n[Service]\nMemoryMax=512M",
+    "proc": "free -m\n               total        used        free      shared  buff/cache   available\nMem:           15890        4210        9802          12        1878       11380\nSwap:           2047           0        2047\nreport-api RSS after restart: 180 MB, climbs to ~500 MB under big report requests, then drops back."
+   },
+   "key": [
+    "systemctl",
+    "dmesg",
+    "history"
+   ],
+   "why": "A new systemd drop-in caps the service at 512 MB. When the Node process grows past that on large reports, the kernel's cgroup OOM killer kills it, even though the host has 11 GB available. SIGKILL leaves no trace in the app log.",
+   "lesson": "'Memory cgroup out of memory' is a per-service or per-container limit, not the whole host. Check MemoryMax= (systemctl show -p MemoryMax unit) or the container's limit, and size it from the process's real peak usage.",
+   "topics": [
+    "Processes",
+    "systemd",
+    "Memory"
+   ],
+   "near": {
+    "svc_segfault": "status 9/KILL is a signal from outside, not a crash. Who sent it?",
+    "lxd_mem_leak": "Memory drops back after each big report, so it isn't leaking. What stopped it at 512 MB?"
+   }
+  },
+  {
+   "id": "lx-0171",
+   "dx": "inode_full",
+   "from": "Webshop support",
+   "subj": "Nobody can log in to the shop",
+   "body": "Since about 10:00 customers get a blank page when they sign in and the PHP log is full of session_start warnings. I checked the server and there's loads of free space.",
+   "c": {
+    "error": "PHP Warning:  session_start(): open(/var/www/shop/sessions/sess_k3l9q0v7a2c1h8, O_RDWR) failed: No space left on device (28) in /var/www/shop/lib/auth.php on line 12",
+    "df": "df -h /var/www\nFilesystem           Size  Used Avail Use% Mounted on\n/dev/mapper/vg0-www   50G   19G   29G  40% /var/www\n\ndf -i /var/www\nFilesystem            Inodes   IUsed IFree IUse% Mounted on\n/dev/mapper/vg0-www  3276800 3276800     0  100% /var/www",
+    "history": "App code since a refactor in 2025: ini_set('session.save_path', '/var/www/shop/sessions').\nDebian's php.ini has session.gc_probability = 0: old sessions are removed by the phpsessionclean timer, which only cleans the configured save_path (/var/lib/php/sessions).\nfind /var/www/shop/sessions -type f | wc -l → 3,187,402 (oldest from Sep 2025).",
+    "perms": "drwx------ www-data www-data /var/www/shop/sessions. php-fpm runs as www-data.",
+    "systemctl": "php8.2-fpm.service: active (running). phpsessionclean.timer: active (waiting)."
+   },
+   "key": [
+    "df",
+    "error"
+   ],
+   "why": "Every session is a small file, and nothing has deleted the ones in the app's custom session directory for over a year. The filesystem ran out of inodes, so creating a new file fails with ENOSPC even though 29 GB of blocks are free.",
+   "lesson": "'No space left on device' with free space in 'df -h' → check 'df -i'. Find the culprit with 'du --inodes -x / | sort -n | tail'. Anything that creates one file per event (sessions, caches, spool) needs a cleanup job that knows where the files really are.",
+   "topics": [
+    "Filesystems",
+    "PHP"
+   ],
+   "near": {
+    "disk_full": "There are 29 GB of free blocks. What else does every new file need?"
+   }
+  },
+  {
+   "id": "lx-0172",
+   "dx": "grub_broken",
+   "from": "On-call DBA",
+   "subj": "db-replica03 drops to an (initramfs) shell",
+   "body": "Rebooted db-replica03 after attaching extra storage and it never comes up. The console ends at an (initramfs) prompt. Nobody touched the OS disk.",
+   "c": {
+    "error": "Gave up waiting for root file system device.  Common problems:\n - Boot args (cat /proc/cmdline)\n   - Check rootdelay= (did the system wait long enough?)\n - Missing modules (cat /proc/modules; ls /dev)\nALERT!  /dev/sda2 does not exist.  Dropping to a shell!\n(initramfs)",
+    "dmesg": "From the (initramfs) shell:\ncat /proc/cmdline\nBOOT_IMAGE=/vmlinuz-6.8.0-45-generic root=UUID=9c1e4b7a-2f0d-4c55-8a31-6d2e0b7c1f42 ro quiet root=/dev/sda2\nls /dev/sd*\n/dev/sda  /dev/sdb  /dev/sdb1  /dev/sdb2\nblkid /dev/sdb2 → UUID=\"9c1e4b7a-2f0d-4c55-8a31-6d2e0b7c1f42\" TYPE=\"ext4\"",
+    "change": "\"We attached a new 2 TB volume yesterday. The box hadn't been rebooted in eight months.\"",
+    "history": "Mounted from a rescue boot: /etc/default/grub contains\nGRUB_CMDLINE_LINUX=\"root=/dev/sda2\"\nadded eight months ago with the comment '# temp: boot debugging'. update-grub copied it into every menu entry.",
+    "systemctl": "Not reachable: boot stops in the initramfs, before systemd on the real root starts."
+   },
+   "key": [
+    "error",
+    "dmesg",
+    "history"
+   ],
+   "why": "A leftover root=/dev/sda2 was appended to every kernel command line by the GRUB config, and the last root= wins. The new volume took the name sda, the OS disk became sdb, so the kernel waits for a device that no longer exists even though the root UUID is present.",
+   "lesson": "Kernel arguments come from the bootloader config; check /proc/cmdline when root can't be found. Use UUID= or LABEL= (never /dev/sdX, which can change when disks are added), and regenerate the GRUB config after editing /etc/default/grub.",
+   "topics": [
+    "Boot",
+    "GRUB",
+    "Kernel parameters"
+   ],
+   "near": {
+    "lxd_initramfs": "The initramfs has its drivers and sees the disk (sdb2 has the right UUID). It is looking for the device it was told to. Who told it?",
+    "fstab_bad": "fstab is read after root is mounted. This stops before that."
+   }
+  },
+  {
+   "id": "lx-0173",
+   "dx": "disk_full",
+   "from": "Patch automation",
+   "subj": "Kernel update failed on app07 (exit code 100)",
+   "body": "Monthly patch run: apt-get upgrade on app07 failed while setting up the new kernel package. 41 other hosts patched fine.",
+   "c": {
+    "error": "Setting up linux-image-6.8.0-49-generic (6.8.0-49.49) ...\nupdate-initramfs: Generating /boot/initrd.img-6.8.0-49-generic\n... No space left on device\nupdate-initramfs: failed for /boot/initrd.img-6.8.0-49-generic with 1.\nE: Sub-process /usr/bin/dpkg returned an error code (1)",
+    "df": "df -h /boot\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/sda1       456M  427M     0 100% /boot\ndf -i /boot → 1% inodes used",
+    "history": "ls /boot: kernels 6.8.0-31, -35, -38, -40, -41, -44, -45, -47 plus a partial -49.\napt-mark showmanual | grep linux-image → all eight listed as manually installed (an old script installed each kernel by exact package name), so 'apt autoremove' never removes them.",
+    "others": "\"Only app07. It was built from an old template that still had a separate 500 MB /boot.\"",
+    "proc": "Load 0.2, memory fine."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "/boot is a small separate partition holding eight old kernels and their initramfs images, so there is no room to write the new initramfs. The old kernels are marked as manually installed, so autoremove leaves them alone.",
+   "lesson": "A failed kernel or initramfs install → check 'df -h /boot' first. Keep only the running kernel plus one or two others (apt autoremove --purge, or dnf's installonly_limit on RHEL), and don't install kernels by exact version name unless you also remove them.",
+   "topics": [
+    "Filesystems",
+    "Package management",
+    "Boot"
+   ],
+   "near": {
+    "lxd_initramfs": "The initramfs generator works; it just has nowhere to write. Where does it write?"
+   }
+  },
+  {
+   "id": "lx-0174",
+   "dx": "cpu_runaway",
+   "from": "Monitoring (Zabbix)",
+   "subj": "PROBLEM: web04 load average > 8 for 3h",
+   "body": "Trigger 'Load average too high' on web04 (4 vCPU) has been firing since 11:02. Shop search pages time out for some users, other pages are slow but load.",
+   "c": {
+    "proc": "top - 14:03:12 up 21 days,  2:10,  1 user,  load average: 8.21, 8.09, 7.95\nTasks: 168 total,   5 running, 163 sleeping,   0 stopped,   0 zombie\n%Cpu(s): 98.7 us,  1.1 sy,  0.0 ni,  0.0 id,  0.0 wa,  0.0 hi,  0.2 si,  0.0 st\nMiB Mem :   7951.2 total,   3810.6 free,   2104.3 used,   2036.3 buff/cache\n\n    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND\n   4412 www-data  20   0  412844  61220  18440 R  99.7   0.8 178:44.10 php-fpm8.2\n   4415 www-data  20   0  412844  60112  18440 R  99.3   0.8 171:02.56 php-fpm8.2\n   4419 www-data  20   0  412844  59980  18440 R  99.0   0.8 160:31.02 php-fpm8.2\n   4427 www-data  20   0  412844  60404  18440 R  98.7   0.8 155:12.88 php-fpm8.2",
+    "journal": "php-fpm: WARNING: [pool www] child 4412, script '/var/www/shop/search.php' (request: \"GET /search.php?q=%25%25&sort=price\") executing too slow (5.004 sec), logging\n(the same for children 4415, 4419, 4427, all search.php)",
+    "history": "Deploy on Monday: new search filter. Pool config: pm.max_children = 8, request_terminate_timeout not set (so PHP-FPM never kills a stuck request).",
+    "df": "All filesystems below 50%. iostat: disks idle.",
+    "dmesg": "No kernel warnings."
+   },
+   "key": [
+    "proc",
+    "journal"
+   ],
+   "why": "Four PHP-FPM workers have each been burning a full core for hours on the same search request, almost certainly a loop in Monday's new filter code triggered by that query. With no request timeout, they never end. Steal and iowait are zero, so it's not the hypervisor or the disks.",
+   "lesson": "In top, look at %us vs wa vs st, then at TIME+ per process: a worker with hours of CPU time on one request is stuck in a loop. Set a hard request timeout (request_terminate_timeout / max_execution_time) so one bad input can't eat the server.",
+   "topics": [
+    "Processes",
+    "PHP"
+   ],
+   "near": {
+    "lxc_cpu_steal": "st is 0.0. The VM gets all the time it asks for: something inside it uses it all."
+   }
+  },
+  {
+   "id": "lx-0175",
+   "dx": "inode_full",
+   "from": "Hana, platform team",
+   "subj": "apt upgrade dies half way on mon01",
+   "body": "Patching mon01 and dpkg bails out while unpacking a library, claiming the disk is out of room. df says the root filesystem is only at 55%, so I have no idea what it wants.",
+   "c": {
+    "error": "Unpacking libssl3:amd64 (3.0.13-0ubuntu3.4) over (3.0.13-0ubuntu3.1) ...\ndpkg: error processing archive /var/cache/apt/archives/libssl3_3.0.13-0ubuntu3.4_amd64.deb (--unpack):\n unable to create '/usr/lib/x86_64-linux-gnu/libssl.so.3.dpkg-new' (while processing './usr/lib/x86_64-linux-gnu/libssl.so.3'): No space left on device\nE: Sub-process /usr/bin/dpkg returned an error code (1)",
+    "df": "df -h /  → /dev/sda2  40G  21G  17G  55% /\ndf -i /  → /dev/sda2  2621440 2621440 0 100% /\ndu --inodes -x / | sort -n | tail -3\n  2391170 /home/nagios/Maildir/new\n  2391208 /home/nagios/Maildir\n  2391220 /home",
+    "history": "crontab -l -u nagios:\n* * * * * /opt/checks/push_metrics.sh\n(no output redirect; the script prints 'OK' every run)\n/etc/postfix/main.cf: home_mailbox = Maildir/",
+    "proc": "Load 0.4, memory 30% used. Nothing unusual.",
+    "others": "\"Only mon01. It's been running untouched for about four and a half years.\""
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "A once-a-minute cron job prints output, cron mails it to the local user, and Postfix delivers each mail as a separate file in a Maildir. Millions of tiny files used up every inode on /, so dpkg can't create new files even with 17 GB free.",
+   "lesson": "Cron mails any output a job prints. Redirect output you don't need (>/dev/null 2>&1) or set MAILTO, and watch inode usage (df -i) as well as space on hosts that create lots of small files.",
+   "topics": [
+    "Filesystems",
+    "Cron"
+   ],
+   "near": {
+    "disk_full": "17 GB are free. Is space the only thing a filesystem can run out of?"
+   }
+  },
+  {
+   "id": "lx-0176",
+   "dx": "grub_broken",
+   "from": "Tomasz, storage admin",
+   "subj": "file02 stuck on a black screen after disk resize",
+   "body": "We grew the virtual disk on file02 and I shuffled the partitions around from a live ISO so the root partition could use the new space. Now the console shows one error line and a prompt that doesn't accept normal commands.",
+   "c": {
+    "error": "Console:\nerror: unknown filesystem.\nEntering rescue mode...\ngrub rescue> _",
+    "change": "\"In GParted I deleted the old swap partition, recreated it at the start, and moved the root partition behind it. Applied without errors.\"",
+    "history": "From the live ISO:\nlsblk -f /dev/sda\nsda\n├─sda1 swap\n└─sda3 ext4  /  (contains /boot)\nOld layout (from last week's inventory): sda1 = / (ext4), sda2 = swap.\nAt the prompt: 'set' shows prefix=(hd0,msdos1)/boot/grub, and 'ls' lists only (hd0) (hd0,msdos1) (hd0,msdos3).",
+    "systemctl": "Not available: the VM never gets as far as loading a kernel.",
+    "journal": "From the live ISO: journalctl -D /mnt/var/log/journal --list-boots shows the last boot ended with a clean shutdown before the resize.",
+    "dmesg": "Nothing to read: no kernel has been loaded on this boot."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "GRUB's core image has the location of /boot/grub (its prefix) baked in. After the partitions were renumbered, (hd0,msdos1) is now the swap partition, so GRUB can't read a filesystem there and falls back to its minimal rescue shell.",
+   "lesson": "'grub rescue>' means GRUB can't find its own files; 'grub>' means it found them but has no config; kernel or initramfs errors come later. After repartitioning, boot live media, chroot into the root filesystem and reinstall GRUB (grub-install + update-grub, or grub2-install + grub2-mkconfig on RHEL).",
+   "topics": [
+    "Boot",
+    "GRUB",
+    "Partitioning"
+   ],
+   "near": {
+    "fstab_bad": "fstab is only read after the kernel has mounted root. This box never loads a kernel at all."
+   }
+  },
+  {
+   "id": "lx-0177",
+   "dx": "disk_full",
+   "from": "Mei, finance analyst",
+   "subj": "Month-end ledger export missing this morning",
+   "body": "The overnight job that builds the month-end ledger file didn't produce anything. It's worked every month for two years. When I look at the server now everything seems fine.",
+   "c": {
+    "journal": "CRON[71122]: (finops) CMD (/opt/finops/build_ledger.sh)\nbuild_ledger.sh: sort: write failed: /tmp/sortJ2fe1q: No space left on device\nbuild_ledger.sh: ERROR: ledger build aborted",
+    "df": "Now:\n/dev/mapper/vg0-tmp  2.0G   15M  1.8G   1% /tmp\nMonitoring graph for /tmp: climbs from 1% at 01:30 to 100% at 01:36, drops back to 1% at 01:41 (sort removes its temporary files when it exits).",
+    "history": "build_ledger.sh: sort -t, -k3,3 /data/exports/ledger_2026-11.csv > /data/out/ledger.csv  (input file 6.4 GB)\nCIS hardening change three weeks ago moved /tmp to its own 2 GB logical volume (nodev,nosuid,noexec).",
+    "change": "\"IT did some security hardening on that box last month, but that was weeks ago.\"",
+    "perms": "/data/out: drwxrwxr-x finops finops. Writes there work."
+   },
+   "key": [
+    "journal",
+    "df"
+   ],
+   "why": "sort spills large inputs to temporary files in /tmp. Since the hardening, /tmp is a separate 2 GB volume, too small for a 6.4 GB file, so it filled up and sort failed. When sort exited it removed its temp files, so df looks healthy afterwards.",
+   "lesson": "A 'No space left' error on a disk that now looks empty usually means something filled it temporarily and cleaned up. Check monitoring history, not just current df. Point big sorts at a large scratch directory (sort -T /data/tmp or TMPDIR=).",
+   "topics": [
+    "Filesystems",
+    "Shell scripting"
+   ],
+   "near": {
+    "lxa_noexec_mount": "noexec only stops programs being run from /tmp. sort only writes data there. Read the error again."
+   }
+  },
+  {
+   "id": "lx-0178",
+   "dx": "host_unresolvable",
+   "from": "Marco, web admin",
+   "subj": "sudo takes ages and complains since the rename",
+   "body": "We renamed web07 to web-prod-07 for the new naming scheme. Since then every sudo prints a warning line first and hangs a few seconds before doing what I asked. It does work in the end.",
+   "c": {
+    "error": "sudo: unable to resolve host web-prod-07: Name or service not known",
+    "history": "Tuesday: hostnamectl set-hostname web-prod-07\n/etc/hosts (Ubuntu 24.04):\n127.0.0.1 localhost\n127.0.1.1 web07",
+    "dig": "getent hosts web-prod-07 → (no output, exit code 2)\ngetent hosts web07 → 127.0.1.1 web07\n/etc/nsswitch.conf: hosts: files dns\nDNS: no record for web-prod-07 yet (change request still open).",
+    "perms": "id marco → groups=1001(marco),27(sudo)",
+    "others": "\"web08 was renamed the same day but someone fixed its hosts file. No problems there.\""
+   },
+   "key": [
+    "error",
+    "dig"
+   ],
+   "why": "sudo looks up the machine's own hostname. The hostname was changed but /etc/hosts still maps 127.0.1.1 to the old name and DNS doesn't know the new one, so the lookup goes out to DNS, waits, fails, and sudo prints the warning.",
+   "lesson": "After changing a hostname, update /etc/hosts (127.0.1.1 on Debian/Ubuntu) or DNS so 'getent hosts $(hostname)' answers. Many tools besides sudo (mail, Java, clustering) break or slow down when the machine can't resolve its own name.",
+   "topics": [
+    "Networking",
+    "Name resolution"
+   ],
+   "near": {
+    "no_sudo": "sudo still does the job after the warning. The complaint is about a name lookup."
+   }
+  },
+  {
+   "id": "lx-0179",
+   "dx": "cron_path",
+   "from": "Network security",
+   "subj": "Nightly firewall rule backups are all empty",
+   "body": "Auditor asked for last month's firewall rule snapshots from gw02. The files are there, one per night, right on schedule, but every single one is 0 bytes.",
+   "c": {
+    "history": "sudo crontab -l:\n15 3 * * * /usr/local/bin/fw-backup.sh\nls -l /backup/fw/ | tail -3\n-rw-r--r-- 1 root root 0 Dec  4 03:15 fw-2026-12-04.rules\n-rw-r--r-- 1 root root 0 Dec  5 03:15 fw-2026-12-05.rules\n-rw-r--r-- 1 root root 0 Dec  6 03:15 fw-2026-12-06.rules",
+    "journal": "/var/mail/root:\nSubject: Cron <root@gw02> /usr/local/bin/fw-backup.sh\n/usr/local/bin/fw-backup.sh: line 4: iptables-save: command not found",
+    "perms": "-rwxr-xr-x root root /usr/local/bin/fw-backup.sh, first line #!/bin/bash.\ncommand -v iptables-save (root shell) → /usr/sbin/iptables-save",
+    "error": "\"If I run sudo /usr/local/bin/fw-backup.sh by hand it writes a proper 40 KB file.\"",
+    "systemctl": "cron.service: active (running)."
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "Root's personal crontab runs with cron's default PATH (/usr/bin:/bin), which doesn't include /usr/sbin. The shell creates the output file through the redirect, then can't find iptables-save, leaving an empty file every night. sudo works because its secure_path includes the sbin directories.",
+   "lesson": "A job that works with sudo but not from cron is almost always PATH. Use full paths (/usr/sbin/iptables-save) or put PATH=... at the top of the crontab, and make backup scripts fail loudly (set -euo pipefail, check the file isn't empty).",
+   "topics": [
+    "Cron",
+    "Shell scripting"
+   ],
+   "near": {
+    "script_not_exec": "The script clearly runs: it creates the file. Which command inside it fails?"
+   }
+  },
+  {
+   "id": "lx-0180",
+   "dx": "static_ip_wrong",
+   "from": "Amir, network team",
+   "subj": "web11 talks to the internet but not to the app tier",
+   "body": "New VM web11 can download packages and reach the other web servers, but every connection to the app servers in 10.0.6.0/24 fails. Same VLAN and template as web10 and web12, which work.",
+   "c": {
+    "ip": "ip -4 addr show ens18\n    inet 10.0.5.31/16 brd 10.0.255.255 scope global ens18\nip route\ndefault via 10.0.5.1 dev ens18 proto static\n10.0.0.0/16 dev ens18 proto kernel scope link src 10.0.5.31\nping -c2 10.0.6.40\nFrom 10.0.5.31 icmp_seq=1 Destination Host Unreachable\nFrom 10.0.5.31 icmp_seq=2 Destination Host Unreachable\nip neigh show 10.0.6.40 → 10.0.6.40 dev ens18 FAILED",
+    "history": "/etc/netplan/01-netcfg.yaml on web11:\n      addresses: [10.0.5.31/16]\n      routes: [{to: default, via: 10.0.5.1}]\nweb10 and web12 use 10.0.5.x/24.",
+    "fw": "ufw inactive on web11. app01's firewall allows 10.0.5.0/24 on 8443. tcpdump on app01 sees nothing at all from 10.0.5.31.",
+    "others": "\"web10 and web12 reach the app tier fine.\""
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "With a /16 mask, web11 believes 10.0.6.x is on its own link, so instead of sending to the gateway it ARPs for the app servers directly. Nobody on the 10.0.5.0/24 VLAN answers, so the packets never leave.",
+   "lesson": "The prefix length decides what is 'local' (ARP directly) and what goes to the gateway. 'Destination Host Unreachable' from your own IP plus FAILED neighbour entries = the host thinks the target is on-link. Compare the mask with the real subnet.",
+   "topics": [
+    "Networking",
+    "IP addressing",
+    "Netplan"
+   ],
+   "near": {
+    "no_default_route": "There is a default route. Why isn't it used for 10.0.6.x?",
+    "fw_block": "Nothing even reaches app01. Look at where web11 sends the packets."
+   }
+  },
+  {
+   "id": "lx-0181",
+   "dx": "port_in_use",
+   "from": "Dmitri, developer",
+   "subj": "Inventory service fails but the site shows yesterday's build",
+   "body": "Deployed build 412 of the inventory app and systemctl start fails every time. The strange thing is the site still answers, just with the old version. I was debugging on that box yesterday afternoon.",
+   "c": {
+    "systemctl": "inventory.service: Failed with result 'exit-code'.\nMain process exited, code=exited, status=1/FAILURE",
+    "journal": "inventory[8812]: ***************************\ninventory[8812]: APPLICATION FAILED TO START\ninventory[8812]: ***************************\ninventory[8812]: Description:\ninventory[8812]: Web server failed to start. Port 8080 was already in use.",
+    "ss": "LISTEN 0  100  *:8080  *:*  users:((\"java\",pid=30117,fd=45))",
+    "proc": "ps -o pid,user,lstart,cmd -p 30117\n  PID USER     STARTED                  CMD\n30117 dmitri   Tue Dec  1 16:02:11 2026 java -jar /opt/inventory/inventory-411.jar --debug",
+    "fw": "firewalld: 8080/tcp open. (Not involved: the failure is local.)"
+   },
+   "key": [
+    "journal",
+    "ss",
+    "proc"
+   ],
+   "why": "A copy of the previous build that Dmitri started by hand while debugging is still running and holds 8080. systemd's copy can't bind, and the old copy keeps serving yesterday's version.",
+   "lesson": "'Address already in use' → 'ss -tlnp' shows who owns the socket; 'ps -o lstart' shows when it started. Never leave hand-started copies of a managed service running; kill them and let systemd own the process.",
+   "topics": [
+    "systemd",
+    "Networking"
+   ],
+   "near": {
+    "svc_not_running": "Something is answering on 8080. It just isn't the service systemd is trying to start."
+   }
+  },
+  {
+   "id": "lx-0182",
+   "dx": "pg_hba_reject",
+   "from": "Release manager",
+   "subj": "app05 can't connect to the orders database",
+   "body": "We added a fifth app node to handle Black Friday load. It fails its health check because it can't open a DB connection. Same config, same credentials as app01-04, which are fine.",
+   "c": {
+    "error": "psql: error: connection to server at \"db01.corp.example\" (10.0.4.20), port 5432 failed: FATAL:  no pg_hba.conf entry for host \"10.0.14.22\", user \"app\", database \"orders\", SSL off",
+    "journal": "postgres log on db01 (PostgreSQL 15):\n2026-12-03 09:14:02.118 UTC [41822] FATAL:  no pg_hba.conf entry for host \"10.0.14.22\", user \"app\", database \"orders\", SSL off",
+    "history": "pg_hba.conf on db01:\nlocal   all     postgres                peer\nhost    orders  app     10.0.4.0/24     scram-sha-256\napp05 was built in the new 10.0.14.0/24 VLAN; app01-04 are in 10.0.4.0/24.",
+    "ss": "db01: LISTEN 0.0.0.0:5432 users:((\"postgres\",pid=811))",
+    "fw": "db01 firewalld: 5432/tcp allowed from 10.0.0.0/8."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "The connection reaches PostgreSQL, but pg_hba.conf only has a rule for 10.0.4.0/24. The new node's address 10.0.14.22 matches no line, so the server rejects it before checking any password.",
+   "lesson": "'no pg_hba.conf entry for host X' names the exact client address, user and database the server saw. Add a matching host line (or widen the CIDR) and reload with 'SELECT pg_reload_conf();'. New subnets need pg_hba updates as well as firewall rules.",
+   "topics": [
+    "PostgreSQL",
+    "Access control"
+   ],
+   "near": {
+    "lxc_pg_bad_password": "No password was ever checked: the server found no rule for this client at all."
+   }
+  },
+  {
+   "id": "lx-0183",
+   "dx": "host_unresolvable",
+   "from": "Streaming team",
+   "subj": "New broker kafka03 keeps restarting",
+   "body": "We provisioned a third Kafka broker on Debian 12 with the usual playbook. The service starts, dies within a few seconds and systemd restarts it, over and over. kafka01 and 02 are fine.",
+   "c": {
+    "systemctl": "kafka.service: activating (auto-restart) (Result: exit-code) since 10:42:31; 3s ago\nMain process exited, code=exited, status=1/FAILURE",
+    "journal": "kafka-server-start.sh[1832]: ERROR Fatal error during KafkaServer startup. Prepare to shutdown (kafka.server.KafkaServer)\njava.net.UnknownHostException: kafka03: kafka03: Name or service not known\n\tat java.base/java.net.InetAddress.getLocalHost(InetAddress.java:1688)",
+    "dig": "hostname → kafka03\ngetent hosts kafka03 → (nothing)\n/etc/hosts on kafka03: only the localhost lines.\n/etc/hosts on kafka01/02: 10.0.12.21 kafka01, 10.0.12.22 kafka02, 10.0.12.23 kafka03 (the lab has no internal DNS).",
+    "history": "Playbook run log: 'ansible-playbook site.yml --skip-tags hosts' (used to save time on a re-run). The skipped tag templates /etc/hosts.",
+    "ss": "Nothing listening on 9092 (the broker exits before binding).",
+    "ip": "10.0.12.23/24 on ens18, gateway reachable. kafka03 can ping 10.0.12.21."
+   },
+   "key": [
+    "journal",
+    "dig"
+   ],
+   "why": "The JVM asks for the local host's address at startup and the name kafka03 resolves nowhere: the lab relies on /etc/hosts and the task that writes it was skipped. Kafka exits and systemd restarts it in a loop.",
+   "lesson": "java.net.UnknownHostException: <name>: <name> from getLocalHost = the machine can't resolve its own hostname. Check 'getent hosts $(hostname)'. Without DNS, every node's /etc/hosts must list every node, including itself.",
+   "topics": [
+    "Name resolution",
+    "Java"
+   ],
+   "near": {
+    "svc_not_running": "It is restarted constantly; the question is why every start fails."
+   }
+  },
+  {
+   "id": "lx-0184",
+   "dx": "cron_path",
+   "from": "Lena, data engineer",
+   "subj": "Ticket export script only works when I'm watching",
+   "body": "My export.py runs perfectly every time I start it in my terminal. Scheduled at 01:30 every night it fails and the CSV never lands on the share.",
+   "c": {
+    "journal": "~/export/cron.log:\nTraceback (most recent call last):\n  File \"/home/lena/export/export.py\", line 3, in <module>\n    import requests\nModuleNotFoundError: No module named 'requests'",
+    "history": "crontab -l (lena):\n30 1 * * * python3 /home/lena/export/export.py >> /home/lena/export/cron.log 2>&1\n~/.bashrc ends with: source ~/export/.venv/bin/activate\nwhich -a python3 (Lena's shell) → /home/lena/export/.venv/bin/python3, /usr/bin/python3",
+    "perms": "-rw-r--r-- lena lena export.py. It's started as 'python3 export.py', so no execute bit is needed.",
+    "change": "\"I installed the libraries into a virtualenv last week to stop polluting the system Python.\""
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "The interactive shell activates a virtualenv from .bashrc, so 'python3' means the venv interpreter that has requests installed. Cron doesn't read .bashrc and uses a minimal PATH, so 'python3' is /usr/bin/python3 without the module.",
+   "lesson": "Cron gives you a bare environment: no .bashrc, no venv, PATH=/usr/bin:/bin. Call the exact interpreter (/home/lena/export/.venv/bin/python3) or set PATH and variables in the crontab, and log output so you can see failures.",
+   "topics": [
+    "Cron",
+    "Python"
+   ]
+  },
+  {
+   "id": "lx-0185",
+   "dx": "bind_localhost",
+   "from": "Priya, QA",
+   "subj": "Preview build on dev03 unreachable from my PC",
+   "body": "Dev says the new preview is up on dev03 at :3000 and it works when they curl it on the box itself. From my browser I get ERR_CONNECTION_REFUSED straight away. Yesterday's build was fine.",
+   "c": {
+    "ss": "LISTEN 0  511  127.0.0.1:3000  0.0.0.0:*  users:((\"node\",pid=5120,fd=21))",
+    "history": "git log -1 -p server.js (yesterday, 'tidy up server startup'):\n-app.listen(PORT, () => console.log(`up on ${PORT}`));\n+app.listen(PORT, 'localhost', () => console.log(`up on http://localhost:${PORT}`));",
+    "fw": "firewall-cmd --list-ports (Rocky 9) → 3000/tcp 8080/tcp",
+    "ip": "Priya's PC → dev03 ping OK.",
+    "systemctl": "preview.service: active (running) since 09:12."
+   },
+   "key": [
+    "ss",
+    "history"
+   ],
+   "why": "The tidy-up passed 'localhost' as the host to listen(), so Node binds only to 127.0.0.1. Requests from other machines reach dev03 but nothing listens on its LAN address.",
+   "lesson": "A server that only works 'on the box' → check which address it binds. 'localhost' or 127.0.0.1 = local only; 0.0.0.0 / :: = all interfaces. In app code, make the bind address a config setting.",
+   "topics": [
+    "Networking",
+    "Web development"
+   ],
+   "near": {
+    "fw_block": "firewalld already allows 3000/tcp, and an instant 'refused' doesn't look like a silent drop."
+   }
+  },
+  {
+   "id": "lx-0186",
+   "dx": "pg_hba_reject",
+   "from": "Observability team",
+   "subj": "Grafana still can't read the metrics DB after the DBA's fix",
+   "body": "We asked the DBAs to let the new Grafana server (10.0.4.77) read the metrics database. They said it's done at 14:05, and the line is in the file, but Grafana's data source test still fails exactly as before.",
+   "c": {
+    "error": "Grafana data source test: pq: no pg_hba.conf entry for host \"10.0.4.77\", user \"grafana\", database \"metrics\", SSL off",
+    "history": "pg_hba.conf mtime: Dec 4 14:05. New last line:\nhost  metrics  grafana  10.0.4.77/32  scram-sha-256\nSELECT line_number, address, error FROM pg_hba_file_rules WHERE user_name @> '{grafana}';\n → 14 | 10.0.4.77 | (no error)",
+    "journal": "postgres log: no 'received SIGHUP, reloading configuration files' since Nov 20.\nSELECT pg_conf_load_time(); → 2026-11-20 03:12:44+00",
+    "ss": "LISTEN 0.0.0.0:5432 postgres.",
+    "fw": "5432/tcp allowed from 10.0.4.0/24."
+   },
+   "key": [
+    "error",
+    "journal"
+   ],
+   "why": "The new rule is correct and in the file, but PostgreSQL only reads pg_hba.conf at startup or on reload, and nobody reloaded it. The server still uses the rules loaded on Nov 20. pg_hba_file_rules shows the file on disk, not what is active.",
+   "lesson": "After editing pg_hba.conf run 'SELECT pg_reload_conf();' (or systemctl reload postgresql) and check the log for 'reloading configuration files'. pg_conf_load_time() tells you when the config was last loaded.",
+   "topics": [
+    "PostgreSQL",
+    "Access control"
+   ],
+   "near": {
+    "lxc_pg_bad_password": "The error is about rules, not passwords. Is the new rule actually active yet?"
+   }
+  },
+  {
+   "id": "lx-0187",
+   "dx": "host_unresolvable",
+   "from": "Integration team",
+   "subj": "RabbitMQ on mq02 won't start after reboot",
+   "body": "mq02 was rebooted for patching and RabbitMQ didn't come back. Messages are piling up on the producers. Config management pushed a new standard hosts file to all servers yesterday, if that matters.",
+   "c": {
+    "systemctl": "rabbitmq-server.service: Failed with result 'exit-code'.",
+    "journal": "rabbitmq-server[1544]: ERROR: epmd error for host mq02: nxdomain (non-existing domain)",
+    "dig": "hostname → mq02\ngetent hosts mq02 → (nothing)\n/etc/hosts (new standard file): 127.0.0.1 localhost, plus entries for the 4 app servers and the 2 DNS servers. No line for mq02.\nDNS: only the FQDN mq02.corp.example exists, and /etc/resolv.conf has no search domain.",
+    "history": "Ansible run yesterday 16:20: template hosts.j2 → /etc/hosts on all servers. Previous file had '127.0.1.1 mq02'.",
+    "ss": "Nothing on 5672 or 4369."
+   },
+   "key": [
+    "journal",
+    "dig"
+   ],
+   "why": "RabbitMQ names its node rabbit@<short hostname> and must resolve that name to reach the Erlang port mapper. The new standard hosts file dropped the 127.0.1.1 mq02 line, and DNS doesn't answer the short name, so startup fails with nxdomain.",
+   "lesson": "Clustered software (RabbitMQ, Erlang, Kafka, Hadoop) needs the node's own name to resolve. When you template /etc/hosts centrally, include the host's own name. 'getent hosts $(hostname)' is a one-line check.",
+   "topics": [
+    "Name resolution",
+    "Messaging"
+   ],
+   "near": {
+    "dns_resolver": "The resolver works for everything else. This exact name is defined nowhere."
+   }
+  },
+  {
+   "id": "lx-0188",
+   "dx": "grub_broken",
+   "from": "Remote hands, DC2",
+   "subj": "db04 won't come back after the failed drive was pulled",
+   "body": "iDRAC flagged disk 0 in db04 as failed overnight. We pulled it as per the ticket and rebooted, and now the server just tries network boot and gives up. The other drive is healthy and the RAID is a software mirror, so all the data should be on disk 1.",
+   "c": {
+    "error": "Console: BIOS boot. 'Booting from Hard drive C:' ... then PXE boot attempt ... 'No boot device available.'",
+    "history": "From a rescue USB:\ncat /proc/mdstat\nmd0 : active raid1 sdb1[1]\n      487253824 blocks super 1.2 [2/1] [_U]\ndd if=/dev/sdb bs=446 count=1 2>/dev/null | strings → (nothing: no boot code)\nSame command on sister server db05's disks prints 'GRUB', 'Geom', 'Hard Disk', 'Read', ' Error'.",
+    "change": "\"Disk 1 was itself replaced five weeks ago. The runbook used was: copy the partition table with sfdisk, then mdadm --add. Resync finished fine.\"",
+    "journal": "From the rescue USB, the mirror's data mounts cleanly; the old journal shows normal operation up to the disk failure.",
+    "systemctl": "Not available: the OS never starts.",
+    "dmesg": "Rescue USB kernel: sdb healthy, no I/O errors."
+   },
+   "key": [
+    "history",
+    "change"
+   ],
+   "why": "The OS and data are intact on the surviving mirror member, but the boot code was only ever on disk 0. When disk 1 was replaced, nobody ran grub-install on it, so with disk 0 gone the BIOS finds no bootable disk.",
+   "lesson": "Software RAID mirrors the partitions, not the boot sector. After replacing a disk in a boot mirror, install the bootloader on it too (grub-install /dev/sdX, or EFI partition copy on UEFI systems), and test by booting from each disk alone.",
+   "topics": [
+    "Boot",
+    "GRUB",
+    "RAID"
+   ],
+   "near": {
+    "failing_disk": "The failed disk is out and the remaining disk is healthy. What's missing from it?"
+   }
+  },
+  {
+   "id": "lx-0189",
+   "dx": "oom",
+   "from": "Shop operations",
+   "subj": "Database restarts every afternoon since cost-saving week",
+   "body": "Since the 'right-sizing' exercise, MariaDB on db03 restarts every afternoon around peak time and the shop shows errors for a minute. Nothing in the MariaDB error log explains why it stopped.",
+   "c": {
+    "dmesg": "Out of memory: Killed process 1187 (mariadbd) total-vm:13894520kB, anon-rss:7311204kB, file-rss:0kB, shmem-rss:0kB, UID:106 pgtables:15220kB oom_score_adj:0",
+    "change": "\"Finance had the VM shrunk from 16 GB to 8 GB RAM last Monday. Nothing else changed.\"",
+    "history": "/etc/mysql/mariadb.conf.d/60-tuning.cnf: innodb_buffer_pool_size = 12G (tuned for the 16 GB VM).",
+    "proc": "free -m: total 7940, used 7480, available 210. No swap. mariadbd RSS 7.1 GB and growing as the buffer pool fills during the day.",
+    "systemctl": "mariadb.service: Main process exited, code=killed, status=9/KILL ... Scheduled restart job."
+   },
+   "key": [
+    "dmesg",
+    "change",
+    "history"
+   ],
+   "why": "The InnoDB buffer pool is still configured for 12 GB on a VM that now has 8 GB. As the pool fills during the day, the host runs out of RAM and the kernel OOM killer kills mariadbd.",
+   "lesson": "When you shrink a VM, re-check every setting sized from RAM (DB buffer pools, JVM heaps, caches). A database killed with SIGKILL and nothing in its own log → dmesg/journalctl -k for 'Out of memory'.",
+   "topics": [
+    "Memory",
+    "MySQL/MariaDB"
+   ],
+   "near": {
+    "lxd_mem_leak": "The growth is the buffer pool filling up to the size it was told to use. Compare that size with the RAM."
+   }
+  },
+  {
+   "id": "lx-0190",
+   "dx": "ssh_wrong_key",
+   "from": "Raj, SRE",
+   "subj": "Locked out of the build hosts after key rotation",
+   "body": "Security made us rotate our SSH keys this week. I generated a new ed25519 key, the platform team deployed it, and colleagues who rotated can log in. I get Permission denied (publickey) on every build host.",
+   "c": {
+    "error": "ssh -v build03 (excerpt):\ndebug1: Reading configuration data /home/raj/.ssh/config\ndebug1: /home/raj/.ssh/config line 12: Applying options for build*\ndebug1: Will attempt key: /home/raj/.ssh/id_rsa_2019 RSA SHA256:pX2v8Kq0Lb4Wn7Mc1Zt9Rd3Ys6Fe5Hu0Jg2Ao8Ti4Vk explicit\ndebug1: Offering public key: /home/raj/.ssh/id_rsa_2019 RSA SHA256:pX2v8Kq0Lb4Wn7Mc1Zt9Rd3Ys6Fe5Hu0Jg2Ao8Ti4Vk explicit\ndebug1: Authentications that can continue: publickey\ndebug1: No more authentication methods to try.\nraj@build03: Permission denied (publickey).",
+    "history": "~/.ssh/config (Raj's laptop):\nHost build*\n    User raj\n    IdentityFile ~/.ssh/id_rsa_2019\n    IdentitiesOnly yes\nNew key: ~/.ssh/id_ed25519 SHA256:c7Hn2Ru9Wq4Ld0Xs6Kb3Ym8Pt1Fz5Ve0Jo2Ia7Gw4Ne",
+    "perms": "build03: /home/raj/.ssh 700, authorized_keys 600 raj:raj, containing one key: ssh-ed25519 ... SHA256:c7Hn2Ru9Wq4Ld0Xs6Kb3Ym8Pt1Fz5Ve0Jo2Ia7Gw4Ne (old RSA key removed by the rotation).",
+    "journal": "build03 sshd: Connection closed by authenticating user raj 10.0.9.30 port 61022 [preauth]"
+   },
+   "key": [
+    "error",
+    "history",
+    "perms"
+   ],
+   "why": "Raj's ~/.ssh/config pins the old RSA key for build* hosts, and IdentitiesOnly stops ssh from trying anything else. The server only has the new ed25519 key, so the only key offered is the retired one.",
+   "lesson": "'ssh -v' shows which keys are offered and where they came from ('explicit' = IdentityFile in config). Compare the fingerprint with 'ssh-keygen -lf authorized_keys' on the server. After rotating keys, update IdentityFile lines in ~/.ssh/config.",
+   "topics": [
+    "SSH"
+   ],
+   "near": {
+    "ssh_key_missing": "The new key is installed on the server. Which key does the client actually offer?"
+   }
+  },
+  {
+   "id": "lx-0191",
+   "dx": "static_ip_wrong",
+   "from": "Service desk",
+   "subj": "Label printer server offline since last night",
+   "body": "prt01 (Rocky 9) dropped off the network last night. Warehouse can't print shipping labels. The VM console works and the NIC shows link up. Network team did some switch work in rack 4 overnight.",
+   "c": {
+    "ip": "ip -4 a show ens192 → inet 192.168.20.50/24 brd 192.168.20.255 scope global noprefixroute ens192\nip link: ens192 state UP\nping 192.168.20.1 → 100% packet loss\nip neigh: 192.168.20.1 dev ens192 FAILED",
+    "fw": {
+     "pcap": [
+      [
+       "0.000000",
+       "VMware_3a:11:02",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 192.168.30.1? Tell 192.168.30.44"
+      ],
+      [
+       "0.812004",
+       "VMware_5c:7e:91",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 192.168.20.1? Tell 192.168.20.50"
+      ],
+      [
+       "1.402117",
+       "Cisco_a1:00:30",
+       "Broadcast",
+       "ARP",
+       60,
+       "Gratuitous ARP for 192.168.30.1 (Request)"
+      ],
+      [
+       "1.830522",
+       "VMware_5c:7e:91",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 192.168.20.1? Tell 192.168.20.50"
+      ]
+     ],
+     "note": "tcpdump -e on prt01 (firewalld itself allows everything needed): only 192.168.30.x traffic is on this segment."
+    },
+    "change": "\"Rack 4 ports were moved to the new server VLAN 30 (192.168.30.0/24) last night. The change ticket said owners would re-address their hosts.\"",
+    "history": "nmcli -f ipv4 con show ens192 → ipv4.method: manual, ipv4.addresses: 192.168.20.50/24, ipv4.gateway: 192.168.20.1"
+   },
+   "key": [
+    "ip",
+    "fw",
+    "change"
+   ],
+   "why": "The switch port now carries VLAN 30, but prt01 still has its old static VLAN 20 address and gateway. Nothing on the segment owns 192.168.20.1, so its ARP requests go unanswered while the capture shows only 192.168.30.x hosts.",
+   "lesson": "Link up but no ARP reply from the gateway → compare your static address with what's actually on the wire (tcpdump -e arp). After VLAN changes, update ipv4.addresses/gateway (nmcli con mod ... ; nmcli con up ...).",
+   "topics": [
+    "Networking",
+    "IP addressing",
+    "NetworkManager"
+   ],
+   "near": {
+    "iface_down": "The link is up and frames are arriving. Look at which addresses they come from."
+   }
+  },
+  {
+   "id": "lx-0192",
+   "dx": "ssh_wrong_key",
+   "from": "CI pipeline (GitLab)",
+   "subj": "Job 'fetch-inventory' fails: Permission denied (publickey)",
+   "body": "Pipeline job fetch-inventory fails at the rsync step to inv01. Platform added the new deploy key for the runner to inv01 yesterday, as requested in the change.",
+   "c": {
+    "error": "rsync -e 'ssh -v' deploy@inv01:/srv/inventory/ ./inv/ (excerpt):\ndebug1: Will attempt key: /home/gitlab-runner/.ssh/id_rsa RSA SHA256:4bWq0Kz8Lm2Vn6Xc9Rt1Yd5Fs3Hu7Jg0Ae4Pi2To8Mk\ndebug1: Will attempt key: /home/gitlab-runner/.ssh/id_ecdsa\ndebug1: Will attempt key: /home/gitlab-runner/.ssh/id_ed25519\n...\ndebug1: Offering public key: /home/gitlab-runner/.ssh/id_rsa RSA SHA256:4bWq0Kz8Lm2Vn6Xc9Rt1Yd5Fs3Hu7Jg0Ae4Pi2To8Mk\ndebug1: Authentications that can continue: publickey\ndeploy@inv01: Permission denied (publickey).\nrsync: connection unexpectedly closed (0 bytes received so far) [Receiver]",
+    "perms": "Runner: ls ~/.ssh → id_rsa (from the 2022 runner image), deploy_inv_ed25519 (new, 600), known_hosts.\ninv01: ~deploy/.ssh/authorized_keys (600) holds deploy_inv_ed25519.pub only.",
+    "history": ".gitlab-ci.yml: rsync -az deploy@inv01:/srv/inventory/ ./inv/ (no -i, no ssh config for inv01 on the runner).",
+    "dig": "inv01 resolves correctly from the runner."
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "ssh only tries the default key names (id_rsa, id_ecdsa, id_ed25519 ...) unless told otherwise. The new deploy key has a custom filename, so the runner only offers the old id_rsa baked into its image, which inv01 doesn't accept.",
+   "lesson": "Keys with custom names are never tried automatically. Point to them with -i, IdentityFile in ~/.ssh/config, or rsync -e 'ssh -i ...'. In 'ssh -v', the list of 'Will attempt key' lines is the full set the client will use.",
+   "topics": [
+    "SSH",
+    "CI/CD"
+   ],
+   "near": {
+    "ssh_perms": "The key files are 600 and the server raises no ownership complaint. Which key is offered?"
+   }
+  },
+  {
+   "id": "lx-0193",
+   "dx": "cpu_runaway",
+   "from": "Performance test team",
+   "subj": "New compute node benchmarks at half the speed of the old ones",
+   "body": "Infra handed over cn17 last week, same hardware as cn01-16. Our benchmark suite runs at about half the speed there. We suspect a BIOS power setting or the hypervisor.",
+   "c": {
+    "proc": "top - 10:15:02 up 9 days, 22:41,  1 user,  load average: 32.04, 32.01, 31.98\n%Cpu(s): 99.6 us,  0.3 sy,  0.0 ni,  0.0 id,  0.0 wa,  0.0 hi,  0.1 si,  0.0 st\n    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM      TIME+ COMMAND\n   3311 root      20   0   47012   6200   3800 R  99.9   0.0  14262:11 stress-ng-cpu\n   3312 root      20   0   47012   6200   3800 R  99.9   0.0  14261:57 stress-ng-cpu\n   (16 stress-ng-cpu workers in total, plus the 16 benchmark threads)",
+    "history": "root's shell history: tmux new -s burnin; stress-ng --cpu 16 --timeout 0 --metrics-brief   (9 days ago, during hardware acceptance)\ntmux ls → burnin: 1 windows (created 9 days ago)",
+    "dmesg": "No thermal throttling messages. cpupower frequency-info: governor 'performance', current 3.1 GHz.",
+    "others": "\"cn01-16 were accepted by the same team; their burn-in was stopped.\""
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "The hardware burn-in test was never stopped: 16 stress-ng workers with --timeout 0 have been spinning on every core for nine days, so the benchmarks get half the cores' time. Frequency, thermals and steal are all fine.",
+   "lesson": "Before blaming hardware or the hypervisor, sort top by %CPU and check TIME+ and start times. Test tools started in tmux/screen outlive the session that started them; always give burn-in tests a timeout.",
+   "topics": [
+    "Processes",
+    "Performance"
+   ],
+   "near": {
+    "lxc_cpu_steal": "st is 0.0 and this is bare metal. Which processes own the busy cores?"
+   }
+  },
+  {
+   "id": "lx-0194",
+   "dx": "pg_hba_reject",
+   "from": "Nadia, DBA",
+   "subj": "pg_basebackup for the new standby fails immediately",
+   "body": "Setting up streaming replication from db01 to db01-standby. The replicator role exists with REPLICATION, the password is right, and I added an access rule for the standby and reloaded. pg_basebackup still won't even start.",
+   "c": {
+    "error": "pg_basebackup: error: connection to server at \"db01\" (10.0.4.20), port 5432 failed: FATAL:  no pg_hba.conf entry for replication connection from host \"10.0.4.21\", user \"replicator\", SSL off",
+    "history": "pg_hba.conf on db01 (reloaded at 09:40, confirmed in the log):\nhost  all          replicator  10.0.4.21/32  scram-sha-256\nhost  orders       app         10.0.4.0/24   scram-sha-256",
+    "journal": "db01 log: 09:40:12 LOG:  received SIGHUP, reloading configuration files\n09:41:03 FATAL:  no pg_hba.conf entry for replication connection from host \"10.0.4.21\", user \"replicator\", SSL off",
+    "perms": "\\du replicator → Replication. psql -h db01 -U replicator -d postgres from the standby works fine.",
+    "ss": "db01 listening on 0.0.0.0:5432. max_wal_senders = 10."
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "Physical replication connections only match pg_hba lines whose database column is the keyword 'replication'. 'all' covers every database but not replication connections, so pg_basebackup has no matching rule even though normal logins from the same host work.",
+   "lesson": "For streaming replication and pg_basebackup you need: host replication <user> <standby-ip>/32 <method>. The FATAL message says 'replication connection' when that's what is being refused.",
+   "topics": [
+    "PostgreSQL",
+    "Replication"
+   ],
+   "near": {
+    "lxc_pg_bad_password": "Normal logins with the same password work. The refused connection is a different kind."
+   }
+  },
+  {
+   "id": "lx-0195",
+   "dx": "port_in_use",
+   "from": "Kemal, monitoring admin",
+   "subj": "Prometheus won't start on fresh Rocky install",
+   "body": "Installed Prometheus on a brand new Rocky 9 VM, nothing else on it. The service fails straight away. Weirdly, opening :9090 in a browser shows some web console login page instead.",
+   "c": {
+    "journal": "prometheus[2219]: ts=2026-12-04T09:12:44.118Z caller=main.go:1024 level=error msg=\"Error starting web server\" err=\"listen tcp 0.0.0.0:9090: bind: address already in use\"",
+    "ss": "LISTEN 0  4096  *:9090  *:*  users:((\"systemd\",pid=1,fd=58))",
+    "systemctl": "systemctl list-sockets → *:9090  cockpit.socket  cockpit.service\ncockpit.socket: loaded (enabled), active (listening)",
+    "fw": "firewalld public zone: services: cockpit dhcpv6-client ssh",
+    "history": "Fresh install from the Rocky 9 'Server with GUI' profile, which enables cockpit.socket."
+   },
+   "key": [
+    "journal",
+    "ss",
+    "systemctl"
+   ],
+   "why": "Cockpit uses socket activation: systemd itself listens on 9090 and starts Cockpit on demand. Prometheus' default is also 9090, so it can't bind. ss shows 'systemd' as the owner, which hides the real service.",
+   "lesson": "If ss shows systemd (pid 1) owning a socket, it's a socket-activated unit: 'systemctl list-sockets' tells you which. Move one of the services (--web.listen-address for Prometheus) or disable the socket unit.",
+   "topics": [
+    "systemd",
+    "Networking"
+   ],
+   "near": {
+    "fw_block": "The firewall isn't stopping anything: something is already answering on 9090."
+   }
+  },
+  {
+   "id": "lx-0196",
+   "dx": "bind_localhost",
+   "from": "Freelance web developer",
+   "subj": "WordPress: Error establishing a database connection",
+   "body": "We split the client's WordPress site so the database lives on its own Debian VM db02. The site now only shows 'Error establishing a database connection'. Credentials are copied exactly from the old wp-config.",
+   "c": {
+    "error": "From web01: mysql -h db02 -u wp -p\nERROR 2003 (HY000): Can't connect to MySQL server on 'db02:3306' (111)",
+    "ss": "On db02:\nLISTEN 0  80  127.0.0.1:3306  0.0.0.0:*  users:((\"mariadbd\",pid=702,fd=21))",
+    "history": "/etc/mysql/mariadb.conf.d/50-server.cnf on db02:\n[mysqld]\nbind-address            = 127.0.0.1\nGRANT check: 'wp'@'10.0.3.%' exists with privileges on wordpress.*",
+    "fw": "ufw on db02: 3306/tcp ALLOW 10.0.3.10 (web01).",
+    "dig": "db02 resolves to 10.0.3.20 from web01."
+   },
+   "key": [
+    "error",
+    "ss"
+   ],
+   "why": "Debian's MariaDB package ships with bind-address = 127.0.0.1, so the server only accepts local connections. Error 111 is ECONNREFUSED: web01 reaches db02 but nothing listens on its LAN address. The grant and firewall are already right.",
+   "lesson": "MySQL/MariaDB error 2003 with (111) = connection refused, nothing listening there; (110) = timed out, usually a firewall. Set bind-address to the LAN IP (or 0.0.0.0) and restrict access with grants and the firewall.",
+   "topics": [
+    "Networking",
+    "MySQL/MariaDB"
+   ],
+   "near": {
+    "lxc_pg_bad_password": "With a bad password the server would answer 'Access denied'. Here it never answers at all."
+   }
+  },
+  {
+   "id": "lx-0197",
+   "dx": "oom",
+   "from": "Build engineering",
+   "subj": "C++ builds randomly fail on the new build agent",
+   "body": "Our new build agent ba05 fails about half of the C++ builds with a weird compiler error, always in a different file. The same commit builds fine on ba01.",
+   "c": {
+    "error": "g++: fatal error: Killed signal terminated program cc1plus\ncompilation terminated.\nmake[2]: *** [src/engine/CMakeFiles/engine.dir/build.make:412: src/engine/CMakeFiles/engine.dir/render.cpp.o] Error 1",
+    "dmesg": "Out of memory: Killed process 88213 (cc1plus) total-vm:2410112kB, anon-rss:1904332kB, file-rss:0kB, shmem-rss:0kB, UID:1001 pgtables:4612kB oom_score_adj:0",
+    "history": "Agent environment: MAKEFLAGS=-j32 (copied from ba01's profile). ba01: 32 cores, 128 GB RAM. ba05: 8 vCPU, 8 GB RAM, no swap.",
+    "proc": "During a build: 32 cc1plus processes, up to 1.9 GB each on template-heavy files.",
+    "df": "Workspace volume 34% used."
+   },
+   "key": [
+    "error",
+    "dmesg",
+    "history"
+   ],
+   "why": "The build runs 32 compiler processes in parallel, each needing up to about 2 GB, on an 8 GB agent. When several heavy files compile at once, memory runs out and the kernel OOM-kills one cc1plus, which g++ reports as 'Killed signal'.",
+   "lesson": "'Killed signal terminated program cc1plus' = OOM killer, not a compiler bug. Size parallel jobs by memory as well as cores (e.g. -j$(nproc) or less on small agents) and don't copy tuning between differently sized hosts.",
+   "topics": [
+    "Memory",
+    "Build systems"
+   ],
+   "near": {
+    "nproc_limit": "The processes were created fine; one was terminated later. dmesg says by whom."
+   }
+  },
+  {
+   "id": "lx-0198",
+   "dx": "disk_full",
+   "from": "Customer portal team",
+   "subj": "Uploads fail for customers, but root can still copy files there",
+   "body": "Document uploads on the portal fail with a generic error. To test, I copied a file into the uploads folder as root and it worked fine, so the storage can't be the problem?",
+   "c": {
+    "error": "portal-api: upload failed: OSError: [Errno 28] No space left on device: '/srv/uploads/tmp_chunks/8f2c.../part-0007'",
+    "df": "df -h /srv/uploads\nFilesystem             Size  Used Avail Use% Mounted on\n/dev/mapper/vg1-uploads 493G  469G     0 100% /srv/uploads\ndf -i → 3% inodes used.\ntune2fs -l: Reserved block count: 6553600 (5% of 131072000 blocks)",
+    "history": "du -sh /srv/uploads/* → 181G tmp_chunks (partial uploads; the cleanup job was disabled during a migration in October), 288G documents.",
+    "perms": "/srv/uploads owned by portal:portal 750. portal-api runs as portal.",
+    "proc": "Load 0.6, memory fine. lsof +L1: no deleted files held open."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "The filesystem is full for normal users. ext4 keeps 5% of blocks reserved for root, so root's test copy still succeeded while the portal user got ENOSPC. Abandoned upload chunks filled the disk after their cleanup job was disabled.",
+   "lesson": "ext4 reserves 5% for root by default (tune2fs -m), so 'root can write' doesn't prove there is space. Test as the service user. Look for size as well as count of temp data, and re-enable cleanup jobs after migrations.",
+   "topics": [
+    "Filesystems"
+   ],
+   "near": {
+    "deleted_open": "lsof shows no deleted files held open, and du agrees with df. The space is really used."
+   }
+  },
+  {
+   "id": "lx-0199",
+   "dx": "cron_path",
+   "from": "Controlling department",
+   "subj": "Sales dashboard numbers frozen since Thursday",
+   "body": "The ETL that refreshes the sales dashboard shows as successful every night in its log, but the dashboard hasn't moved since Thursday. Running it by hand on Friday fixed that day only.",
+   "c": {
+    "journal": "/var/log/etl/nightly.log (02:00 run):\n2026-12-05 02:00:01 Starting ETL (environment: dev, target db: etl-dev.corp.example)\n2026-12-05 02:14:37 Loaded 1,204,331 rows. Done.\n(Friday's manual run: 'environment: prod, target db: etl-prod.corp.example')",
+    "history": "crontab -l (etl): 0 2 * * * /opt/etl/run.sh >> /var/log/etl/nightly.log 2>&1\n~etl/.bash_profile: export ETL_ENV=prod\n/opt/etl/run.sh: java -jar etl.jar --env \"${ETL_ENV:-dev}\"\nThursday: ETL_ENV moved from /opt/etl/run.sh into .bash_profile 'to keep config out of the script'.",
+    "perms": "run.sh -rwxr-x--- etl etl. Executes fine from cron (log entries appear on time).",
+    "systemctl": "cron.service active. The job runs every night at 02:00."
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "The setting that selects production now lives in .bash_profile, which only login shells read. Cron starts the script with a minimal environment, ETL_ENV is empty, and the script silently falls back to 'dev', loading the dev database every night.",
+   "lesson": "Cron doesn't read .bash_profile or .bashrc. Put variables a job needs in the script, an EnvironmentFile, or at the top of the crontab. Defaults that silently pick a different environment are dangerous: log which config was used, as this job did.",
+   "topics": [
+    "Cron",
+    "Shell scripting"
+   ],
+   "near": {
+    "cron_timezone": "The job runs on time every night. Look at what it connects to."
+   }
+  },
+  {
+   "id": "lx-0200",
+   "dx": "static_ip_wrong",
+   "from": "Lars, Linux admin",
+   "subj": "New VM can only see half the office network",
+   "body": "Built mon03 on the office LAN with the fixed address 10.0.9.40. It can reach 10.0.9.x machines, but nothing on 10.0.8.x and nothing outside. Copied the netplan file from mon02, which works.",
+   "c": {
+    "ip": "ip -4 a → inet 10.0.9.40/24 scope global ens18\nip route\n10.0.9.0/24 dev ens18 proto kernel scope link src 10.0.9.40\n(no default route)\nsudo ip route add default via 10.0.8.1\nError: Nexthop has invalid gateway.",
+    "history": "mon03 netplan: addresses: [10.0.9.40/24], routes: [{to: default, via: 10.0.8.1}]\nmon02 netplan: addresses: [10.0.8.31/23], same route.\nIPAM: office LAN = 10.0.8.0/23, gateway 10.0.8.1.",
+    "journal": "netplan apply printed no error; systemd-networkd logged that it could not set the default route on ens18.",
+    "fw": "No firewall on mon03 yet."
+   },
+   "key": [
+    "ip",
+    "history"
+   ],
+   "why": "The office LAN is a /23 (10.0.8.0-10.0.9.255), but mon03 was given a /24. With that mask, the gateway 10.0.8.1 isn't on mon03's link, so the default route can't be installed and 10.0.8.x hosts look remote.",
+   "lesson": "A gateway must be inside the subnet your own address and mask define. 'Nexthop has invalid gateway' or a default route that won't install → check the prefix length against IPAM, don't just copy the address part.",
+   "topics": [
+    "Networking",
+    "IP addressing",
+    "Netplan"
+   ],
+   "near": {
+    "no_default_route": "The route is missing because the kernel refuses it. Why does it think 10.0.8.1 is unreachable?"
+   }
+  },
+  {
+   "id": "lx-0201",
+   "dx": "inode_full",
+   "from": "GIS team",
+   "subj": "Map tile renderer stopped writing new tiles",
+   "body": "Our tile renderer reuses the old video archive volume because it was empty and huge. Since this morning every new tile write fails with Errno 28, yet the volume is less than a third used.",
+   "c": {
+    "error": "tile_writer: OSError: [Errno 28] No space left on device: '/srv/tiles/z16/34121/22510.png'",
+    "df": "df -h /srv/tiles → /dev/mapper/vg_data-archive  2.0T  622G  1.4T  31% /srv/tiles\ndf -i /srv/tiles → /dev/mapper/vg_data-archive  512K  512K     0  100% /srv/tiles",
+    "history": "tune2fs -l /dev/mapper/vg_data-archive:\nInode count:              524288\nBlock count:              536870912\nBlock size:               4096\nThe volume was created in 2023 for video files with 'mkfs.ext4 -T largefile4' (one inode per 4 MiB).",
+    "perms": "/srv/tiles owned by tiles:tiles, mode 755. The renderer runs as 'tiles'.",
+    "proc": "Renderer processes healthy, load 1.2."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "The filesystem was formatted for a few huge video files, with only one inode per 4 MiB: about half a million inodes on 2 TB. Map tiles are tiny files, so the inodes ran out long before the space did.",
+   "lesson": "The number of inodes on ext4 is fixed at mkfs time (-i bytes-per-inode / -T usage type). If you reuse a volume for a different file profile, check 'df -i' and reformat with suitable settings; XFS allocates inodes dynamically.",
+   "topics": [
+    "Filesystems",
+    "ext4"
+   ],
+   "near": {
+    "disk_full": "1.4 TB are free. What else is fixed when a filesystem is created?"
+   }
+  },
+  {
+   "id": "lx-0202",
+   "dx": "cpu_runaway",
+   "from": "Facilities monitoring",
+   "subj": "sync01 sluggish and its log volume exploded",
+   "body": "sync01 has been crawling since about 13:00: SSH takes ages to give a prompt. The log shipper also reports it sent 40x the usual volume. The cache cluster is down for planned maintenance until 16:00, but sync01 shouldn't care much about that.",
+   "c": {
+    "proc": "top: load average 1.98, 1.95, 1.60 on 2 vCPU\n%Cpu(s): 82.4 us, 16.9 sy,  0.0 wa,  0.0 st\n    PID USER   PR  NI  VIRT   RES  SHR S  %CPU %MEM    TIME+ COMMAND\n   2201 sync   20   0 98112 41020 9800 R 100.0  1.0 182:41.5 python3\n    412 root   20   0 61204 22100 20800 S  62.1  0.5  71:02.9 systemd-journal",
+    "journal": "sync-worker[2201]: redis.exceptions.ConnectionError: Error 111 connecting to cache01:6379. Connection refused.\n(repeated thousands of times per second)\nsystemd-journald[412]: Suppressed 48211 messages from sync-worker.service",
+    "history": "worker.py:\nwhile True:\n    try:\n        job = r.blpop('jobs', timeout=5)\n        ...\n    except redis.ConnectionError as e:\n        log.error(e)\n        continue      # no sleep / backoff",
+    "change": "\"Planned cache maintenance started at 12:58.\"",
+    "df": "/var/log at 41%: journald's size cap is holding."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "With the cache down, every connection attempt fails instantly and the worker retries in a tight loop with no sleep, burning a whole core and flooding the journal. The planned outage is only the trigger; the busy loop is what makes sync01 unusable.",
+   "lesson": "Every retry loop needs a delay and preferably exponential backoff. A process at 100% plus a log flood of identical errors is the signature of a hot retry loop.",
+   "topics": [
+    "Processes",
+    "Python"
+   ],
+   "near": {
+    "svc_not_running": "The cache is down on purpose. The question is what sync01 does about it.",
+    "lxd_journal_size": "The journal is capped and the disk is fine. What is generating all those lines?"
+   }
+  },
+  {
+   "id": "lx-0203",
+   "dx": "fw_block",
+   "from": "Linux team",
+   "subj": "New file server: client mount fails with a 'no route' error",
+   "body": "Built nfs05 (Rocky 9) with an export for /srv/projects. From the app servers, mount fails at once with a 'no route' error, yet I can ping nfs05 fine. The export looks right in exportfs -v on the server.",
+   "c": {
+    "error": "mount -t nfs4 nfs05:/srv/projects /mnt/projects\nmount.nfs4: No route to host\n\nshowmount -e nfs05\nclnt_create: RPC: Port mapper failure - Unable to receive: errno 113 (No route to host)",
+    "fw": "firewall-cmd --list-services   (on nfs05)\ncockpit dhcpv6-client ssh",
+    "ss": "ss -tln 'sport = :2049'   (on nfs05)\nState  Recv-Q Send-Q Local Address:Port Peer Address:Port\nLISTEN 0      64           0.0.0.0:2049      0.0.0.0:*",
+    "ip": "Clients and nfs05 are on the same subnet; ping both ways works."
+   },
+   "key": [
+    "fw",
+    "error"
+   ],
+   "why": "firewalld on the new server only allows ssh, cockpit and dhcpv6-client. NFS on 2049 (and rpcbind/mountd, which showmount uses) is rejected with an ICMP admin-prohibited, which the clients report as 'No route to host' (errno 113).",
+   "lesson": "For a new NFS server, open the services as well as starting them: firewall-cmd --permanent --add-service={nfs,rpc-bind,mountd} then --reload. 'No route to host' with working ping = a reject rule.",
+   "topics": [
+    "Firewalls",
+    "NFS"
+   ],
+   "near": {
+    "lxb_nfs_export": "The client never reaches nfsd to be refused; the packets are rejected first.",
+    "nfs_hang": "Nothing is stuck; the mount is rejected straight away."
+   }
+  },
+  {
+   "id": "lx-0204",
+   "dx": "deleted_open",
+   "from": "Virtualisation admin",
+   "subj": "Deleted an old VM's disk but the KVM host didn't get the space back",
+   "body": "I removed legacy-crm's 120 GB disk image from /var/lib/libvirt/images on kvm04 to make room for a new VM. The pool still reports the same free space and creating the new VM fails for lack of room.",
+   "c": {
+    "df": "df -h /var/lib/libvirt/images\nFilesystem           Size  Used Avail Use% Mounted on\n/dev/mapper/vg-virt  900G  871G   29G  97% /var/lib/libvirt/images\n\ndu -sh /var/lib/libvirt/images\n751G\t/var/lib/libvirt/images",
+    "proc": "lsof +L1 /var/lib/libvirt/images\nCOMMAND    PID USER  FD  TYPE DEVICE     SIZE/OFF NLINK NODE NAME\nqemu-kvm 51420 qemu  19u REG  253,7 128849018880     0 4211 /var/lib/libvirt/images/legacy-crm.qcow2 (deleted)",
+    "systemctl": "virsh list --all\n Id   Name         State\n----------------------------\n 3    legacy-crm   running\n 5    web-test     running",
+    "history": "virsh undefine legacy-crm\nrm /var/lib/libvirt/images/legacy-crm.qcow2\n(no virsh shutdown or destroy)"
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "The VM was undefined but never shut down, so its qemu process is still running with the disk image open. Removing the file only removed its name; the 120 GB stays allocated until that qemu process exits.",
+   "lesson": "Stop the process before deleting the file it uses: on a hypervisor, shut the VM down before undefining it and deleting its disk. `lsof +L1` finds images that were deleted while still in use.",
+   "topics": [
+    "Disk space",
+    "KVM"
+   ],
+   "near": {
+    "disk_full": "It is nearly full, but du is 120 GB lower than df. What still holds the deleted image?"
+   }
+  },
+  {
+   "id": "lx-0205",
+   "dx": "fw_block",
+   "from": "Ops on-call",
+   "subj": "Partner API on gw03 unreachable after last night's reboot",
+   "body": "Partners report timeouts to our API gateway gw03 on :8085 since the kernel-patch reboot at 23:00. The service is up and answers locally. It worked for months before.",
+   "c": {
+    "fw": "iptables -S INPUT\n-P INPUT DROP\n-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT\n-A INPUT -i lo -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT\n-A INPUT -p tcp -m tcp --dport 443 -j ACCEPT\n\ngrep -c 8085 /etc/iptables/rules.v4\n0",
+    "history": "root, 2026-06-14:\niptables -A INPUT -p tcp --dport 8085 -s 198.51.100.0/24 -j ACCEPT\n(no netfilter-persistent save afterwards)",
+    "ss": "LISTEN 0 4096 0.0.0.0:8085 0.0.0.0:* users:((\"gateway\",pid=980,fd=7))",
+    "others": "\"Only the partner integration on :8085 is affected. Our public HTTPS on 443 works.\""
+   },
+   "key": [
+    "fw",
+    "history"
+   ],
+   "why": "The rule allowing partners to :8085 was added to the running firewall in June but never saved to rules.v4. Last night's reboot loaded the saved rules, which don't contain it, so the default DROP policy swallows the partners' SYNs.",
+   "lesson": "Live iptables/nft changes are lost at reboot unless saved (netfilter-persistent save, iptables-save, firewall-cmd --permanent). 'Broke after a reboot, nobody changed anything' → compare the running config with the saved one.",
+   "topics": [
+    "Firewalls",
+    "iptables"
+   ],
+   "near": {
+    "not_enabled": "The gateway service came back fine after the reboot; something else didn't.",
+    "bind_localhost": "It listens on 0.0.0.0:8085."
+   }
+  },
+  {
+   "id": "lx-0206",
+   "dx": "ssh_perms",
+   "from": "Rana, developer",
+   "subj": "After my home folder was restored, my key stopped working",
+   "body": "My home directory on dev03 was restored from backup yesterday after the disk failure. Since then, ssh into dev03 with my key falls back to a password prompt. My laptop and key haven't changed.",
+   "c": {
+    "journal": "sshd[1902]: Authentication refused: bad ownership or modes for file /home/rana/.ssh/authorized_keys",
+    "perms": "ls -ld /home/rana /home/rana/.ssh /home/rana/.ssh/authorized_keys\ndrwxrwxr-x 31 rana rana 4096 Dec  5 15:10 /home/rana\ndrwxrwxr-x  2 rana rana 4096 Dec  5 15:10 /home/rana/.ssh\n-rw-rw-r--  1 rana rana  744 Dec  5 15:10 /home/rana/.ssh/authorized_keys",
+    "history": "Restore job ran as root with umask 0002 and recreated directories as 775 and files as 664.",
+    "others": "\"Other people's homes weren't restored and work fine.\""
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "The restore recreated Rana's files with group write (umask 002). sshd's StrictModes rejects authorized_keys (and would also reject ~/.ssh and the home directory) when it's group-writable, so the key is ignored and sshd falls back to a password.",
+   "lesson": "After any restore or bulk permission change, re-check the SSH chain: home not group/world-writable, ~/.ssh 700, authorized_keys 600. The server log names the first path it rejected.",
+   "topics": [
+    "SSH",
+    "Backups"
+   ],
+   "near": {
+    "wrong_owner": "Everything is owned by rana; the problem is the group-write bit.",
+    "ssh_key_missing": "Her key is in the restored file; sshd won't read the file."
+   }
+  },
+  {
+   "id": "lx-0207",
+   "dx": "crlf",
+   "from": "Laura, DBA",
+   "subj": "Purge job in cron does nothing, script 'not found' but it's right there",
+   "body": "Our nightly purge on db-util01 (Debian) hasn't run since I updated it on Tuesday. The mail from cron says the script is not found. The path is absolutely correct, I copy-pasted it.",
+   "c": {
+    "error": "From: root (Cron Daemon)\nSubject: Cron <postgres@db-util01> /opt/jobs/purge.sh\n\n/bin/sh: 1: /opt/jobs/purge.sh: not found",
+    "perms": "ls -l /opt/jobs/purge.sh\n-rwxr-x--- 1 postgres postgres 1934 Dec  1 16:40 /opt/jobs/purge.sh\n\nhead -1 /opt/jobs/purge.sh | cat -A\n#!/bin/bash^M$",
+    "history": "crontab -l (postgres):\n30 1 * * * /opt/jobs/purge.sh\n\nTuesday: script edited on Laura's laptop and uploaded.",
+    "systemctl": "cron.service active (running). syslog shows CRON[48812]: (postgres) CMD (/opt/jobs/purge.sh) every night at 01:30."
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The edited script was saved with CRLF endings, so its shebang asks for '/bin/bash\\r'. The kernel can't find that interpreter and exec fails with ENOENT, which dash (cron's /bin/sh) reports as the script itself being 'not found'.",
+   "lesson": "'not found' or 'No such file or directory' for a script you can see = check the first line (`head -1 file | cat -A`). The missing file is the interpreter, not the script.",
+   "topics": [
+    "Cron",
+    "Shell scripting"
+   ],
+   "near": {
+    "cron_path": "PATH isn't involved: cron calls the script by its full path and does run it.",
+    "script_not_exec": "It has the execute bit; exec fails because of the interpreter name."
+   }
+  },
+  {
+   "id": "lx-0208",
+   "dx": "nproc_limit",
+   "from": "Data platform",
+   "subj": "Celery workers stuck at a fraction of their concurrency",
+   "body": "We raised the celery worker concurrency on etl-w02 from 32 to 128 for the quarter-end run. The service starts, but many pool processes never come up and the log is full of 'Resource temporarily unavailable'. RAM and CPU are mostly idle.",
+   "c": {
+    "journal": "celery[3011]: [2026-12-06 08:14:02,113: ERROR/MainProcess] Process 'ForkPoolWorker-117' failed to start\ncelery[3011]: BlockingIOError: [Errno 11] Resource temporarily unavailable",
+    "systemctl": "systemctl show celery-worker -p User,LimitNPROC,TasksMax\nUser=etl\nLimitNPROC=100\nTasksMax=19660\n\nsystemctl cat celery-worker | tail -2\n# /etc/systemd/system/celery-worker.service.d/limits.conf\nLimitNPROC=100",
+    "proc": "ps -L -u etl --no-headers | wc -l\n100\n\nfree -g: 58 of 64 GB available.",
+    "history": "limits.conf drop-in came from an old tuning ticket, when the worker ran with concurrency 32."
+   },
+   "key": [
+    "journal",
+    "systemctl"
+   ],
+   "why": "A drop-in caps the worker service at 100 processes for the etl user. With concurrency 128 the pool can't fork past the limit; each extra fork returns EAGAIN (Errno 11) and those workers never start.",
+   "lesson": "Errno 11 / EAGAIN from fork is a limit, not a memory shortage. For services check `systemctl show -p LimitNPROC,TasksMax`. RLIMIT_NPROC counts all of that user's processes on the machine, not only this service's.",
+   "topics": [
+    "Limits",
+    "Python"
+   ],
+   "near": {
+    "lxb_tasksmax": "TasksMax is 19660; the 100 that's being hit is LimitNPROC.",
+    "oom": "58 GB is free; fork fails because of a count limit."
+   }
+  },
+  {
+   "id": "lx-0209",
+   "dx": "wrong_owner",
+   "from": "Content editor",
+   "subj": "Image upload says 'unable to create directory' on the company blog",
+   "body": "Since the blog was moved to the new server this week, uploading pictures in the editor fails with 'Unable to create directory wp-content/uploads/2026/12. Is its parent directory writable by the server?' Text posts save fine.",
+   "c": {
+    "error": "Unable to create directory wp-content/uploads/2026/12. Is its parent directory writable by the server?",
+    "perms": "ls -ld /var/www/blog/wp-content/uploads /var/www/blog/wp-content/uploads/2026\ndrwxr-xr-x  3 root root 4096 Dec  2 14:10 /var/www/blog/wp-content/uploads\ndrwxr-xr-x 13 root root 4096 Dec  2 14:10 /var/www/blog/wp-content/uploads/2026\n\nps -o user= -C apache2 | sort -u\nroot\nwww-data",
+    "selinux": "Ubuntu: no AppArmor profile for apache2; no DENIED messages.",
+    "history": "Migration, Dec 2:\nsudo cp -r /mnt/oldserver/blog /var/www/"
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "The migration copied the site as root with `cp -r`, so wp-content/uploads is owned by root with mode 755. The PHP code runs as www-data, which can read the site but can't create the month folder for uploads. Text posts go to the database, so they still work.",
+   "lesson": "Web apps need write access only where they write (uploads, caches): chown those directories to the web server user. `ps` shows which user actually runs the code (the root apache2 process is only the parent).",
+   "topics": [
+    "Web servers",
+    "Permissions"
+   ],
+   "near": {
+    "dir_traverse": "www-data can enter and read everything; it can't write to the root-owned uploads folder.",
+    "selinux_context": "This is Ubuntu with no AppArmor denials."
+   }
+  },
+  {
+   "id": "lx-0210",
+   "dx": "fstab_bad",
+   "from": "Capacity monitoring",
+   "subj": "Swap shows 0 B on app40 since Thursday",
+   "body": "app40 used to have 4 GB of swap and now free shows 0. The JVM got killed twice this week during batch peaks. Thursday's patch reboot is the only event we know of; the config management run on Wednesday 'changed nothing important'.",
+   "c": {
+    "proc": "free -m\n               total        used        free      shared  buff/cache   available\nMem:           15754       13890         412          82        1452        1512\nSwap:              0           0           0",
+    "journal": "journalctl -b -p warning | grep -i swap\nswapon[612]: swapon: cannot open /swapfile: No such file or directory\nsystemd[1]: swapfile.swap: Swap process exited, code=exited, status=255/EXCEPTION\nsystemd[1]: swapfile.swap: Failed with result 'exit-code'.\nsystemd[1]: Failed to activate swap swapfile.swap - /swapfile.",
+    "history": "ls -lh /swap.img\n-rw------- 1 root root 4.0G Mar  3  2025 /swap.img\n\n/etc/fstab (templated by the 'standard-fstab' role, Wednesday):\n/swapfile  none  swap  sw  0 0\n(previous version of the line: /swap.img  none  swap  sw  0 0)",
+    "dmesg": "Out of memory: Killed process 2210 (java) total-vm:11823140kB, anon-rss:10210448kB, file-rss:0kB, shmem-rss:0kB, UID:1002 pgtables:21012kB oom_score_adj:0"
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "Wednesday's config run replaced app40's swap line with the fleet template, which points at /swapfile. This Ubuntu host's swap file is /swap.img. Swap stayed on until Thursday's reboot; since then swapon fails at boot, the box runs without swap, and batch peaks end with the OOM killer.",
+   "lesson": "fstab must describe the devices and files that actually exist on that host. After templating fstab, compare it with reality (swapon --show, findmnt --verify) before the next reboot, not after.",
+   "topics": [
+    "fstab",
+    "Memory"
+   ],
+   "near": {
+    "oom": "The OOM kills are real, but they're the result. Why is there no swap since Thursday?",
+    "swap_thrash": "There is no swap at all, so nothing can thrash."
+   }
+  },
+  {
+   "id": "lx-0211",
+   "dx": "nologin_shell",
+   "from": "Backup administrator",
+   "subj": "Offsite rsync to vault02 fails right after connecting",
+   "body": "Our nightly rsync over SSH to vault02 started failing after the vault box was rebuilt. Key authentication works (the server log says so), then rsync dies saying the connection closed. Same script, same key.",
+   "c": {
+    "error": "This account is currently not available.\nrsync: connection unexpectedly closed (0 bytes received so far) [sender]\nrsync error: unexplained error (code 255) at io.c(232) [sender=3.2.7]",
+    "journal": "vault02: sshd[2210]: Accepted publickey for vaultsync from 10.9.0.4 port 40022 ssh2: ED25519 SHA256:(fingerprint)\nsshd[2210]: pam_unix(sshd:session): session closed for user vaultsync",
+    "perms": "getent passwd vaultsync\nvaultsync:x:997:997::/srv/vault:/usr/sbin/nologin\n\nls -ld /srv/vault/.ssh\ndrwx------ 2 vaultsync vaultsync 4096 Dec  3 10:11 /srv/vault/.ssh",
+    "history": "Rebuild playbook: user vaultsync, system: yes, shell: /usr/sbin/nologin ('for security'). The old box used /bin/bash with a forced command in authorized_keys."
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "rsync over SSH starts the remote rsync through the account's login shell. The rebuilt vaultsync account has /usr/sbin/nologin, so the server runs nologin instead of rsync; it prints its message and exits, and rsync sees the connection close with no data.",
+   "lesson": "Transfers over SSH (rsync, git) need a working shell on the server side. To restrict such an account, use a forced command (e.g. rrsync in authorized_keys) with a real shell, not nologin.",
+   "topics": [
+    "SSH",
+    "Backups"
+   ],
+   "near": {
+    "ssh_perms": "The key is accepted; the failure happens after login.",
+    "lxb_account_locked": "The login succeeds, so the account isn't locked."
+   }
+  },
+  {
+   "id": "lx-0212",
+   "dx": "not_enabled",
+   "from": "Site manager",
+   "subj": "Visitor booking site down after the weekend power work",
+   "body": "Electricians cut power to the server room on Saturday. Everything came back except the visitor booking page on web-vis01. The server answers ping and someone could ssh in.",
+   "c": {
+    "systemctl": "○ nginx.service - The nginx HTTP and reverse proxy server\n     Loaded: loaded (/usr/lib/systemd/system/nginx.service; disabled; preset: disabled)\n     Active: inactive (dead)",
+    "ss": "ss -tlnp\nLISTEN 0 128    0.0.0.0:22    0.0.0.0:*  users:((\"sshd\",pid=812,fd=3))\nLISTEN 0 128       [::]:22       [::]:*  users:((\"sshd\",pid=812,fd=4))\n(nothing on 80 or 443)",
+    "history": "Sep 3: dnf install nginx; systemctl start nginx\nUptime before Saturday: 94 days.",
+    "journal": "journalctl -u nginx -b\n-- No entries --"
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "nginx was installed and started in September but never set to start at boot (RHEL-family packages ship disabled). It ran for 94 days until the power cut; after the cold boot nothing started it.",
+   "lesson": "Long uptimes hide units that were only started by hand. Use `systemctl enable --now`, audit with `systemctl list-unit-files --state=disabled`, and do a planned test reboot before a power cut does it for you.",
+   "topics": [
+    "systemd",
+    "Web servers"
+   ],
+   "near": {
+    "fw_block": "Nothing listens on 80/443 at all, so there's nothing for a firewall to block.",
+    "svc_not_running": "It isn't running, true. Why didn't it start after the power came back?"
+   }
+  },
+  {
+   "id": "lx-0213",
+   "dx": "nologin_shell",
+   "from": "HR onboarding coordinator",
+   "subj": "All three new starters can't get into the reporting server",
+   "body": "The three people who started Monday can't log in to rep01. IT created their logins last week, the passwords were set and are accepted. Older staff have no problems.",
+   "c": {
+    "perms": "getent passwd | tail -4\nolsen:x:1033:1033:Ida Olsen:/home/olsen:/bin/bash\nnovak:x:1034:1034:Petr Novak:/home/novak:/sbin/nologin\nadeyemi:x:1035:1035:Tola Adeyemi:/home/adeyemi:/sbin/nologin\nmarsh:x:1036:1036:Ella Marsh:/home/marsh:/sbin/nologin",
+    "history": "useradd -D\nGROUP=100\nHOME=/home\nINACTIVE=-1\nEXPIRE=\nSHELL=/sbin/nologin\nSKEL=/etc/skel\nCREATE_MAIL_SPOOL=yes\n\nroot history, last month:\nuseradd -D -s /sbin/nologin     # while creating app service users",
+    "journal": "sshd[3301]: Accepted password for novak from 10.1.2.50 port 55012 ssh2\nsshd[3301]: pam_unix(sshd:session): session opened for user novak(uid=1034) by (uid=0)\nsshd[3301]: pam_unix(sshd:session): session closed for user novak",
+    "others": "chage -l novak\nAccount expires\t\t\t\t\t\t: never\nPassword expires\t\t\t\t\t: Mar 06, 2027"
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "Last month someone ran `useradd -D -s /sbin/nologin` to make creating service users easier, which changed the default shell for every new user. The new starters were created with nologin: authentication works, but their sessions end immediately.",
+   "lesson": "`useradd -D` changes the defaults for all future users. When a whole group of newly created users fails the same way, compare their passwd entries with an older, working user and check /etc/default/useradd.",
+   "topics": [
+    "User accounts"
+   ],
+   "near": {
+    "lxb_account_locked": "chage shows nothing expired, and the passwords are accepted.",
+    "no_sudo": "They can't even get a prompt; sudo never comes into it."
+   }
+  },
+  {
+   "id": "lx-0214",
+   "dx": "fs_readonly",
+   "from": "CI platform team",
+   "subj": "CI runner failing: 'read-only file system' when pulling images",
+   "body": "Builds on runner ci-r07 fail at the image pull step with an error about a read-only file system. The other runners are fine. Rebooting ci-r07 helped for a few hours yesterday.",
+   "c": {
+    "error": "failed to register layer: mkdir /var/lib/docker/overlay2/3f2a9c0d.../diff: read-only file system",
+    "dmesg": "ata3.00: exception Emask 0x0 SAct 0x40000 SErr 0x0 action 0x0\nata3.00: failed command: READ FPDMA QUEUED\nata3.00: status: { DRDY ERR }\nata3.00: error: { UNC }\nblk_update_request: I/O error, dev sdb, sector 98822144 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0\nEXT4-fs error (device sdb1): __ext4_get_inode_loc_noinmem:4447: inode #2883588: block 11534368: comm dockerd: unable to read itable block\nEXT4-fs (sdb1): Remounting filesystem read-only",
+    "df": "findmnt /var/lib/docker → /dev/sdb1 ext4 ro,relatime (61% used)\n\nsmartctl -H /dev/sdb\nSMART overall-health self-assessment test result: FAILED!\nReallocated_Sector_Ct 1408, Current_Pending_Sector 96",
+    "change": "\"Nothing changed on ci-r07. It's the oldest runner, about five years.\""
+   },
+   "key": [
+    "dmesg",
+    "df"
+   ],
+   "why": "sdb is dying (pending and reallocated sectors, SMART FAILED). When ext4 couldn't read an inode table block, it recorded an error and made the filesystem read-only, so Docker can't write new layers. A reboot mounts it read-write again until the next bad read.",
+   "lesson": "Read-only that 'goes away after a reboot' is a warning: dmesg shows the I/O errors that triggered it. Don't keep rebooting; check SMART and replace the disk. For a CI runner, rebuild it on new hardware rather than repair.",
+   "topics": [
+    "Filesystems",
+    "Docker"
+   ],
+   "accept": [
+    "failing_disk"
+   ],
+   "near": {
+    "docker_disk": "The disk is 61% used; space isn't the problem.",
+    "mounted_ro": "It was mounted rw; ext4 switched it after the read errors."
+   }
+  },
+  {
+   "id": "lx-0215",
+   "dx": "no_default_route",
+   "from": "Web hosting team",
+   "subj": "VM moved to the new VLAN only half works",
+   "body": "We re-addressed shop-web03 to 10.0.12.40 for the new VLAN by editing its network config. It answers the load balancer on the same VLAN, but it can't fetch packages or call the payment API.",
+   "c": {
+    "ip": "ip route\n10.0.12.0/24 dev ens18 proto kernel scope link src 10.0.12.40",
+    "journal": "journalctl -u networking -b\nifup[611]: Error: Nexthop has invalid gateway.\nifup[602]: ifup: failed to bring up ens18\nsystemd[1]: networking.service: Main process exited, code=exited, status=1/FAILURE",
+    "history": "/etc/network/interfaces\nauto ens18\niface ens18 inet static\n    address 10.0.12.40/24\n    gateway 10.0.21.1",
+    "dig": "Resolver 10.0.12.53 on the same VLAN; names resolve."
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "The gateway was typed as 10.0.21.1 instead of 10.0.12.1. That address isn't inside 10.0.12.0/24, so the kernel refuses the default route ('Nexthop has invalid gateway') and the VM is left with only its connected subnet.",
+   "lesson": "A gateway must be inside one of the host's directly connected subnets. If `ip route` has no default after a change, read the network service's log for a rejected route before changing anything else.",
+   "topics": [
+    "Networking",
+    "Debian"
+   ],
+   "accept": [
+    "static_ip_wrong"
+   ],
+   "near": {
+    "iface_down": "The interface is up and the VLAN works; only the route is missing."
+   }
+  },
+  {
+   "id": "lx-0216",
+   "dx": "nfs_hang",
+   "from": "Owen, junior admin",
+   "subj": "lsof and df freeze when I try to investigate anything on print01",
+   "body": "I'm looking into a disk alert on print01, but df and lsof both freeze and I have to close the terminal. top works. The scan-to-folder feature also stopped working this morning, maybe related?",
+   "c": {
+    "proc": "ps -o pid,stat,wchan:22,cmd -C lsof,df\n  PID STAT WCHAN                  CMD\n 7781 D+   rpc_wait_bit_killable  lsof\n 7790 D    rpc_wait_bit_killable  df -h",
+    "dmesg": "[Sun Dec  6 07:12:40 2026] nfs: server scanstore.corp.example not responding, still trying",
+    "df": "df -h -l (local filesystems only, returns at once):\n/dev/mapper/vg-root  20G  13G  7.0G  64% /\n/dev/mapper/vg-var   30G  27G  3.1G  91% /var\n(the 91% on /var is the original alert: the CUPS spool)\n\nfindmnt -t nfs4\nTARGET     SOURCE                       FSTYPE OPTIONS\n/mnt/scans scanstore.corp.example:/scans nfs4  rw,relatime,vers=4.2,hard",
+    "others": "\"Scan-to-folder writes to /mnt/scans. scanstore has been offline since about 07:10 with a hardware fault.\""
+   },
+   "key": [
+    "proc",
+    "dmesg"
+   ],
+   "why": "df and lsof both look at every mounted filesystem, including /mnt/scans, whose server has been offline since 07:10. They block in uninterruptible NFS waits, as does scan-to-folder, while tools that don't touch the mount, like top, keep working.",
+   "lesson": "Tools that walk all mounts (df, lsof, find /, some monitoring agents) hang on a dead NFS server. Use `df -l` and `lsof -b`, or limit them to local paths, while you investigate, and deal with the dead mount separately.",
+   "topics": [
+    "NFS",
+    "Troubleshooting"
+   ],
+   "near": {
+    "deleted_open": "The /var alert is a real spool, not deleted files, and it isn't why the tools freeze.",
+    "disk_full": "/var is at 91%, but that doesn't make df hang."
+   }
+  },
+  {
+   "id": "lx-0217",
+   "dx": "not_enabled",
+   "from": "Remote office",
+   "subj": "Branch tunnel down since the router box rebooted",
+   "body": "The site-to-site tunnel from the branch to HQ is down since vpn-br01 rebooted after a power blip at 07:30. The box is up and has internet. HQ's side shows the branch's last handshake at 07:29.",
+   "c": {
+    "systemctl": "systemctl status wg-quick@wg0\n○ wg-quick@wg0.service - WireGuard via wg-quick(8) for wg0\n     Loaded: loaded (/lib/systemd/system/wg-quick@.service; disabled; preset: enabled)\n     Active: inactive (dead)\n\nip link show wg0\nDevice \"wg0\" does not exist.",
+    "history": "root history at setup (August):\nwg-quick up wg0",
+    "ip": "Default route via 192.0.2.1; ping to the HQ endpoint 203.0.113.10 works.",
+    "fw": "Outbound UDP 51820 allowed; HQ allows the branch's address."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "The tunnel was brought up by hand with `wg-quick up wg0` and never set up as a service. After the reboot nothing recreated wg0, so there's no interface and no handshake with HQ.",
+   "lesson": "Commands like `wg-quick up`, `ip`, `sysctl -w` and `iptables` change only the running system. Make them persistent (here `systemctl enable --now wg-quick@wg0`), then prove it with a test reboot.",
+   "topics": [
+    "systemd",
+    "VPN"
+   ],
+   "near": {
+    "iface_down": "wg0 isn't down; it doesn't exist, because nothing created it at boot.",
+    "fw_block": "The endpoint is reachable and UDP 51820 is allowed; no packets are being sent at all."
+   }
+  },
+  {
+   "id": "lx-0218",
+   "dx": "wrong_owner",
+   "from": "Observability team",
+   "subj": "Prometheus on mon03 dies right after the storage migration",
+   "body": "We moved Prometheus' TSDB to the new SSD on mon03 (copied as root, then pointed --storage.tsdb.path at it). Prometheus now exits a second after it starts. No config change apart from the path.",
+   "c": {
+    "journal": "prometheus[4410]: ts=2026-12-06T10:02:11.481Z caller=main.go:1159 level=error err=\"opening storage failed: lock DB directory: open /ssd/prometheus/lock: permission denied\"",
+    "perms": "ls -ld /ssd/prometheus /ssd/prometheus/wal\ndrwxr-xr-x 24 root root 4096 Dec  6 09:55 /ssd/prometheus\ndrwxr-xr-x  3 root root 4096 Dec  6 09:55 /ssd/prometheus/wal\n\nsystemctl show prometheus -p User\nUser=prometheus",
+    "selinux": "Debian host: no AppArmor profile for prometheus; no DENIED lines.",
+    "df": "/ssd is 22% used."
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "The copied TSDB directory belongs to root with mode 755. Prometheus runs as the prometheus user and can't even create its lock file, so it fails at startup.",
+   "lesson": "When you move a service's data directory, the new path needs the service user as owner. `systemctl show -p User <unit>` tells you which user that is.",
+   "topics": [
+    "Prometheus",
+    "Permissions"
+   ],
+   "near": {
+    "dir_traverse": "prometheus can enter and read the directory; it can't write in it.",
+    "disk_full": "/ssd has plenty of room."
+   }
+  },
+  {
+   "id": "lx-0219",
+   "dx": "not_enabled",
+   "from": "Marketing",
+   "subj": "Campaign microsite gone since this morning",
+   "body": "Our campaign site on web12 shows 'unable to connect' since around 06:00. Nobody from our side changed anything. IT says the server installed updates overnight.",
+   "c": {
+    "systemctl": "○ apache2.service - The Apache HTTP Server\n     Loaded: loaded (/usr/lib/systemd/system/apache2.service; disabled; preset: enabled)\n     Active: inactive (dead)",
+    "history": "root history, March:\nsystemctl disable apache2    # stop it grabbing :80 while testing nginx\n(the nginx test was abandoned; apache2 kept running)\n\n/var/log/unattended-upgrades: 05:50 kernel update installed; automatic reboot at 05:51.",
+    "error": "curl -I http://web12\ncurl: (7) Failed to connect to web12 port 80 after 3 ms: Couldn't connect to server",
+    "ss": "Nothing listening on :80. sshd on :22."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "Someone disabled apache2 in March during an nginx test and never undid it, but Apache kept running because the server wasn't rebooted. Last night unattended-upgrades rebooted it automatically, and the disabled unit stayed down.",
+   "lesson": "'disabled; preset: enabled' means someone deliberately turned it off. A service that 'suddenly' fails after a reboot may have been misconfigured for months; check is-enabled for everything that must survive a reboot.",
+   "topics": [
+    "systemd",
+    "Patching"
+   ],
+   "near": {
+    "svc_not_running": "It isn't running. Why didn't it come back after the 05:51 reboot?",
+    "fw_block": "The connection is refused at once; nothing listens on :80."
    }
   }
  ]
