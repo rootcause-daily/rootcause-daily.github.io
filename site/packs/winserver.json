@@ -575,7 +575,6 @@
     "sdprop",
     "inheritance",
     "delegation",
-    "helpdesk",
     "access denied",
     "former admin"
    ]
@@ -880,7 +879,8 @@
     "folder target",
     "retired server",
     "dfsutil",
-    "path not found"
+    "path not found",
+    "network share"
    ]
   },
   "dfs_target_priority": {
@@ -958,7 +958,8 @@
     "folder missing",
     "invisible",
     "list folder",
-    "hidden folder"
+    "hidden folder",
+    "network share"
    ]
   },
   "fsrm_quota": {
@@ -1149,6 +1150,19 @@
     "test-adserviceaccount",
     "kds root key",
     "service won't start"
+   ]
+  },
+  "bruteforce_lockout": {
+   "name": "Lockouts from password spraying / brute force",
+   "cat": "acct",
+   "aka": [
+    "lockout",
+    "locked out",
+    "password spray",
+    "brute force",
+    "4625",
+    "exposed rdp",
+    "attack"
    ]
   }
  },
@@ -1582,6 +1596,874 @@
    ],
    "near": {
     "password_expired": "The new password is set correctly at HQ. Why doesn't the plant DC know about it?"
+   }
+  },
+  {
+   "id": "ad-0016",
+   "dx": "stale_creds_lockout",
+   "from": "Dana, Accounts payable",
+   "subj": "Account dead every morning around 7:15",
+   "body": "My account stops working before I even get to my desk. Helpdesk unlocked it three times this week. I changed my password last Monday like the reminder told me to.",
+   "c": {
+    "seclog": {
+     "table": {
+      "columns": [
+       "Time (PDC)",
+       "Event",
+       "Account",
+       "Caller Computer Name / Client"
+      ],
+      "rows": [
+       [
+        "07:12:40",
+        "4771 Pre-auth failed, 0x18",
+        "dana.w",
+        "10.20.9.40"
+       ],
+       [
+        "07:12:41",
+        "4771 Pre-auth failed, 0x18",
+        "dana.w",
+        "10.20.9.40"
+       ],
+       [
+        "07:12:43",
+        "4771 Pre-auth failed, 0x18",
+        "dana.w",
+        "10.20.9.40"
+       ],
+       [
+        "07:12:44",
+        "4740 Account locked out",
+        "dana.w",
+        "CONF-RM2"
+       ]
+      ]
+     },
+     "note": "Same pattern every morning when the meeting room PC wakes for its scheduled tasks."
+    },
+    "ask": "\"Two weeks ago I logged on to the boardroom PC for a presentation. I probably just closed the lid on the projector and left.\"",
+    "adobj": "dana.w: LockedOut True, badPwdCount 5, pwdLastSet last Monday 09:03.",
+    "net": "10.20.9.40 = CONF-RM2 (boardroom PC).",
+    "change": "Nothing changed on Dana's own laptop or phone."
+   },
+   "key": [
+    "seclog",
+    "ask"
+   ],
+   "why": "Dana's old session is still logged on at the boardroom PC, retrying with the password she had before Monday. Each morning it burns through the lockout threshold. The 4740's Caller Computer Name points straight at it.",
+   "lesson": "For repeated lockouts, read 4740 on the PDC emulator: Caller Computer Name says where the bad passwords come from. Then hunt old sessions, mapped drives, saved credentials, phones and services on that device.",
+   "topics": [
+    "Accounts",
+    "Lockouts"
+   ],
+   "near": {
+    "password_expired": "Her password was changed on Monday; 0x18 means a wrong password is being sent, not an expired one."
+   }
+  },
+  {
+   "id": "ad-0017",
+   "dx": "srv_missing",
+   "from": "Madrid site lead",
+   "subj": "Madrid logons slow since MAD-DC01 was rebuilt",
+   "body": "MAD-DC01 was rebuilt last week. Since then Madrid PCs seem to talk to head office for everything: logons are slow and dcdiag on MAD-DC01 complains about DNS.",
+   "c": {
+    "nltest": "From a Madrid PC: nltest /dsgetdc:corp.example\n           DC: \\\\DC01.corp.example\n  Dc Site Name: HQ\n Our Site Name: MADRID",
+    "dns": "nslookup -type=SRV _ldap._tcp.MADRID._sites.dc._msdcs.corp.example -> Non-existent domain\nDNS Manager: _msdcs.corp.example zone (re-created during the rebuild) > Properties > Dynamic updates: None",
+    "events": "MAD-DC01 System log: Event 5774, NETLOGON: The dynamic registration of the DNS record '_ldap._tcp.MADRID._sites.dc._msdcs.corp.example. 600 IN SRV 0 100 389 MAD-DC01.corp.example.' failed on the following DNS server: DNS server IP address: 10.0.0.10. Returned Response Code (RCODE): 5. Returned Status Code: 9017.",
+    "dcdiag": "MAD-DC01 failed test DNS (Dynamic update / Records registration). Passed Replications, Advertising.",
+    "repadmin": "MAD-DC01 replicates with HQ without errors."
+   },
+   "key": [
+    "dns",
+    "events"
+   ],
+   "why": "The _msdcs zone was recreated with dynamic updates set to None, so Netlogon on MAD-DC01 can't register its SRV records (RCODE 5 = refused). Madrid clients know they're in MADRID but find no DC advertised for it and fall back to HQ.",
+   "lesson": "DCs advertise themselves through SRV records that Netlogon registers dynamically: AD-integrated zones need 'Secure only' updates. Netlogon 5774 names the record that failed; 'dcdiag /test:dns' and 'nltest /dsregdns' re-check.",
+   "topics": [
+    "DNS",
+    "DC locator"
+   ],
+   "near": {
+    "subnet_missing": "'Our Site Name: MADRID' shows the subnet is mapped. Why isn't the local DC offered?"
+   }
+  },
+  {
+   "id": "ad-0018",
+   "dx": "selective_auth",
+   "from": "Project manager",
+   "subj": "Northwind staff can't open our shared project folder",
+   "body": "Since the merger trust went in, the Northwind engineers get an error opening \\\\files02\\projects. Our own staff are fine, and IT says the folder permissions include their group.",
+   "c": {
+    "seclog": "FILES02 Security log: Event 4625, An account failed to log on. Account Name: r.ito, Account Domain: LAB, Status: 0xC0000413, Sub Status: 0x0.",
+    "ask": "\"The message says: The machine you are logging onto is protected by an authentication firewall. The specified account is not allowed to authenticate to the machine.\"",
+    "adobj": "Get-ADTrust -Identity lab.northwind.example\nDirection : BiDirectional\nForestTransitive : True\nSelectiveAuthentication : True\n\nFILES02 computer object > Security: no 'Allowed to authenticate' entry for LAB\\Proj-Alpha.",
+    "nltest": "nltest /sc_verify:lab.northwind.example -> Trust Verification Status = 0 0x0 NERR_Success.",
+    "shares": "projects share: Everyone Change. NTFS: CORP\\Projects Modify, LAB\\Proj-Alpha Modify."
+   },
+   "key": [
+    "seclog",
+    "adobj"
+   ],
+   "why": "The forest trust uses selective authentication, so users from the other forest may only authenticate to computers where they've been granted 'Allowed to authenticate'. FILES02 doesn't grant it, so logon fails before share/NTFS permissions are even checked.",
+   "lesson": "With selective authentication, grant 'Allowed to authenticate' on each resource computer object for the trusted groups. 0xC0000413 = authentication firewall. The trust itself is healthy (nltest succeeds).",
+   "topics": [
+    "Active Directory",
+    "Trusts"
+   ],
+   "near": {
+    "share_perm_restrict": "Share and NTFS both allow them. They never get that far: read the 4625 status."
+   }
+  },
+  {
+   "id": "ad-0019",
+   "dx": "cond_forwarder_local",
+   "from": "Integration developer",
+   "subj": "Northwind hosts resolve on some PCs and not others",
+   "body": "Our API calls to services in northwind.example fail from roughly half the machines. A reboot sometimes 'fixes' a PC, sometimes breaks one that was working.",
+   "c": {
+    "dns": "DNS Manager on DC01: Conditional Forwarders -> northwind.example (10.99.0.5, 10.99.0.6). 'Store this conditional forwarder in Active Directory': not ticked.\nDNS Manager on DC02: Conditional Forwarders -> (empty).",
+    "net": "nslookup api.northwind.example 10.0.0.10 -> 10.99.4.20\nnslookup api.northwind.example 10.0.0.11 -> *** can't find api.northwind.example: Non-existent domain\nTest-NetConnection 10.99.0.5 -Port 53 from DC01 and DC02: True",
+    "dhcp": "Option 006 DNS Servers: 10.0.0.10, 10.0.0.11 (some PCs end up preferring DC02 after failover).",
+    "change": "Merger project: conditional forwarder added on DC01 by the network admin two weeks ago.",
+    "repadmin": "AD replication healthy."
+   },
+   "key": [
+    "dns",
+    "net"
+   ],
+   "why": "The conditional forwarder exists only on DC01 because it wasn't stored in AD. Clients that use DC02 send northwind queries to the internet forwarders and get NXDOMAIN. AD replication can't help: the setting lives in DC01's local registry.",
+   "lesson": "Store conditional forwarders in AD (with the right replication scope) or create them on every DNS server. 'Works on some PCs' + 'NXDOMAIN from one DNS server' = compare server configs.",
+   "topics": [
+    "DNS"
+   ],
+   "near": {
+    "cond_forwarder_wrong": "The forwarder's IPs are right and answer. Check where it exists."
+   }
+  },
+  {
+   "id": "ad-0020",
+   "dx": "crl_expired",
+   "from": "Remote-access admin",
+   "subj": "All Always On VPN certificate logins rejected since 06:00",
+   "body": "From about 6 this morning every user's VPN connection fails on certificate authentication. Nothing changed on the VPN or NPS servers. Users on site are fine.",
+   "c": {
+    "pki": "certutil -verify -urlfetch user.cer:\n  ...Verifying leaf certificate revocation status returned The revocation function was unable to check revocation because the revocation server was offline. 0x80092013 (-2146885613 CRYPT_E_REVOCATION_OFFLINE)\npkiview.msc: CORP-ROOT-CA > CDP Location #1 http://pki.corp.example/CertEnroll/CORP-ROOT-CA.crl: Expired (Next Update 12/6/2026 05:52).",
+    "change": "The offline root CA publishes its CRL every 6 months; last published 6 June. The reminder was in the calendar of an admin who has since left.",
+    "net": "Invoke-WebRequest http://pki.corp.example/CertEnroll/CORP-ROOT-CA.crl -> 200 OK, 812 bytes.",
+    "svc": "NPS and RRAS services running on VPN01/VPN02.",
+    "adobj": "Test users enabled, in VPN-Users."
+   },
+   "key": [
+    "pki",
+    "change"
+   ],
+   "why": "The offline root CA's CRL passed its Next Update time at 05:52. Clients and NPS can't confirm the issuing CA's certificate isn't revoked, so chain validation fails for every certificate below it. The URL works; the file it serves is out of date.",
+   "lesson": "An expired CRL breaks revocation checks exactly as if the CDP were down (0x80092013). Diarise offline root CRL renewals well before Next Update, and watch pkiview/monitoring for 'Expiring'.",
+   "topics": [
+    "PKI",
+    "VPN"
+   ],
+   "near": {
+    "cdp_unreachable": "The CDP URL answers 200. Look at the validity of the CRL it serves."
+   }
+  },
+  {
+   "id": "ad-0021",
+   "dx": "dhcp_scope_full",
+   "from": "Events coordinator",
+   "subj": "Visitors' phones say 'connected, no internet' at the all-hands",
+   "body": "We have 150 visitors in the atrium. Most phones show 'connected, no internet' on the guest network and a laptop shows 169.254.x.x. It worked for the first hour.",
+   "c": {
+    "dhcp": "Scope 10.50.0.0/24 'Guest': Addresses in use 201, available 0 (100%). Lease duration: 8 days 0 hours. Failover: Normal.",
+    "events": "DHCP01 System log: Microsoft-Windows-DHCP-Server, Event 1020 (Warning): Scope, 10.50.0.0, is 100 percent full with only 0 IP addresses remaining.",
+    "ask": "\"We had the supplier expo here last week too, lots of people.\"",
+    "net": "Guest VLAN gateway 10.50.0.1 up; internet breakout fine for clients that have an address.",
+    "change": "No changes to the wireless network."
+   },
+   "key": [
+    "dhcp",
+    "events"
+   ],
+   "why": "The guest scope's ~200 addresses are still reserved by leases from last week's expo, because the lease time is 8 days. New devices get no offer and self-assign 169.254.x.x.",
+   "lesson": "Guest and event networks need short leases (hours, not days) and a pool sized for peak, not average. 169.254.x.x = no DHCP answer; check scope usage before blaming Wi-Fi.",
+   "topics": [
+    "DHCP"
+   ],
+   "near": {
+    "dhcp_failover_state": "Failover is Normal. The pool itself has nothing left to give."
+   }
+  },
+  {
+   "id": "ad-0022",
+   "dx": "token_bloat",
+   "from": "Executive assistant",
+   "subj": "Senior managers get HTTP 400 on the intranet",
+   "body": "A handful of directors get an IIS error page (HTTP 400) on the intranet. Everyone else, and the same PCs with other accounts, are fine.",
+   "c": {
+    "adobj": "(Get-ADUser m.oduya -Properties tokenGroups).tokenGroups.Count -> 412\n(typical staff account: 30-40)",
+    "change": "Last week: restructure project created ~300 'PRJ-*' groups and nested all directors into each via 'Directors-All'.",
+    "events": "WEB02 C:\\Windows\\System32\\LogFiles\\HTTPERR: 10.20.9.31 52211 10.0.5.20 443 HTTP/1.1 GET /portal 400 - RequestLength -",
+    "ask": "Error page text: 'Bad Request - Request Too Long. HTTP Error 400. The size of the request headers is too long.'",
+    "kerb": "klist on a director's PC: HTTP/intranet.corp.example ticket present, AES256. No errors.",
+    "seclog": "No logon failures for the affected accounts."
+   },
+   "key": [
+    "adobj",
+    "events"
+   ],
+   "why": "The directors are now in hundreds of groups, so their Kerberos ticket (and the Negotiate header carrying it to IIS) has grown past what http.sys accepts. Kerberos itself works: the request is rejected for size.",
+   "lesson": "Big group counts mean big Kerberos tickets. Symptoms: HTTP 400 'request headers too long', odd auth failures. Clean up group nesting first; raise MaxFieldLength/MaxRequestBytes on IIS only as a stopgap.",
+   "topics": [
+    "Kerberos",
+    "IIS"
+   ]
+  },
+  {
+   "id": "ad-0023",
+   "dx": "dhcp_failover_state",
+   "from": "Network team",
+   "subj": "New devices get no address since Thursday, DHCP02 is away",
+   "body": "DHCP02 has been out for hardware repair since Tuesday. DHCP01 is supposed to cover for it, but from Thursday new devices on several floors started getting 169.254 addresses. Existing ones are mostly fine.",
+   "c": {
+    "dhcp": "Failover relationship DHCP01-DHCP02: Mode Load balance (50/50). State: Communication Interrupted (since Tue 09:12). Partner Down: not set. State Switchover Interval: not enabled.\nScope 10.30.0.0/23: 38% in use overall; DHCP01 free addresses in its own share: 0.",
+    "events": "DHCP01 Microsoft-Windows-DHCP-Server/FilterNotifications and Admin logs: repeated failover warnings that the partner DHCP02 is unreachable.",
+    "change": "Tue: DHCP02 shipped to vendor for motherboard replacement. No failover change recorded.",
+    "net": "DHCP01 reachable from all VLANs; IP helpers on the core switch list both DHCP01 and DHCP02.",
+    "svc": "DHCP Server service running on DHCP01."
+   },
+   "key": [
+    "dhcp",
+    "change"
+   ],
+   "why": "In Communication Interrupted state a failover server only hands out addresses from its own share of the pool, because it can't be sure the partner isn't still leasing. DHCP01 used up its half; the other half stays locked until someone sets Partner Down (or automatic switchover is configured).",
+   "lesson": "If a failover partner will be down for long, put the survivor into Partner Down (or configure the State Switchover Interval). After the MCLT it can then use the whole scope. 'Scope 38% used but clients get 169.254' = check failover state.",
+   "topics": [
+    "DHCP",
+    "Failover"
+   ],
+   "near": {
+    "dhcp_scope_full": "The scope is only 38% used. Why can't DHCP01 hand out the rest?"
+   }
+  },
+  {
+   "id": "ad-0024",
+   "dx": "kcd_misconfig",
+   "from": "Intranet team",
+   "subj": "Intranet 'My documents' page broke after server move",
+   "body": "Since we moved the intranet to WEB06 on Thursday, the 'My documents' page throws access denied for everybody. If I log on to WEB06 myself I can open \\\\files01\\docs fine.",
+   "c": {
+    "adobj": "Get-ADComputer WEB06 -Properties msDS-AllowedToDelegateTo,TrustedForDelegation\nmsDS-AllowedToDelegateTo : {}\nTrustedForDelegation : False\n\n(WEB05, the old server: msDS-AllowedToDelegateTo : {cifs/files01.corp.example, cifs/FILES01})",
+    "events": "FILES01 Security log: Event 4624, Logon Type 3, Account Name: ANONYMOUS LOGON, Source Network Address: 10.0.5.26 (WEB06), followed by access denied on \\docs.",
+    "change": "Thursday: intranet app moved from WEB05 to WEB06. App pool identity: ApplicationPoolIdentity (acts as WEB06$ on the network). Windows Authentication + ASP.NET impersonation enabled.",
+    "kerb": "klist on WEB06 for a user session: ticket for HTTP/intranet.corp.example present, AES256. setspn -X: 0 duplicates.",
+    "shares": "\\\\files01\\docs: Domain Users Modify on their own folders. Unchanged."
+   },
+   "key": [
+    "adobj",
+    "events"
+   ],
+   "why": "The web server impersonates the user and then needs to reach the file server as that user: a second hop. WEB05 was allowed to delegate to cifs/files01, WEB06 wasn't set up, so the hop arrives as ANONYMOUS LOGON and is denied.",
+   "lesson": "Impersonation across a second server needs Kerberos delegation configured on the front-end account (constrained delegation to the exact SPNs, or resource-based delegation on the back end). When you move an app, move its delegation too.",
+   "topics": [
+    "Kerberos",
+    "IIS"
+   ],
+   "near": {
+    "share_perm_restrict": "The share hasn't changed and works for users directly. Who is FILES01 actually seeing?"
+   }
+  },
+  {
+   "id": "ad-0025",
+   "dx": "adminsdholder",
+   "from": "Helpdesk team lead",
+   "subj": "Service desk can't reset one particular user's password",
+   "body": "Our service desk group can reset passwords for everyone in OU=Staff except Tom Reyes. For him we get 'Access is denied'. The infrastructure team can do it.",
+   "c": {
+    "adobj": "Get-ADUser t.reyes -Properties adminCount,MemberOf\nadminCount : 1\nMemberOf   : {CN=Staff-All,...}\nAdvanced Security on the object: 'Include inheritable permissions from this object's parent' unticked; no ACE for Helpdesk-PwReset.",
+    "change": "June: t.reyes added to Account Operators for the migration project. Removed again in August.",
+    "gpresult": "Not relevant: password reset rights come from OU delegation on OU=Staff (Helpdesk-PwReset: Reset password, descendant User objects).",
+    "seclog": "No relevant failures; the reset is refused by the object's ACL.",
+    "repadmin": "Replication healthy."
+   },
+   "key": [
+    "adobj",
+    "change"
+   ],
+   "why": "While Tom was in a protected group (Account Operators), SDProp stamped the AdminSDHolder ACL on his account, disabled inheritance and set adminCount=1. Removing him from the group doesn't undo that, so the OU's delegated reset permission never reaches his object.",
+   "lesson": "Members (past or present) of protected groups keep adminCount=1 and the AdminSDHolder ACL. After removing someone, clear adminCount and re-enable inheritance on the object, or the delegated rights won't apply.",
+   "topics": [
+    "Active Directory",
+    "Delegation"
+   ],
+   "near": {
+    "group_token_stale": "This is about rights on Tom's object, not the helpdesk's token. Look at his object's security."
+   }
+  },
+  {
+   "id": "ad-0026",
+   "dx": "enc_type_mismatch",
+   "from": "Backup operator (night shift)",
+   "subj": "Nightly backups fail after Saturday's hardening",
+   "body": "The backup service on BKP01 runs as CORP\\svc-backup. Since the security change on Saturday every job fails with a logon failure when it connects to the file servers. Nobody touched the backup software.",
+   "c": {
+    "events": "DC01 System log: Event 14, KDC: While processing an AS request for target service krbtgt, the account svc-backup did not have a suitable key for generating a Kerberos ticket (the missing key has an ID of 1). The requested etypes : 18 17. The accounts available etypes : 23 -133 -128 3 1.",
+    "adobj": "Get-ADUser svc-backup -Properties PasswordLastSet,msDS-SupportedEncryptionTypes\nEnabled : True\nLockedOut : False\nPasswordLastSet : 3/14/2007 10:12:44 AM\nmsDS-SupportedEncryptionTypes : (not set)",
+    "change": "Saturday: GPO 'DC Hardening' set 'Network security: Configure encryption types allowed for Kerberos' = AES128_HMAC_SHA1, AES256_HMAC_SHA1 (RC4 removed).",
+    "seclog": "4768 for svc-backup: Result Code 0xE (KDC_ERR_ETYPE_NOTSUPP). No lockout.",
+    "kerb": "setspn -X: found 0 group of duplicate SPNs."
+   },
+   "key": [
+    "events",
+    "adobj"
+   ],
+   "why": "svc-backup's password was last set in 2007, before the domain could store AES keys, so the account only has RC4/DES keys (etype 23). Once the DCs stopped allowing RC4, the KDC had no usable key for it (event 14, 0xE).",
+   "lesson": "Before disabling RC4, find accounts whose password predates the move to 2008+ domain functional level (or that are pinned to RC4) and reset their passwords so AES keys are created. KDC event 14/16 and 0xE name them.",
+   "topics": [
+    "Kerberos",
+    "Hardening"
+   ],
+   "near": {
+    "password_expired": "Password age isn't enforced on this account and the error is 0xE, not 0x17. What can the account's keys do?"
+   }
+  },
+  {
+   "id": "ad-0027",
+   "dx": "sysvol_frs_wrap",
+   "from": "Domain admin",
+   "subj": "GPO edits only take effect at head office",
+   "body": "Changes I make to GPOs show up on clients near DC01, but users at the warehouse (logon server WH-DC01) still get the old settings weeks later. This domain is old; we've upgraded DCs in place for years.",
+   "c": {
+    "events": "WH-DC01 File Replication Service log: Event 13568, NtFrs: The File Replication Service has detected that the replica set \"DOMAIN SYSTEM VOLUME (SYSVOL SHARE)\" is in JRNL_WRAP_ERROR.",
+    "change": "dfsrmig /getglobalstate -> Current DFSR global state: 'Start' (DFSR migration has not yet initialized).",
+    "dcdiag": "WH-DC01 failed test FrsEvent: There are warning or error events within the last 24 hours after the SYSVOL has been shared. Failing SYSVOL replication problems may cause Group Policy problems.",
+    "repadmin": "repadmin /replsummary: 0 fails. AD replication healthy.",
+    "gpresult": "Warehouse PC: Group Policy was applied from WH-DC01. GPO 'Desktop Settings' version in AD: 42, in SYSVOL on WH-DC01: 37."
+   },
+   "key": [
+    "events",
+    "change"
+   ],
+   "why": "SYSVOL is still replicated by the old FRS engine, and FRS on WH-DC01 lost track of the NTFS change journal (journal wrap). It stopped replicating SYSVOL, so GPO files there are stale even though the AD side of the GPOs replicated.",
+   "lesson": "13568 = FRS journal wrap: SYSVOL needs a non-authoritative restore (D2). Then migrate SYSVOL to DFSR with dfsrmig: FRS is deprecated and blocks newer DCs.",
+   "topics": [
+    "SYSVOL",
+    "FRS"
+   ],
+   "near": {
+    "sysvol_dfsr_dirty": "This domain never migrated to DFSR: the error comes from NtFrs."
+   }
+  },
+  {
+   "id": "ad-0028",
+   "dx": "secure_channel_broken",
+   "from": "Reception manager",
+   "subj": "Reception PC won't let anyone sign in",
+   "body": "IT restored the reception PC from last month's image after it got infected. Now every account fails with a message about the workstation and the primary domain. The local admin account works.",
+   "c": {
+    "events": "RECEP-01 System log: Event 3210, NETLOGON: This computer could not authenticate with \\\\DC01.corp.example, a Windows domain controller for domain CORP, and therefore this computer might deny logon requests. This inability to authenticate might be caused by another computer on the same network using the same name or the password for this computer account is not recognized.",
+    "nltest": "PS> Test-ComputerSecureChannel -Verbose\nVERBOSE: The secure channel between the local computer and the domain corp.example is broken.\nFalse",
+    "adobj": "Get-ADComputer RECEP-01 -Properties PasswordLastSet -> 11/20/2026 08:31 (the restored image was taken 10/30/2026).",
+    "dns": "RECEP-01 resolves DC01/DC02 and SRV records correctly.",
+    "net": "RECEP-01 reaches DC01 on 88, 389, 445."
+   },
+   "key": [
+    "events",
+    "adobj"
+   ],
+   "why": "The computer changed its machine password in AD on 20 Nov. The image from 30 Oct holds the older password, so the PC and the domain no longer agree and the DCs refuse its secure channel.",
+   "lesson": "Restoring a domain member from an old image (or reverting a VM snapshot) can break its secure channel. Fix with 'Test-ComputerSecureChannel -Repair' or 'Reset-ComputerMachinePassword' using a domain account, no need to rejoin.",
+   "topics": [
+    "Active Directory",
+    "Workstations"
+   ],
+   "near": {
+    "srv_missing": "The PC finds its DCs fine. The DCs reject the computer's own credentials."
+   }
+  },
+  {
+   "id": "ad-0029",
+   "dx": "template_perms",
+   "from": "Wireless engineer",
+   "subj": "Sales laptops never get the new Wi-Fi certificate",
+   "body": "We switched corporate Wi-Fi to EAP-TLS. IT laptops got their machine certificate automatically, the Sales laptops never did, so they can only use the guest network.",
+   "c": {
+    "events": "LT-S114 Application log: CertificateServicesClient-AutoEnrollment: Automatic certificate enrollment for local system failed to enroll for one Corp-Wifi-Computer certificate (0x80094012). The permissions on the certificate template do not allow the current user to enroll for this type of certificate.",
+    "pki": "certtmpl.msc > Corp-Wifi-Computer > Security:\n  Domain Admins: Read, Write, Enroll\n  IT-Laptops: Read, Enroll, Autoenroll\n  Sales-Laptops: Read\nCA: Corp-Wifi-Computer listed under Certificate Templates (issued).",
+    "gpresult": "LT-S114 computer: 'PKI - Autoenrollment' applied (Certificate Services Client - Auto-Enrollment: Enabled).",
+    "adobj": "LT-S114 member of Sales-Laptops.",
+    "net": "LT-S114 reaches the CA on 135 and RPC dynamic range."
+   },
+   "key": [
+    "events",
+    "pki"
+   ],
+   "why": "Sales-Laptops can read the template but has no Enroll/Autoenroll permission, so the CA (and the client) refuse it (0x80094012). The autoenrollment policy and template publication are fine.",
+   "lesson": "Autoenrollment needs Read + Enroll + Autoenroll on the template for the computer (or a group it's in, with a fresh token after adding it). 0x80094012 = template permissions.",
+   "topics": [
+    "PKI",
+    "Wi-Fi"
+   ],
+   "near": {
+    "template_not_published": "The template is issued on the CA. The error says the requester isn't allowed."
+   }
+  },
+  {
+   "id": "ad-0030",
+   "dx": "stale_dns_record",
+   "from": "Helpdesk agent",
+   "subj": "Remote support tool connects me to a stranger's PC",
+   "body": "Twice this week I typed LT-0442 in our remote support tool and ended up on someone else's desktop in Sales. Embarrassing. The user I wanted works from home most days.",
+   "c": {
+    "dns": "nslookup LT-0442 -> 10.20.21.87\nDNS Manager, corp.example: LT-0442 A 10.20.21.87 (timestamp 6/2/2026); LT-0519 A 10.20.21.87 (timestamp 11/30/2026).\nZone Aging/Scavenging: off. Server scavenging: disabled.",
+    "dhcp": "Lease 10.20.21.87 -> LT-0519.corp.example (expires in 7 days). LT-0442 not in any office scope.",
+    "ask": "\"LT-0442 is on VPN at home, it gets a 172.16.40.x address from the VPN pool.\"",
+    "net": "ping -a 10.20.21.87 -> answers; NetBIOS name LT-0519.",
+    "adobj": "LT-0442 and LT-0519 both enabled, in OU=Laptops."
+   },
+   "key": [
+    "dns",
+    "dhcp"
+   ],
+   "why": "LT-0442's old A record from June was never removed because aging/scavenging is off. Its old address was later leased to LT-0519, so the name now points at the wrong laptop.",
+   "lesson": "With DHCP clients, enable DNS aging and scavenging (on the zone AND a server) so dead records age out. Two names on one IP with very different timestamps = stale record.",
+   "topics": [
+    "DNS",
+    "DHCP"
+   ],
+   "near": {
+    "scavenging_aggressive": "The opposite problem: nothing is being cleaned up at all."
+   }
+  },
+  {
+   "id": "ad-0031",
+   "dx": "cluster_quorum",
+   "from": "Monitoring (on-call page)",
+   "subj": "FS-CL01 file cluster offline since 02:10",
+   "body": "PAGE: role FS-CL01-FS offline. Both nodes in cluster FS-CL01 report cluster service stopped. Node2 crashed during patching around 02:05; node1 was healthy and should have kept the file service online.",
+   "c": {
+    "events": "FS-NODE1 System log:\n01:58 Event 1069, FailoverClustering: Cluster resource 'File Share Witness' of type 'File Share Witness' in clustered role 'Cluster Group' failed.\n02:10 Event 1135: Cluster node 'FS-NODE2' was removed from the active failover cluster membership.\n02:10 Event 1177: The Cluster service is shutting down because quorum was lost.",
+    "svc": "Get-ClusterQuorum -> QuorumResource: File Share Witness (\\\\NAS-OLD\\fsw-fscl01). Cluster service on FS-NODE1: stopped.",
+    "change": "Last week: NAS-OLD retired, its shares moved to NAS02. Witness not updated.",
+    "net": "Test-NetConnection NAS-OLD -Port 445 -> name does not resolve. FS-NODE1 <-> FS-NODE2 networks fine before the crash.",
+    "dns": "NAS-OLD A record removed on retirement."
+   },
+   "key": [
+    "events",
+    "svc",
+    "change"
+   ],
+   "why": "In a two-node cluster the witness is the tie-breaker. It pointed at a share on the retired NAS, so it was already gone when node2 crashed unexpectedly. Node1 alone could not hold a majority, lost quorum (1177) and stopped the cluster service, taking the shares down.",
+   "lesson": "Two-node clusters need a working witness (file share, disk or cloud). Check 'Get-ClusterQuorum' when you retire storage, and alert on witness failures (1069) before a node failure turns them into an outage.",
+   "topics": [
+    "Failover clustering"
+   ],
+   "near": {
+    "cluster_heartbeat": "Node2 being removed is expected: it crashed. Why didn't node1 carry on alone?"
+   }
+  },
+  {
+   "id": "ad-0032",
+   "dx": "stale_creds_lockout",
+   "from": "Ji-ho, Server admin",
+   "subj": "My admin account gets disabled-looking every half hour",
+   "body": "Since last week my admin account a-jkim stops working roughly every 30 minutes and I have to ask a colleague to unlock it. I changed its password last Tuesday when it was due. No one else has the password.",
+   "c": {
+    "seclog": {
+     "table": {
+      "columns": [
+       "Time (PDC)",
+       "Event",
+       "Account",
+       "Caller Computer Name"
+      ],
+      "rows": [
+       [
+        "10:01:12",
+        "4740 Account locked out",
+        "a-jkim",
+        "JUMP02"
+       ],
+       [
+        "10:33:40",
+        "4740 Account locked out",
+        "a-jkim",
+        "JUMP02"
+       ],
+       [
+        "11:05:02",
+        "4740 Account locked out",
+        "a-jkim",
+        "JUMP02"
+       ]
+      ]
+     },
+     "note": "4771 failures before each, failure code 0x18, client address 10.0.2.32 (JUMP02)."
+    },
+    "svc": "quser /server:JUMP02\n USERNAME   SESSIONNAME  ID  STATE  IDLE TIME  LOGON TIME\n a-jkim                    3  Disc   8+04:11    11/24/2026 08:12\nThe session has two mapped drives and a scheduled task running as a-jkim every 30 min.",
+    "ask": "\"JUMP02? I haven't used that one since the new jump host came in.\"",
+    "adobj": "a-jkim: LockedOut True, pwdLastSet last Tuesday.",
+    "net": "JUMP02 = 10.0.2.32."
+   },
+   "key": [
+    "seclog",
+    "svc"
+   ],
+   "why": "A disconnected RDP session and a scheduled task on JUMP02 still use a-jkim's old password and retry every half hour, tripping the lockout threshold. 4740 names JUMP02 as the source.",
+   "lesson": "Admin accounts lock out from forgotten places: disconnected RDP sessions, scheduled tasks, services, mapped drives. Follow the Caller Computer Name in 4740, log off stale sessions and set disconnected-session time limits on jump hosts.",
+   "topics": [
+    "Accounts",
+    "Lockouts"
+   ],
+   "near": {
+    "bruteforce_lockout": "The failures all come from one internal server on a fixed schedule, using the user's previous password."
+   }
+  },
+  {
+   "id": "ad-0033",
+   "dx": "rds_license_grace",
+   "from": "Operations manager",
+   "subj": "Nobody can connect to the published desktop this morning",
+   "body": "The published desktop on RDSH01/RDSH02 refuses everyone since about 7:00. It was set up in August for the warehouse project and has worked every day until now.",
+   "c": {
+    "ask": "\"The error says: The remote session was disconnected because there are no Remote Desktop License Servers available to provide a license.\"",
+    "svc": "RD Licensing Diagnoser on RDSH01: Licensing mode: Not configured. License server: (none specified). 'The grace period for the Remote Desktop Session Host server has expired.'",
+    "change": "RDSH01/02 built 8 Aug 2026 (120 days ago). CAL purchase request still with procurement. No license server role installed anywhere.",
+    "net": "RDSH01/02 reachable on 3389 from all clients.",
+    "adobj": "Users in Warehouse-RDS group, accounts healthy."
+   },
+   "key": [
+    "svc",
+    "change"
+   ],
+   "why": "A Session Host without a configured license server runs on a 120-day grace period. The farm was built on 8 August, so the grace period ran out today and every new connection is refused.",
+   "lesson": "RDS needs a license server with CALs and the licensing mode/server configured on each Session Host. The 120-day grace period is a deadline, not a free tier: run the Licensing Diagnoser when you build a farm.",
+   "topics": [
+    "RDS",
+    "Licensing"
+   ],
+   "near": {
+    "rds_lic_mode": "There's no mode or server configured at all; the issue is what happens after 120 days without one."
+   }
+  },
+  {
+   "id": "ad-0034",
+   "dx": "pdc_time_source",
+   "from": "SOC analyst",
+   "subj": "Windows events 7 minutes ahead of everything else",
+   "body": "SIEM correlation is off: every Windows server and PC stamps events about 7 minutes later than the firewalls and Linux boxes. Also since Monday the MFA codes for the VPN portal are being rejected for a lot of people.",
+   "c": {
+    "svc": "DC01 (PDC emulator): w32tm /query /source -> VM IC Time Synchronization Provider\nw32tm /query /status -> Stratum: 2, Source: VM IC Time Synchronization Provider\nOther DCs and members: Source: DC01.corp.example (NT5DS).",
+    "change": "Monday: DC01 live-migrated to the new Hyper-V cluster HV-B. Integration Services > Time synchronization enabled on the VM.",
+    "ask": "Virtualization team: \"HV-B hosts are about 7 minutes fast, they haven't got their NTP config yet.\"",
+    "net": "From DC01: w32tm /stripchart /computer:ntp1.isp.example /samples:3 -> offsets around -431s.",
+    "kerb": "Kerberos inside the domain works: all machines agree with DC01, so no skew errors."
+   },
+   "key": [
+    "svc",
+    "change"
+   ],
+   "why": "The PDC emulator is the root of domain time. On the new host it takes its time from Hyper-V integration services, and those hosts are 7 minutes fast, so the whole domain followed. Kerberos is happy (everyone is equally wrong), but anything compared with real time, like TOTP codes and log correlation, breaks.",
+   "lesson": "Configure the PDC emulator (only) to sync from reliable external NTP and disable the hypervisor's time-sync for it. Every other domain member follows the domain hierarchy. Check with 'w32tm /query /source'.",
+   "topics": [
+    "Time sync",
+    "Hyper-V"
+   ],
+   "near": {
+    "client_time_skew": "It's not one machine: every domain machine agrees with each other and is wrong together."
+   }
+  },
+  {
+   "id": "ad-0035",
+   "dx": "svc_logon_right",
+   "from": "Data engineering",
+   "subj": "DataSync service won't start on ETL01 since Sunday",
+   "body": "ETL01 rebooted for patching on Sunday and the DataSync service hasn't started since. Its account password hasn't changed and I can log on interactively with it fine.",
+   "c": {
+    "events": "ETL01 System log:\nEvent 7041, Service Control Manager: The DataSync service was unable to log on as CORP\\svc-datasync with the currently configured password due to the following error: Logon failure: the user has not been granted the requested logon type at this computer.\nEvent 7000: The DataSync service failed to start due to the following error: The service did not start due to a logon failure.",
+    "gpresult": "Computer RSoP: User Rights Assignment > Log on as a service: NT SERVICE\\ALL SERVICES, CORP\\svc-backup (winning GPO: 'Server Hardening v3', linked Friday).",
+    "adobj": "svc-datasync: Enabled, LockedOut False, PasswordLastSet 3/2/2025.",
+    "change": "Friday: 'Server Hardening v3' linked to OU=Servers (CIS-based user rights).",
+    "seclog": "No bad-password failures for svc-datasync."
+   },
+   "key": [
+    "events",
+    "gpresult"
+   ],
+   "why": "The new hardening GPO defines 'Log on as a service' and only lists a couple of accounts, which replaces the local list. svc-datasync lost the right, so the service can't log on (7041) even though its password is fine.",
+   "lesson": "User Rights Assignment set by GPO replaces, not adds to, the local list. When hardening rights like 'Log on as a service', include every service account first. 7041 = logon type not granted; 7038/bad password = credential problem.",
+   "topics": [
+    "Services",
+    "Group Policy"
+   ],
+   "near": {
+    "svc_acct_password": "Password is unchanged and works. The error names a logon type, not a bad password."
+   }
+  },
+  {
+   "id": "ad-0036",
+   "dx": "gpo_link_order",
+   "from": "CFO",
+   "subj": "My screen locks after 3 minutes, policy says 10",
+   "body": "Our IT policy says screens lock after 10 minutes. Mine locks after 3, in the middle of calls, and it's driving me mad. My assistant's PC is fine.",
+   "c": {
+    "gpresult": "gpresult /h on EXEC-LT01, Computer > Security Options:\n  Interactive logon: Machine inactivity limit = 180 seconds   Winning GPO: Exec Laptops - Security\nAlso set in: Corp Baseline (600 seconds, linked at domain).\nGPMC OU=Exec: link order 1 = 'Exec Laptops - Security'.",
+    "change": "Last week: security team imported a CIS benchmark into 'Exec Laptops - Security' for the executive laptops.",
+    "adobj": "EXEC-LT01 in OU=Exec,OU=Laptops. Assistant's PC in OU=Laptops.",
+    "events": "Group Policy processed successfully on EXEC-LT01.",
+    "ask": "\"It started early last week.\""
+   },
+   "key": [
+    "gpresult",
+    "change"
+   ],
+   "why": "Two GPOs set the same setting. The OU-linked 'Exec Laptops - Security' is processed after the domain-linked baseline, so its 180 seconds wins over 600. Nothing is broken; precedence is doing what it should.",
+   "lesson": "When GPOs conflict, the one processed last wins: Local, Site, Domain, OU (closest OU last), and within one container link order 1 has highest precedence. gpresult /h shows the 'Winning GPO' per setting.",
+   "topics": [
+    "Group Policy"
+   ],
+   "near": {
+    "gpo_enforced": "No GPO is Enforced here: normal LSDOU precedence picks the winner."
+   }
+  },
+  {
+   "id": "ad-0037",
+   "dx": "dfsr_conflict",
+   "from": "Gemma, Finance",
+   "subj": "My morning's work on budget.xlsx vanished",
+   "body": "I spent all morning on budget.xlsx in the Finance folder. After lunch my changes were gone. My colleague in Leeds says she was changing it too, but we both had it open without any 'file in use' warning.",
+   "c": {
+    "events": "FILES-LDS DFS Replication log: Event 4412: The DFS Replication service detected that a file was changed on multiple servers. A conflict resolution algorithm was used to determine the winning file. The losing file was moved to the Conflict and Deleted folder.\n  Original File Path: D:\\Finance\\budget.xlsx\n  Replicated Folder Name: Finance\n  Partner: FILES-LON",
+    "shares": "\\\\corp.example\\dept\\finance has two enabled folder targets: \\\\FILES-LON\\finance and \\\\FILES-LDS\\finance. Referral ordering: lowest cost. London users -> FILES-LON, Leeds users -> FILES-LDS. DFSR backlog: 0.",
+    "ask": "\"I'm in London. I saved about 12:10, she saved about 12:40.\"",
+    "net": "WAN between London and Leeds healthy.",
+    "adobj": "Both users in Finance-Staff with Modify."
+   },
+   "key": [
+    "events",
+    "shares"
+   ],
+   "why": "Both offices edited their own replica of the same file. DFSR has no cross-server file locking, so when both changes replicated, last writer won and Gemma's version was moved to ConflictAndDeleted (4412).",
+   "lesson": "DFSR is multi-master without distributed locks: for files edited at several sites, refer everyone to one active target (others disabled/standby) or use a collaboration platform. Lost edits can be recovered from ConflictAndDeleted.",
+   "topics": [
+    "DFSR"
+   ],
+   "near": {
+    "dfsr_staging": "Replication is fast and the backlog is 0. The problem is that both copies changed."
+   }
+  },
+  {
+   "id": "ad-0038",
+   "dx": "iis_pool_identity",
+   "from": "Timesheet users (via Helpdesk)",
+   "subj": "Timesheet site shows 503 Service Unavailable",
+   "body": "Since this morning the timesheet site just says 'Service Unavailable, HTTP Error 503. The service is unavailable.' It's Friday, everyone needs to submit hours.",
+   "c": {
+    "events": "WEB03 System log:\nEvent 5021, WAS: The identity of application pool Timesheets is invalid. The user name or password that is specified for the identity may be incorrect, or the user may not have batch logon rights.\nEvent 5059, WAS: Application pool Timesheets has been disabled. Windows Process Activation Service (WAS) encountered a failure when it started a worker process to serve the application pool.",
+    "adobj": "Get-ADUser svc-timesheet -Properties PasswordLastSet,LockedOut\nPasswordLastSet : 12/5/2026 22:00:03 (rotated by the PAM vault's 90-day policy)\nLockedOut : False",
+    "svc": "IIS Manager > Application Pools: Timesheets: Stopped. Identity: CORP\\svc-timesheet. Other pools started.",
+    "seclog": "4625 for svc-timesheet from WEB03, Status 0xC000006D, Sub Status 0xC000006A (bad password).",
+    "change": "No IIS or app changes this week."
+   },
+   "key": [
+    "events",
+    "adobj"
+   ],
+   "why": "The PAM vault rotated svc-timesheet's password last night, but IIS still has the old one stored for the app pool. The worker process can't log on, WAS disables the pool after repeated failures, and http.sys answers 503.",
+   "lesson": "503 from IIS with the pool stopped = check WAS events 5021/5059. If an account's password is rotated, every place it's stored (app pools, services, tasks) must be updated, or use a gMSA so Windows rotates it for you.",
+   "topics": [
+    "IIS"
+   ],
+   "accept": [
+    "svc_acct_password"
+   ]
+  },
+  {
+   "id": "ad-0039",
+   "dx": "smb_signing",
+   "from": "Media team lead",
+   "subj": "New laptops can't open the media storage box",
+   "body": "The laptops we rolled out this month can't open \\\\nas02\\media: 'Windows cannot access', error 0x80004005. The older PCs on the next desk open it without problems.",
+   "c": {
+    "svc": "New laptop (Windows 11 24H2): Get-SmbClientConfiguration | fl RequireSecuritySignature -> True\nOld PC (Windows 10 22H2): RequireSecuritySignature -> False",
+    "shares": "nas02 admin page: SMB protocols: SMB2, SMB3. SMB signing: Disabled (no option in firmware 4.1). Share 'media': read/write for group media.",
+    "ask": "\"Same user account on both machines. Mapping by IP gives the same error.\"",
+    "net": "Test-NetConnection nas02 -Port 445 from a new laptop -> True.",
+    "adobj": "User in Media-Team; account healthy."
+   },
+   "key": [
+    "svc",
+    "shares"
+   ],
+   "why": "Windows 11 24H2 requires SMB signing on outbound connections by default. The NAS can't sign, so the session is refused. Older Windows 10 PCs don't require signing, which is why they still work. SMB2/3 is available, so it isn't an SMB1 problem.",
+   "lesson": "Newer Windows defaults (24H2, Server 2025) require SMB signing. Fix the NAS (firmware that supports signing) rather than turning the requirement off. Compare Get-SmbClientConfiguration on a working and failing client.",
+   "topics": [
+    "SMB",
+    "Windows 11"
+   ],
+   "near": {
+    "smb1_only": "The NAS speaks SMB2 and SMB3. Look at what the new client insists on."
+   }
+  },
+  {
+   "id": "ad-0040",
+   "dx": "wsus_retired_server",
+   "from": "Compliance report (automated)",
+   "subj": "40 legacy servers missing from patch compliance",
+   "body": "Monthly compliance run: 40 servers in OU=Legacy Servers have not checked in with the update server for 47 days. All other servers checked in within 24 hours.",
+   "c": {
+    "gpresult": "gpresult /r on LEG-APP07 (computer): Applied GPOs: 'Servers - Windows Update (2019)', Default Domain Policy.\nRSoP: Specify intranet Microsoft update service location: http://wsus01.corp.example:8530 (source: Servers - Windows Update (2019)).",
+    "change": "October: WSUS01 retired, WSUS02 built. GPO 'Servers - Windows Update' (linked at OU=Servers) updated to http://wsus02.corp.example:8530. OU=Legacy Servers has its own older GPO.",
+    "events": "LEG-APP07 Get-WindowsUpdateLog: ... SOAP Client: Send request failed, hr:0x80072EE7 ... OnlineSync failed, hr = 0x80072EE7",
+    "net": "Test-NetConnection wsus01.corp.example -Port 8530 -> WARNING: Name resolution of wsus01.corp.example failed",
+    "svc": "Windows Update service running on LEG-APP07."
+   },
+   "key": [
+    "gpresult",
+    "change"
+   ],
+   "why": "The legacy OU has its own Windows Update GPO, which still points to the retired WSUS01. When the main GPO was updated, this one was missed, so those servers try a name that no longer exists (0x80072EE7 = name not resolved).",
+   "lesson": "When you move WSUS, find every GPO that sets WUServer (search GPO reports for 'intranet Microsoft update service') and check RSoP on a sample machine from each OU, not just the main GPO.",
+   "topics": [
+    "WSUS",
+    "Group Policy"
+   ],
+   "near": {
+    "wsus_not_approved": "They never got as far as asking which updates are approved: look at which server they call."
+   }
+  },
+  {
+   "id": "ad-0041",
+   "dx": "autoenroll_off",
+   "from": "Messaging admin",
+   "subj": "Nobody has the email-signing certificate two weeks after go-live",
+   "body": "We built the 'Corp-User-Sign' template and gave Domain Users the usual permissions on it. Two weeks on, nobody has one unless they request it by hand in certmgr.msc, which works first time.",
+   "c": {
+    "gpresult": "gpresult /h (user j.okafor): User Configuration > Windows Settings > Security Settings > Public Key Policies: no 'Certificate Services Client - Auto-Enrollment' setting from any GPO.\nComputer side: 'PKI - Computers' GPO sets Auto-Enrollment: Enabled (computer certificates only).",
+    "pki": "certtmpl.msc > Corp-User-Sign > Security: Domain Users Read, Enroll, Autoenroll. CA: template listed under Certificate Templates (issued). pkiview: all OK.",
+    "ask": "\"Manual request: certmgr.msc > Personal > Request New Certificate > Corp-User-Sign. Enrolled straight away.\"",
+    "events": "No CertificateServicesClient-AutoEnrollment errors in users' Application logs: it never tries for user certificates.",
+    "adobj": "Test users in Domain Users, mailbox attribute 'mail' populated."
+   },
+   "key": [
+    "gpresult",
+    "ask"
+   ],
+   "why": "The template and CA are fine (manual enrollment works), but no GPO enables user autoenrollment. Only the computer-side policy is set, so user sessions never try to enroll.",
+   "lesson": "Autoenrollment needs three things: template permissions (Read+Enroll+Autoenroll), the template issued on a CA, and the 'Certificate Services Client - Auto-Enrollment' policy enabled for the right side (User vs Computer). If manual enrollment works, check the policy.",
+   "topics": [
+    "PKI",
+    "Group Policy"
+   ],
+   "near": {
+    "template_perms": "Manual enrollment works, so the user may enroll. What makes it happen automatically?"
+   }
+  },
+  {
+   "id": "ad-0042",
+   "dx": "share_perm_restrict",
+   "from": "Project lead, Facilities",
+   "subj": "Can open files on the new project share but can't save",
+   "body": "IT set up \\\\files03\\capex for our capital projects on Tuesday. Everyone in the team can open the spreadsheets but saving fails with 'You need permission to perform this action'.",
+   "c": {
+    "shares": "Share 'capex' permissions: Everyone: Read.\nNTFS D:\\Capex: CORP\\Capex-Team: Modify; Administrators: Full control.\nEffective Access (Advanced Security) for a team member, over the network: Read.",
+    "change": "Tuesday: share created with the Create a Shared Folder Wizard, option 'All users have read-only access' left as default.",
+    "adobj": "Team members are in Capex-Team.",
+    "ask": "\"Working on FILES03 by RDP, the infrastructure admin can save in D:\\Capex fine.\"",
+    "events": "No errors on FILES03."
+   },
+   "key": [
+    "shares",
+    "change"
+   ],
+   "why": "Over the network, the effective permission is the more restrictive of share and NTFS. NTFS grants Modify but the share only grants Read, so network users can't write. Locally on the server only NTFS applies, which is why it works there.",
+   "lesson": "Share permissions and NTFS permissions are combined: the most restrictive wins. Common practice: share = Everyone/Authenticated Users Full or Change, manage real access with NTFS. Use 'Effective Access' to check.",
+   "topics": [
+    "File services",
+    "Permissions"
+   ],
+   "near": {
+    "ntfs_inherit_broken": "NTFS grants Modify. Something else is cutting it down over the network."
+   }
+  },
+  {
+   "id": "ad-0043",
+   "dx": "ldap_signing",
+   "from": "Facilities",
+   "subj": "Copiers can't search the address book anymore",
+   "body": "None of the copiers on any floor can search for colleagues' email addresses since Wednesday. Scan-to-email to a typed address still works.",
+   "c": {
+    "ask": "Copier LDAP settings: server dc01.corp.example, port 389, authentication: Simple, SSL/TLS: Off. Test button: 'LDAP error: Strong(er) authentication required'.",
+    "change": "Wednesday: Default Domain Controllers Policy > 'Domain controller: LDAP server signing requirements' changed from None to Require signing (audit finding).",
+    "events": "DC01 Directory Service log, the weeks before: Event 2887: During the previous 24 hour period, some clients attempted to perform LDAP binds that were either: (1) A SASL (Negotiate, Kerberos, NTLM, or Digest) LDAP bind that did not request signing, or (2) A LDAP simple bind that was performed on a clear text (non-SSL/TLS-encrypted) connection. Number of simple binds performed without SSL/TLS: 1840.",
+    "net": "Copiers reach dc01 on TCP 389 and 636.",
+    "adobj": "svc-copier-ldap: Enabled, not locked, password valid."
+   },
+   "key": [
+    "ask",
+    "change"
+   ],
+   "why": "Once DCs require LDAP signing, clear-text simple binds on port 389 are rejected with 'stronger authentication required'. The copiers bind exactly that way. Event 2887 had been warning about these binds for weeks.",
+   "lesson": "Before enforcing LDAP signing, turn on LDAP interface diagnostics and use events 2887/2889 to find clients doing unsigned or clear-text binds. Move them to LDAPS (636) or StartTLS first.",
+   "topics": [
+    "LDAP",
+    "Hardening"
+   ],
+   "near": {
+    "service_cert_expired": "The copiers don't use TLS at all yet. What did the DCs start insisting on?"
+   }
+  },
+  {
+   "id": "ad-0044",
+   "dx": "dfs_target_offline",
+   "from": "Sales coordinator",
+   "subj": "S:\\Sales gives an error, Marketing and HR folders open fine",
+   "body": "Since Tuesday the Sales folder on S: (\\\\corp.example\\shared) just errors with 'Windows cannot access'. The Marketing and HR folders on the same drive open fine.",
+   "c": {
+    "shares": "DFS Management > \\\\corp.example\\shared:\n  \\Marketing -> \\\\FILES01\\marketing (online)\n  \\HR        -> \\\\FILES01\\hr (online)\n  \\Sales     -> \\\\FILES-OLD\\sales (only target)\ndfsutil cache referral on a client: \\corp.example\\shared\\Sales -> \\FILES-OLD\\sales [ACTIVE]",
+    "change": "Monday: data migration from FILES-OLD to FILES01 finished; FILES-OLD shut down. Migration checklist: 'update DFS folder targets' ticked for Marketing and HR.",
+    "net": "Test-NetConnection FILES-OLD -Port 445 -> TcpTestSucceeded: False (host down). FILES01 445 -> True.",
+    "adobj": "Users in Sales-Staff, unchanged.",
+    "ask": "\"Full message: Windows cannot access \\\\corp.example\\shared\\Sales. Error code 0x80070035, The network path was not found.\""
+   },
+   "key": [
+    "shares",
+    "change"
+   ],
+   "why": "The namespace's Sales folder still refers clients to FILES-OLD, which was switched off after the migration. The data is on FILES01, but nobody added it as a target.",
+   "lesson": "Before retiring a file server behind DFS-N, add the new folder target, disable the old one and wait out referral cache times (default 300s namespace / 1800s folder). 'dfsutil cache referral' shows where a client is being sent.",
+   "topics": [
+    "DFS"
+   ],
+   "near": {
+    "share_perm_restrict": "This isn't access denied: the client can't reach the server it's referred to at all."
+   }
+  },
+  {
+   "id": "ad-0045",
+   "dx": "group_token_stale",
+   "from": "Li, Marketing",
+   "subj": "Still access denied after you added me to the group",
+   "body": "IT added me to Marketing-Edit an hour ago, but I still can't save to \\\\files01\\marketing. My teammate, in that group for ages, can. I've closed and reopened Explorer twice.",
+   "c": {
+    "adobj": "Get-ADUser l.chen -Properties MemberOf -> includes CN=Marketing-Edit (added 10:02 on DC01).",
+    "ask": "\"whoami /groups on my PC doesn't list Marketing-Edit. I logged on at 08:15 and haven't logged off.\"",
+    "shares": "marketing share: Everyone Change. NTFS: Marketing-Edit Modify, Marketing-Read Read & execute. Li is also in Marketing-Read.",
+    "repadmin": "Change replicated to all DCs within 1 minute.",
+    "seclog": "No failures for l.chen."
+   },
+   "key": [
+    "ask",
+    "adobj"
+   ],
+   "why": "Group membership is read into the user's logon token and Kerberos ticket when they sign in. Li has had the same session since 08:15, so the file server still sees only Marketing-Read. The change itself is fine and replicated.",
+   "lesson": "New group membership takes effect at the next logon (or after purging Kerberos tickets with 'klist purge' for network access). 'whoami /groups' shows what the current token really contains.",
+   "topics": [
+    "Active Directory",
+    "File services"
+   ],
+   "near": {
+    "share_perm_restrict": "Her teammate can write through the same share: the share allows it. What does her token contain?"
    }
   }
  ]

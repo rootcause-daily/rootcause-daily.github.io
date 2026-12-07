@@ -149,3 +149,12 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - /boot-full apt output intentionally partial ("... No space left on device").
 - Assumes sshd INFO logging shows "maximum authentication attempts exceeded".
 - hosts-file cases set on Debian/Ubuntu (`hosts: files dns`; RHEL's myhostname would resolve own name anyway).
+
+## Windows Server & AD (founder turn 2: 30 tickets)
+- KDC event 14 wording and etype list from memory (enc_type_mismatch); DHCP event 1020 text from memory.
+- dhcp_failover_state warnings described generally (no event ID).
+- selective_auth: 4625 status 0xC0000413 placed in the file server's Security log (exact logging location may differ).
+- smb_signing: 24H2 signing-required default correct; client error given generically as 0x80004005.
+- cluster_quorum: relies on dead witness + node2 crash; with dynamic quorum survival depends on vote holder.
+- wsus_retired_server: 0x80072EE7 correct; WindowsUpdate.log lines illustrative.
+- ldap_signing: event 2887 text shortened. iis_pool_identity also accepts svc_acct_password.
