@@ -1,0 +1,467 @@
+{
+ "pack": "winserver",
+ "cases": [
+  {
+   "dx": "sysvol_dfsr_maxoffline",
+   "from": "Paula, Porto office IT",
+   "subj": "Porto PCs still show last summer's logon banner",
+   "body": "Users in Porto (logon server PRT-DC01) see the old legal banner and none of the GPOs created since September. Head office is fine. PRT-DC01 had some problems in the autumn that a colleague 'parked'.",
+   "c": {
+    "events": "PRT-DC01 DFS Replication log: Event 4012: The DFS Replication service stopped replication on the folder with the following local path: C:\\Windows\\SYSVOL\\domain. This server has been disconnected from other partners for 74 days, which is longer than the time allowed by the MaxOfflineTimeInDays parameter (60). DFS Replication considers the data in this folder to be stale, and this server will not replicate the folder until this error is corrected.",
+    "svc": "PRT-DC01: DFS Replication service Running since 3 Dec. Service history: startup type was set to Disabled on 20 Sep during troubleshooting, re-enabled 3 Dec.",
+    "repadmin": "repadmin /showrepl PRT-DC01: all partitions replicating successfully. AD side is current.",
+    "dcdiag": "PRT-DC01 failed test DFSREvent. Passed Replications, Advertising, NetLogons.",
+    "net": "PRT-DC01 to HQ DCs: all ports open."
+   },
+   "key": [
+    "events",
+    "svc"
+   ],
+   "why": "DFSR on PRT-DC01 was disabled for 74 days. Past MaxOfflineTimeInDays (60) DFSR treats the local SYSVOL as stale and refuses to replicate it (4012), so Porto keeps serving old GPO files even though AD replication is fine.",
+   "lesson": "A DFSR member offline longer than MaxOfflineTimeInDays (default 60) stops replicating that folder for good: do a non-authoritative sync of SYSVOL on that DC. Never leave DFSR disabled 'temporarily' on a DC.",
+   "topics": [
+    "SYSVOL",
+    "DFSR"
+   ],
+   "near": {
+    "sysvol_dfsr_dirty": "That's event 2213 after a crash. Here the log says the member was away too long."
+   }
+  },
+  {
+   "dx": "gpo_wrong_ou",
+   "from": "Desktop engineer",
+   "subj": "Freshly imaged PCs miss all the workstation settings",
+   "body": "PCs imaged with the new task sequence come up without BitLocker, without our wallpaper and without the local admin password policy. PCs imaged before November are fine.",
+   "c": {
+    "adobj": "Get-ADComputer PC-NEW-031 | select DistinguishedName\nCN=PC-NEW-031,CN=Computers,DC=corp,DC=example\n(older PCs: CN=PC-0811,OU=Workstations,DC=corp,DC=example)",
+    "gpresult": "gpresult /r /scope computer on PC-NEW-031\n    Applied Group Policy Objects\n        Default Domain Policy\nGPMC: 'Workstations - Baseline', 'Workstations - BitLocker' linked to OU=Workstations.",
+    "change": "November: new imaging task sequence. Domain join step has no OU path (MachineObjectOU left empty).",
+    "events": "PC-NEW-031: Group Policy processed successfully, 1 GPO.",
+    "dns": "PC-NEW-031 registered in DNS correctly."
+   },
+   "key": [
+    "adobj",
+    "gpresult"
+   ],
+   "why": "Without an OU in the join step the computers land in the default CN=Computers container. That's a container, not an OU, so GPOs can't be linked to it and only domain-level policy applies.",
+   "lesson": "Default Computers/Users are containers: no GPO links. Set the OU in the join step (or prestage objects), or redirect the default with 'redircmp' to an OU that has policies.",
+   "topics": [
+    "Group Policy",
+    "Deployment"
+   ],
+   "near": {
+    "gpo_block_inherit": "Nothing is blocked: look at where the new computer objects actually live."
+   }
+  },
+  {
+   "dx": "gpo_enforced",
+   "from": "Lead developer",
+   "subj": "Dev team still can't use USB drives despite the exception",
+   "body": "We got an approved exception: the Dev OU has its own GPO that allows USB storage. Two weeks later every dev laptop still says 'access denied' on any USB stick.",
+   "c": {
+    "gpresult": "gpresult /h on DEV-LT12 > Computer > Administrative Templates > System/Removable Storage Access:\n  All Removable Storage classes: Deny all access = Enabled   Winning GPO: Corp - Device Control\nGPMC: 'Corp - Device Control' linked at domain root, Enforced: Yes. 'Dev - USB Allowed' linked to OU=Dev, sets the same policy to Disabled.",
+    "change": "Exception EX-221 approved; 'Dev - USB Allowed' created and linked to OU=Dev.",
+    "adobj": "DEV-LT12 in OU=Dev,OU=Laptops.",
+    "events": "No Group Policy errors on DEV-LT12.",
+    "ask": "\"Mice and keyboards work, just storage is blocked.\""
+   },
+   "key": [
+    "gpresult"
+   ],
+   "why": "The domain-level device control GPO is Enforced. An enforced GPO wins over any conflicting setting from GPOs linked lower down, so the Dev OU's exception is overridden.",
+   "lesson": "Enforced reverses normal precedence: the enforced (higher) GPO wins and can't be blocked. For exceptions to an enforced policy use security filtering (deny Apply for the exception group) or a separate unenforced GPO.",
+   "topics": [
+    "Group Policy"
+   ],
+   "near": {
+    "gpo_link_order": "Normally the OU GPO would win. Something on the domain link trumps it."
+   }
+  },
+  {
+   "dx": "gpo_disabled",
+   "from": "Service desk",
+   "subj": "Everyone lost their mapped drives this morning",
+   "body": "Since this morning nobody gets H: or the department drives after signing in. Manually mapping works. Infrastructure did some 'GPO housekeeping' over the weekend.",
+   "c": {
+    "gpresult": "gpresult /r /scope user\n    The following GPOs were not applied because they were filtered out\n        All Staff - Drive Maps\n            Filtering:  Disabled (GPO)\n\nGPMC > All Staff - Drive Maps > Details: GPO Status: User configuration settings disabled.",
+    "change": "Weekend: housekeeping script set 'Computer/User configuration settings disabled' on GPOs it judged to have an empty half 'to speed up logons'. It misread Group Policy Preferences drive maps as empty.",
+    "shares": "File shares online, permissions unchanged.",
+    "events": "No Group Policy errors on clients.",
+    "dns": "File server names resolve."
+   },
+   "key": [
+    "gpresult",
+    "change"
+   ],
+   "why": "The weekend script disabled the user half of the drive-mapping GPO, so the GPO is skipped for users (Disabled (GPO)). The drive maps are GPP user settings and no longer process.",
+   "lesson": "'Disabled (GPO)' in gpresult means the GPO's status turns that half off, not filtering. Check GPO Status on the Details tab. Disabling unused halves saves almost nothing; don't automate it blindly.",
+   "topics": [
+    "Group Policy"
+   ],
+   "near": {
+    "gpo_sec_filter": "Nothing changed in filtering: gpresult says Disabled (GPO)."
+   }
+  },
+  {
+   "dx": "gpo_net_not_ready",
+   "from": "Packaging engineer",
+   "subj": "GPO software install never happens on the docked laptops",
+   "body": "Our MSI deployment via GPO (assigned to computers) installs fine on desktops. The new laptops on USB-C docks never get it, however many reboots. After logon, gpupdate /force says it will install at next restart... and then it doesn't.",
+   "c": {
+    "events": "LT-D044 System log at every boot:\nEvent 1129, GroupPolicy: The processing of Group Policy failed because of lack of network connectivity to a domain controller. This may be a transient condition. A success message would be generated once the machine gets connected to the domain controller and Group Policy has successfully processed.\nThen ~40 s later: Network link is up on the dock NIC.",
+    "gpresult": "Computer: 'Software - Office Addins' applied. 'Always wait for the network at computer startup and logon': Enabled.",
+    "ask": "\"Undocked on Wi-Fi it's the same, Wi-Fi only connects after someone signs in.\"",
+    "net": "After logon, LT-D044 reaches DCs on all ports.",
+    "dns": "DC SRV records fine."
+   },
+   "key": [
+    "events",
+    "ask"
+   ],
+   "why": "Software installation only runs during the synchronous computer startup cycle. At that moment these laptops have no network: the dock NIC comes up ~40 s late and the Wi-Fi profile is per-user. Group Policy logs 1129 and the install never gets its chance.",
+   "lesson": "Event 1129 = no DC reachable during policy processing. Startup-only features (software install, startup scripts) need a network before logon: fix NIC/driver timing, use machine (not user) Wi-Fi profiles, or deploy software another way.",
+   "topics": [
+    "Group Policy",
+    "Deployment"
+   ],
+   "near": {
+    "gpo_slow_link": "The link isn't slow, it isn't there at all during startup."
+   }
+  },
+  {
+   "dx": "gpo_slow_link",
+   "from": "Fleet IT (ships)",
+   "subj": "Ships never get the new chart-viewer package",
+   "body": "The vessel PCs connect to head office over satellite. Drive maps and security settings from GPO arrive fine, but the MSI we assigned via GPO three weeks ago never lands on any ship. Office PCs got it the same day.",
+   "c": {
+    "events": "VSL-PC03 GroupPolicy/Operational: A slow network connection was detected. Estimated network bandwidth on one of the connections: 184 kbps. Slow link threshold: 500 kbps.\nSoftware Installation: skipped (slow link).",
+    "gpresult": "Group Policy slow link threshold: 500 kbps. Connected over a slow link?: Yes\nApplied GPOs include 'Software - Chart Viewer'.",
+    "net": "Satellite link to HQ: ~1.2 s latency, shared bandwidth.",
+    "adobj": "Vessel PCs in OU=Vessels; same GPO links as office PCs.",
+    "dcdiag": "All DCs healthy."
+   },
+   "key": [
+    "events",
+    "gpresult"
+   ],
+   "why": "Group Policy measures the link and treats anything under 500 kbps as slow. Over a slow link, extensions like Software Installation (and folder redirection) are skipped by default, while security and registry policy still apply.",
+   "lesson": "Slow link detection explains 'some GPO settings apply, others never do' on remote sites/VPN. Change the threshold or per-extension slow-link setting deliberately, or deliver large software differently.",
+   "topics": [
+    "Group Policy",
+    "WAN"
+   ],
+   "near": {
+    "gpo_net_not_ready": "There is a link (other settings apply). Group Policy just decided it's too slow."
+   }
+  },
+  {
+   "dx": "spn_wrong_account",
+   "from": "CRM users (via service desk)",
+   "subj": "CRM site keeps asking for a password after the server move",
+   "body": "Since CRM moved to WEB04 on Saturday, Edge pops up a login box on https://crm.corp.example and rejects our normal password. It used to log us straight in.",
+   "c": {
+    "events": "Client System log: Event 4, Security-Kerberos: The Kerberos client received a KRB_AP_ERR_MODIFIED error from the server. The target name used was HTTP/crm.corp.example. This indicates that the target server failed to decrypt the ticket provided by the client. This can occur when the target server principal name (SPN) is registered on an account other than the account the target service is using.",
+    "kerb": "setspn -Q HTTP/crm.corp.example\nCN=svc-crm,OU=Service Accounts,DC=corp,DC=example\n        HTTP/crm.corp.example\n        HTTP/crm\nsetspn -X: found 0 group of duplicate SPNs.",
+    "svc": "WEB04 IIS: app pool CRM identity = ApplicationPoolIdentity; Windows Authentication with kernel-mode authentication on (decrypts with WEB04$). Old server WEB01 ran the pool as CORP\\svc-crm.",
+    "change": "Saturday: CRM migrated WEB01 -> WEB04, app pool identity simplified to default.",
+    "seclog": "No failures for the users themselves."
+   },
+   "key": [
+    "events",
+    "kerb",
+    "svc"
+   ],
+   "why": "Clients get tickets for HTTP/crm encrypted with svc-crm's key because the SPN lives on svc-crm. WEB04 now decrypts with its own computer account, can't read the ticket and returns KRB_AP_ERR_MODIFIED.",
+   "lesson": "The SPN must be on the account that actually decrypts the ticket: the app pool account (with useAppPoolCredentials) or the computer account (kernel-mode, default identity). Move the SPN when you change the identity. Event 4 KRB_AP_ERR_MODIFIED points straight at this.",
+   "topics": [
+    "Kerberos",
+    "IIS"
+   ],
+   "near": {
+    "dup_spn": "setspn -X finds no duplicates. There's one SPN, on the wrong account."
+   }
+  },
+  {
+   "dx": "password_expired",
+   "from": "Aisha, Contractor (works remotely)",
+   "subj": "Corporate Wi-Fi rejects me after the site visit",
+   "body": "I only come into the office every few months and work on Outlook web otherwise. Today the office Wi-Fi rejects my login and the meeting room PC says my credentials don't work.",
+   "c": {
+    "seclog": {
+     "table": {
+      "columns": [
+       "Time (DC02)",
+       "Event",
+       "Account",
+       "Failure Code"
+      ],
+      "rows": [
+       [
+        "09:14:03",
+        "4771 Kerberos pre-authentication failed",
+        "aisha.k",
+        "0x17"
+       ],
+       [
+        "09:16:47",
+        "4771 Kerberos pre-authentication failed",
+        "aisha.k",
+        "0x17"
+       ]
+      ]
+     },
+     "note": "0x17 = KDC_ERR_KEY_EXPIRED."
+    },
+    "adobj": "Get-ADUser aisha.k -Properties PasswordExpired,PasswordLastSet,LockedOut,Enabled\nEnabled : True\nLockedOut : False\nPasswordLastSet : 8/31/2026\nPasswordExpired : True\n(Default Domain Policy: maximum password age 90 days)",
+    "ask": "\"Webmail never asked me to change anything.\"",
+    "dhcp": "Her laptop got an address on the staff VLAN after connecting to guest Wi-Fi.",
+    "net": "Wi-Fi controller and NPS healthy; other users connecting fine."
+   },
+   "key": [
+    "seclog",
+    "adobj"
+   ],
+   "why": "Her password reached the 90-day maximum age and expired. She never signs in to a domain PC, so she never saw the 'password will expire' prompts; every new authentication now fails with 0x17.",
+   "lesson": "Users who never log on to Windows don't see expiry warnings. 4771 0x17 / 4625 0xC0000071 = expired password. Give remote-only users a self-service password change path and expiry notifications.",
+   "topics": [
+    "Accounts",
+    "Passwords"
+   ],
+   "near": {
+    "stale_creds_lockout": "She isn't locked out, and the failure code is 0x17, not 0x18."
+   }
+  },
+  {
+   "dx": "account_disabled",
+   "from": "Oliver, back from leave",
+   "subj": "Back after five months away and my login doesn't work",
+   "body": "First day back after five months. Laptop says the sign-in method isn't allowed or the account is not available, my colleague couldn't help. Badge and email on my phone also stopped.",
+   "c": {
+    "adobj": "Get-ADUser o.hart -Properties Enabled,Description,LastLogonDate\nEnabled : False\nDescription : Disabled by inactivity job 2026-11-30 (no logon 90d)\nLastLogonDate : 7/2/2026",
+    "seclog": "DC01: Event 4768, A Kerberos authentication ticket (TGT) was requested. Account Name: o.hart. Result Code: 0x12.",
+    "change": "Weekly 'stale account' job disables accounts with no logon for 90 days. HR leave list isn't consulted.",
+    "ask": "\"I didn't change my password, I haven't touched anything for months.\"",
+    "kerb": "Not applicable: no TGT issued."
+   },
+   "key": [
+    "adobj",
+    "seclog"
+   ],
+   "why": "The weekly inactivity job disabled Oliver's account because he hadn't logged on for 90 days. 4768 with 0x12 (client credentials revoked) and Enabled: False confirm it.",
+   "lesson": "0x12 / 0xC0000072 = disabled account (0x12 also covers locked or expired accounts, so check the object). Inactivity jobs should exclude people on approved leave.",
+   "topics": [
+    "Accounts"
+   ],
+   "near": {
+    "password_expired": "Password expiry would give 0x17. The object itself says Enabled: False."
+   }
+  },
+  {
+   "dx": "protected_users",
+   "from": "Tomas, Server admin",
+   "subj": "My admin account can't RDP to servers by IP anymore",
+   "body": "Since the security project last week, my admin account a-tsilva gets 'An authentication error has occurred' when I RDP to servers using their IP. Using the full server name works. My normal account can still connect by IP.",
+   "c": {
+    "adobj": "Get-ADUser a-tsilva -Properties MemberOf -> Domain Admins, Protected Users, Server-Admins.",
+    "change": "Tier-0 hardening project: all admin accounts added to Protected Users on Monday.",
+    "events": "DC01 Applications and Services Logs > Microsoft > Windows > Authentication > ProtectedUserFailures-DomainController: Event 100: NTLM authentication failed because the account was a member of the Protected User group. Account: a-tsilva.",
+    "ask": "\"Connecting to 10.0.3.25 fails; connecting to app05.corp.example works.\"",
+    "kerb": "No SPN exists for an IP address, so a connection by IP can't use Kerberos."
+   },
+   "key": [
+    "adobj",
+    "events"
+   ],
+   "why": "Connecting by IP gives the client no service name for Kerberos, so it falls back to NTLM. Members of Protected Users are not allowed to use NTLM, so those logons fail. By name, Kerberos works.",
+   "lesson": "Protected Users: no NTLM, no DES/RC4, no cached credentials, no delegation, 4-hour TGTs. Test admin workflows before adding accounts: connect by FQDN, avoid IP-based access. Failures are logged in the ProtectedUserFailures-DomainController log.",
+   "topics": [
+    "Accounts",
+    "Hardening"
+   ],
+   "near": {
+    "missing_spn": "Nothing is missing for app05's name; an IP simply can't have Kerberos. Why does NTLM fail for this account?"
+   }
+  },
+  {
+   "dx": "machine_quota",
+   "from": "Lab technician",
+   "subj": "Lab PCs fail at the domain step after the first ten",
+   "body": "I'm setting up 30 new PCs for the training lab with my normal account. The first ten went into the domain without a problem, now every one fails at that step with an error about my limit.",
+   "c": {
+    "ask": "\"Your computer could not be joined to the domain. You have exceeded the maximum number of computer accounts you are allowed to create in this domain. Contact your system administrator to have this limit reset or increased.\"",
+    "adobj": "Get-ADDomain | Get-ADObject -Properties ms-DS-MachineAccountQuota -> ms-DS-MachineAccountQuota : 10\nComputers with mS-DS-CreatorSID = lab-tech's SID: 10.",
+    "dns": "Lab PCs resolve the domain and DCs correctly.",
+    "net": "All DC ports reachable from the lab VLAN.",
+    "change": "No delegation exists for lab-tech on any OU."
+   },
+   "key": [
+    "ask",
+    "adobj"
+   ],
+   "why": "Ordinary users may create up to ms-DS-MachineAccountQuota (default 10) computer accounts. The technician has no delegated rights, so after ten the domain refuses more.",
+   "lesson": "Don't rely on the default 10-computer quota: delegate 'Create/Delete Computer objects' on the right OU to the deployment account (and many orgs set the quota to 0), or prestage computer objects.",
+   "topics": [
+    "Active Directory",
+    "Deployment"
+   ],
+   "near": {
+    "srv_missing": "The first ten worked and DNS is fine. Read the limit in the message."
+   }
+  },
+  {
+   "dx": "client_public_dns",
+   "from": "Print queue alerts",
+   "subj": "Nobody can print through PRN02 since its network card swap",
+   "body": "Monitoring: users get 'access denied' or credential prompts connecting to \\\\PRN02 printers. Hardware replaced the faulty network card on Friday and re-entered the network settings.",
+   "c": {
+    "events": "PRN02 System log: Event 5719, NETLOGON: This computer was not able to set up a secure session with a domain controller in domain CORP due to the following: There are currently no logon servers available to service the logon request.",
+    "nltest": "nltest /dsgetdc:corp.example\nGetting DC name failed: Status = 1355 0x54b ERROR_NO_SUCH_DOMAIN",
+    "net": "PRN02 ipconfig /all: IPv4 10.0.4.30, Gateway 10.0.4.1, DNS Servers 8.8.8.8, 8.8.4.4.\nping 10.0.0.10 (DC01) -> replies.",
+    "change": "Friday: NIC replaced on PRN02, static settings re-entered from the hardware engineer's checklist.",
+    "dns": "On DC01/DC02 DNS: _ldap._tcp.dc._msdcs.corp.example SRV records present for all DCs."
+   },
+   "key": [
+    "nltest",
+    "net"
+   ],
+   "why": "The new NIC was given public DNS servers. They know nothing about corp.example, so PRN02 can't find any DC (1355, 5719) even though the DCs are a ping away. Without a DC it can't authenticate users.",
+   "lesson": "Domain members (and DCs) must use only internal AD DNS servers; forward to public resolvers from those. 'No logon servers' with the DC pingable = check the DNS servers first.",
+   "topics": [
+    "DNS"
+   ],
+   "near": {
+    "srv_missing": "The SRV records exist on the internal DNS servers. Is PRN02 asking them?"
+   }
+  },
+  {
+   "dx": "scavenging_aggressive",
+   "from": "Facilities coordinator",
+   "subj": "Label printer stops working every couple of weeks",
+   "body": "The warehouse label printer (lbl-wh01) stops working every two weeks or so; IT re-adds something and it works again. The printer itself never changes address.",
+   "c": {
+    "dns": "DNS Manager: lbl-wh01 A 10.30.5.40 recreated 11/23 with 'Delete this record when it becomes stale' ticked (timestamp 11/23/2026).\nZone corp.example Aging: No-refresh 1 day, Refresh 1 day. Server scavenging period: 1 day.",
+    "events": "DNS Server log on DC01: scavenging cycle completed, 37 resource records deleted (repeats daily).",
+    "change": "October: scavenging enabled on corp.example with 1-day intervals 'to clean up faster'.",
+    "net": "10.30.5.40 answers ping and port 9100.",
+    "dhcp": "10.30.5.40 is outside the DHCP pool (static)."
+   },
+   "key": [
+    "dns",
+    "change"
+   ],
+   "why": "The printer's record is static but was created with a timestamp, and the printer never refreshes it. With 1+1 day aging, scavenging deletes it two days after it was last touched. It works each time IT recreates it, then vanishes again.",
+   "lesson": "Static devices need static records with no timestamp. No-refresh + refresh must be longer than the DHCP lease/refresh cycle (defaults 7+7 days). Over-aggressive scavenging deletes live records.",
+   "topics": [
+    "DNS"
+   ],
+   "near": {
+    "stale_dns_record": "The record isn't left behind, it's removed while still needed."
+   }
+  },
+  {
+   "dx": "cond_forwarder_wrong",
+   "from": "Supply chain analyst",
+   "subj": "Supplier portal names stopped resolving on Monday",
+   "body": "Since Monday nothing in partnerco.example resolves from any of our PCs: EDI uploads and the supplier portal both fail. Partnerco says it works from their side and nothing is wrong.",
+   "c": {
+    "dns": "DNS Manager (all DCs): Conditional Forwarders > partnerco.example: 10.99.0.5, 10.99.0.6, stored in AD (replicated to all DNS servers in the domain).\nForwarder validation: 'A timeout occurred during validation' for both IPs.",
+    "ask": "Partnerco IT: \"We moved to new resolvers 10.99.8.10 and .11 last weekend and emailed your old IT mailbox.\"",
+    "net": "Test-NetConnection 10.99.8.10 -Port 53 from DC01 -> True. 10.99.0.5 -> no response.",
+    "repadmin": "AD replication healthy.",
+    "change": "No DNS changes on our side."
+   },
+   "key": [
+    "dns",
+    "ask"
+   ],
+   "why": "The forwarder still sends partnerco.example queries to the partner's retired resolvers, which no longer answer. It's stored in AD, so every DC is equally wrong.",
+   "lesson": "Conditional forwarders are dependencies on another organisation's IPs: monitor them (DNS Manager shows validation status) and agree a contact for changes. Timeouts on all servers = wrong target IPs.",
+   "topics": [
+    "DNS"
+   ],
+   "near": {
+    "cond_forwarder_local": "Every DC has the forwarder. It just points at servers that no longer answer."
+   }
+  },
+  {
+   "dx": "bruteforce_lockout",
+   "from": "Service desk lead",
+   "subj": "Dozens of unrelated accounts unusable overnight",
+   "body": "47 people across departments couldn't log on this morning. Most of them say they didn't do anything unusual. It never happened before last week.",
+   "c": {
+    "seclog": {
+     "table": {
+      "columns": [
+       "Time",
+       "Event",
+       "Computer",
+       "Account",
+       "Source Network Address",
+       "Status"
+      ],
+      "rows": [
+       [
+        "02:11:04",
+        "4625",
+        "TS-EXT01",
+        "j.smith",
+        "203.0.113.77",
+        "0xC000006A"
+       ],
+       [
+        "02:11:05",
+        "4625",
+        "TS-EXT01",
+        "admin",
+        "203.0.113.77",
+        "0xC0000064"
+       ],
+       [
+        "02:11:05",
+        "4625",
+        "TS-EXT01",
+        "m.oduya",
+        "203.0.113.77",
+        "0xC000006A"
+       ],
+       [
+        "02:11:06",
+        "4625",
+        "TS-EXT01",
+        "scanner",
+        "203.0.113.77",
+        "0xC0000064"
+       ],
+       [
+        "02:14:51",
+        "4740",
+        "DC01 (PDC)",
+        "j.smith",
+        "Caller: TS-EXT01",
+        "-"
+       ]
+      ]
+     },
+     "note": "Thousands of 4625s between 01:50 and 04:30, cycling through usernames with 2-3 passwords each."
+    },
+    "change": "Last Tuesday: NAT rule 3389 -> TS-EXT01 published on the internet firewall for a vendor's support session. Never removed.",
+    "adobj": "Affected accounts: badPwdCount 5, LockedOut True, password changed normally within 90 days.",
+    "ask": "\"I was asleep at 2 a.m.!\"",
+    "net": "TS-EXT01 reachable on TCP 3389 from the internet."
+   },
+   "key": [
+    "seclog",
+    "change"
+   ],
+   "why": "TS-EXT01 was exposed to the internet on RDP and is being password-sprayed: many usernames, few passwords each, from one external address. The lockouts are the side effect of an attack, not users' saved credentials.",
+   "lesson": "Many unrelated accounts locked at once, with 4625s from an external IP and invalid usernames (0xC0000064) = spraying. Remove the exposure first (RD Gateway/VPN with MFA), then check for any successful 4624 from that source.",
+   "topics": [
+    "Security",
+    "Lockouts"
+   ],
+   "near": {
+    "stale_creds_lockout": "Old saved passwords lock one user from one device. These are dozens of users from one internet address."
+   }
+  }
+ ]
+}

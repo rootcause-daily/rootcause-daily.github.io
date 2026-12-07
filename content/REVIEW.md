@@ -207,3 +207,14 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Simplified: Nagle 40 ms (Linux delayed-ACK min); captive portal answering all DNS; Windows interface-metric/NRPT
   explanation; mTLS "Certificates Length: 0" + handshake_failure; cert details from openssl s_client (TLS 1.3 encrypts certs).
 - mss_clamp also accepts mtu_blackhole.
+
+## Windows Server & AD (turn 3: 30 tickets)
+- gpo_disabled: gpresult "Filtering: Disabled (GPO)" for a GPO with its user half disabled (fairly sure).
+- gpo_slow_link: slow-link message paraphrased, no event ID; "Software Installation: skipped (slow link)" illustrative.
+- gpo_net_not_ready: event 1129 text from memory.
+- spn_wrong_account: Security-Kerberos 4 (KRB_AP_ERR_MODIFIED); assumes IIS kernel-mode auth with default pool identity.
+- protected_users: "ProtectedUserFailures-DomainController" log / event 100 from memory.
+- account_disabled: 4768 0x12 also covers locked/expired; Enabled: False settles it.
+- No event IDs given: DNS scavenging cycle, dhcp_unauthorized "not authorized to service clients", FSRM quota event.
+- dfsr_staging: 4202/4204 (fairly confident); 32-largest-files staging guidance.
+- ca_cert_expired: issued certs truncated at CA expiry (Microsoft CA default).

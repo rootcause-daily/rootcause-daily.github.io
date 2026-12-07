@@ -32,7 +32,7 @@
   "title": "Windows Server & AD",
   "blurb": "You run the domain. Replication that stalls, GPOs that won't apply, Kerberos that won't ticket, and the certificate that expired on a Sunday.",
   "file": "winserver.json",
-  "cases": 45
+  "cases": 75
  },
  {
   "id": "soc",

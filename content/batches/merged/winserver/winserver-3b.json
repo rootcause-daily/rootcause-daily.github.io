@@ -1,0 +1,390 @@
+{
+ "pack": "winserver",
+ "cases": [
+  {
+   "dx": "dhcp_option_wrong",
+   "from": "Network engineer",
+   "subj": "New 4th-floor VLAN: web and email dead, pings fine",
+   "body": "We moved the 4th floor onto its own VLAN yesterday. PCs get an address and can ping servers by IP, but nothing works by name: no email, no intranet, no internet.",
+   "c": {
+    "dhcp": "Scope 10.20.40.0/22 (4th floor) Scope Options: 003 Router 10.20.40.1; 006 DNS Servers 10.0.0.8, 10.0.0.9; 015 DNS Domain Name corp.example.\nServer Options: 006 DNS Servers 10.0.0.10, 10.0.0.11.",
+    "ask": "ipconfig /all on PC-4F-07: DNS Servers . . . 10.0.0.8, 10.0.0.9\nnslookup intranet -> DNS request timed out.",
+    "change": "Scope created by copying settings from the 2019 design document. DC08/DC09 (10.0.0.8/.9) were retired in 2024.",
+    "net": "PC-4F-07: ping 10.0.0.10 -> OK; ping 10.0.0.8 -> Request timed out.",
+    "dns": "DC01/DC02 (10.0.0.10/.11) answer queries normally."
+   },
+   "key": [
+    "dhcp",
+    "ask"
+   ],
+   "why": "The new scope sets option 006 to two retired DNS servers. Scope options override server options, so these PCs ask DNS servers that no longer exist. IP connectivity is fine; name resolution isn't.",
+   "lesson": "Scope options override server options (and reservation options override scope). When a new scope 'can ping but can't browse', check what 006/015 the client actually received with ipconfig /all.",
+   "topics": [
+    "DHCP",
+    "DNS"
+   ],
+   "near": {
+    "client_public_dns": "The clients get their DNS servers from DHCP, not a typo on the NIC. Where does that list come from?"
+   }
+  },
+  {
+   "dx": "dhcp_unauthorized",
+   "from": "Infrastructure admin",
+   "subj": "DHCP03 is running but hands out nothing",
+   "body": "I built DHCP03 to replace the old DHCP01, imported the scopes, started the service and shut DHCP01 down. Clients now get 169.254 addresses. The service is running, scopes look identical.",
+   "c": {
+    "dhcp": "DHCP console: server dhcp03.corp.example shows a red down arrow. Scopes active.\nGet-DhcpServerInDC -> DnsName: dhcp01.corp.example, IPAddress 10.0.0.20 (only entry).",
+    "events": "DHCP03 System log, DHCP-Server: The DHCP/BINL service on the local machine, belonging to the Windows Administrative domain corp.example, has determined that it is not authorized to service clients on this network. This machine is shutting down and will not service any further client requests.",
+    "net": "IP helpers on all VLAN interfaces now point to 10.0.0.23 (DHCP03).",
+    "svc": "DHCP Server service on DHCP03: Running.",
+    "change": "Migration runbook step 'Add-DhcpServerInDC' marked as 'optional'."
+   },
+   "key": [
+    "dhcp",
+    "events"
+   ],
+   "why": "In an AD domain a Windows DHCP server must be authorized in AD before it leases. DHCP03 isn't in the authorized list (only DHCP01 is), so it detects that and refuses to serve, even though the service runs.",
+   "lesson": "Authorize new Windows DHCP servers in AD (Add-DhcpServerInDC or the console) and remove retired ones. Red down arrow + 'not authorized' event = rogue-detection doing its job.",
+   "topics": [
+    "DHCP"
+   ],
+   "near": {
+    "dhcp_relay_missing": "The relays point at DHCP03 correctly. DHCP03 itself refuses to answer."
+   }
+  },
+  {
+   "dx": "dhcp_relay_missing",
+   "from": "Facilities AV contractor",
+   "subj": "Meeting room panels on the new AV network get no IP",
+   "body": "The room-booking panels we installed on the new AV network show 169.254 addresses. IT says the scope is created. On the office network the same panel works immediately.",
+   "c": {
+    "net": "Core switch config:\ninterface Vlan40\n ip address 10.20.40.1 255.255.252.0\n ip helper-address 10.0.0.20\n!\ninterface Vlan60\n ip address 10.60.0.1 255.255.255.0\n!",
+    "dhcp": "Scope 10.60.0.0/24 'AV': active, 0 addresses in use. DHCP audit log: no requests from 10.60.0.0/24 ever. Server authorized, failover Normal.",
+    "ask": "\"Panels set to DHCP; a laptop on a VLAN 60 port also gets 169.254.\"",
+    "change": "VLAN 60 created by the network team last week (CHG-7002).",
+    "events": "Nothing on DHCP01 related to the AV subnet."
+   },
+   "key": [
+    "net",
+    "dhcp"
+   ],
+   "why": "DHCP discovers are broadcasts and stop at the VLAN boundary. VLAN 60 has no ip helper-address, so nothing relays the panels' requests to DHCP01, which has never even seen them.",
+   "lesson": "Every routed VLAN that uses a central DHCP server needs a relay (ip helper-address / DHCP relay agent). 'Scope exists, 0 in use, no requests in the audit log' = the requests aren't arriving.",
+   "topics": [
+    "DHCP",
+    "VLANs"
+   ],
+   "near": {
+    "dhcp_scope_full": "The scope has 0 addresses in use: requests never reach the server."
+   }
+  },
+  {
+   "dx": "cdp_unreachable",
+   "from": "Partner integration team",
+   "subj": "Partner laptops get a security error on our extranet",
+   "body": "Since last week, partner staff (not domain-joined) get a security error opening https://extranet.corp.example: the browser says it can't check whether the site's certificate is still good. Our own domain PCs open it fine.",
+   "c": {
+    "pki": "pkiview.msc > CORP-ISSUING-CA (renewed, key 1):\n  CDP Location #1 ldap:///CN=CORP-ISSUING-CA(1),CN=ISS01,CN=CDP,...: OK\n  CDP Location #2 http://pki.corp.example/CertEnroll/CORP-ISSUING-CA(1).crl: Unable to download\ncertutil -verify -urlfetch on a partner laptop: ... 0x80092013 (CRYPT_E_REVOCATION_OFFLINE)",
+    "net": "Invoke-WebRequest http://pki.corp.example/CertEnroll/CORP-ISSUING-CA(1).crl -> 404 Not Found\nhttp://pki.corp.example/CertEnroll/CORP-ISSUING-CA.crl -> 200 OK",
+    "change": "Last Tuesday: issuing CA certificate renewed with a new key. The nightly copy script to the web server copies only 'CORP-ISSUING-CA.crl'.",
+    "dns": "pki.corp.example resolves internally and externally.",
+    "ask": "\"Partners say other sites work; only ours fails.\""
+   },
+   "key": [
+    "pki",
+    "net"
+   ],
+   "why": "After renewal with a new key, the CA publishes a new CRL file with a (1) suffix. The copy script never puts it on the web server, so the HTTP CDP returns 404. Domain members use the LDAP CDP and are fine; outsiders can only use HTTP.",
+   "lesson": "Non-domain clients can only reach HTTP CDP/AIA locations: test those, not just LDAP. After a CA key renewal, check the new CRL/CRT file names are published (pkiview shows every location's status).",
+   "topics": [
+    "PKI"
+   ],
+   "near": {
+    "crl_expired": "The CRL itself is current. Partners just can't download it."
+   }
+  },
+  {
+   "dx": "template_not_published",
+   "from": "Web admin",
+   "subj": "Can't get a cert from the new web server template",
+   "body": "I duplicated the web server template as 'Corp-WebServer-2026' with a 2-year validity and gave my group Enroll. Requesting from IIS or certreq fails immediately.",
+   "c": {
+    "ask": "certreq -submit -attrib \"CertificateTemplate:Corp-WebServer-2026\" req.req\nCertificate Request Processor: The requested certificate template is not supported by this CA. 0x80094800 (-2146875392 CERTSRV_E_UNSUPPORTED_CERT_TYPE)",
+    "pki": "certutil -CATemplates on ISS01:\nWebServer: Web Server\nCorpComputer: Corp-Computer\nUser: User\n(Corp-WebServer-2026 not listed)\ncerttmpl.msc > Corp-WebServer-2026 > Security: Web-Admins: Read, Enroll.",
+    "adobj": "Requester in Web-Admins.",
+    "net": "Requester reaches ISS01 on 135 and the RPC dynamic range.",
+    "events": "No errors on ISS01 beyond the denied request."
+   },
+   "key": [
+    "ask",
+    "pki"
+   ],
+   "why": "A template only exists on the CA once it's added to 'Certificate Templates to Issue'. The new template was created and permissioned in AD but never issued on ISS01, so the CA rejects requests for it (0x80094800).",
+   "lesson": "Creating a template in certtmpl.msc isn't enough: add it in certsrv.msc > Certificate Templates > New > Certificate Template to Issue. 0x80094800 = not issued on this CA; 0x80094012 = permissions.",
+   "topics": [
+    "PKI"
+   ],
+   "near": {
+    "template_perms": "Permissions are fine. The CA doesn't offer this template at all."
+   }
+  },
+  {
+   "dx": "ca_cert_expired",
+   "from": "Monitoring (cert inventory)",
+   "subj": "New machine certs expire in 19 days",
+   "body": "Inventory alert: certificates from ISS01 this week for servers and Wi-Fi expire on 26 Dec 2026, although the templates say 2 years. Older ones last until 2027 and 2028.",
+   "c": {
+    "pki": "certutil -ca.cert ca.cer && certutil -dump ca.cer\n  Issuer: CN=CORP-ROOT-CA\n  NotBefore: 12/26/2021\n  NotAfter: 12/26/2026\n  Subject: CN=CORP-ISSUING-CA\nNew server cert from today: NotBefore 12/7/2026, NotAfter 12/26/2026.",
+    "ask": "Template Corp-Computer: Validity period 2 years. Unchanged since 2022.",
+    "change": "ISS01 was built in Dec 2021 with a 5-year CA certificate. No renewal planned in the change calendar.",
+    "events": "No CA service errors.",
+    "net": "AIA/CDP all reachable."
+   },
+   "key": [
+    "pki",
+    "change"
+   ],
+   "why": "A CA can't issue certificates that outlive its own certificate. The issuing CA's cert expires on 26 Dec, so every new certificate is cut short to that date, and on that day the whole hierarchy below ISS01 stops validating.",
+   "lesson": "Renew a CA certificate well before it reaches the halfway point of its life, since issued certs can't outlast it. Certificates suddenly getting shorter validity is the early warning.",
+   "topics": [
+    "PKI"
+   ],
+   "near": {
+    "service_cert_expired": "No service cert has expired yet: the CA's own certificate is about to."
+   }
+  },
+  {
+   "dx": "root_not_trusted",
+   "from": "Contractor coordinator",
+   "subj": "Contractors' own laptops get 'connection isn't private' on our sites",
+   "body": "Contractors using their own laptops get NET::ERR_CERT_AUTHORITY_INVALID on intranet.corp.example and the HR portal. Our company laptops open both without any warning.",
+   "c": {
+    "pki": "certutil -verify on a contractor laptop: A certificate chain processed, but terminated in a root certificate which is not trusted by the trust provider. 0x800b0109 (-2146762487 CERT_E_UNTRUSTEDROOT)\nSame on a domain laptop: chain OK to CORP-ROOT-CA (in Trusted Root Certification Authorities via AD).",
+    "ask": "\"The certificate is issued to intranet.corp.example, valid to 2027, by CORP-ISSUING-CA.\"",
+    "net": "CDP/AIA URLs reachable from the contractor network.",
+    "change": "Contractors moved from loaner domain laptops to their own devices last month.",
+    "adobj": "Contractor accounts enabled."
+   },
+   "key": [
+    "pki",
+    "change"
+   ],
+   "why": "The sites use certificates from the internal CA. Domain machines trust CORP-ROOT-CA because AD distributes it to them; contractors' personal laptops have never been given the root, so the chain ends in an untrusted root.",
+   "lesson": "Internal CA roots are only trusted where you put them (AD, GPO, MDM). For unmanaged devices either distribute the root deliberately or use publicly trusted certificates on sites they must reach.",
+   "topics": [
+    "PKI",
+    "BYOD"
+   ],
+   "near": {
+    "cert_name_mismatch": "The name matches. The browser doesn't trust who issued it."
+   }
+  },
+  {
+   "dx": "cert_name_mismatch",
+   "from": "Communications team",
+   "subj": "Intranet shows a privacy warning since Monday's renewal",
+   "body": "Since IT renewed something on the intranet server on Monday, https://intranet gives 'Your connection isn't private' for everyone. Clicking through works but people are scared.",
+   "c": {
+    "pki": "certutil -dump new.cer\n  Subject: CN=web07.corp.example\n  Subject Alternative Name: DNS Name=web07.corp.example\n  NotAfter: 12/5/2028\nOld certificate SAN: DNS Name=intranet.corp.example, DNS Name=intranet, DNS Name=web07.corp.example",
+    "ask": "Browser details: NET::ERR_CERT_COMMON_NAME_INVALID.",
+    "change": "Monday: web07 certificate renewed from the 'Corp-WebServer' template with 'Build from this Active Directory information' (subject = computer name).",
+    "dns": "intranet.corp.example CNAME web07.corp.example.",
+    "net": "Chain validates to CORP-ROOT-CA; revocation check OK."
+   },
+   "key": [
+    "pki",
+    "ask"
+   ],
+   "why": "The renewed certificate only names web07. Users browse to 'intranet', which isn't in the SAN, so browsers reject the name. The chain and validity are fine.",
+   "lesson": "Browsers check the Subject Alternative Name only. When renewing, include every name users type (aliases, short names) in the SAN, or the renewal breaks the site even with a valid chain.",
+   "topics": [
+    "PKI",
+    "IIS"
+   ],
+   "near": {
+    "root_not_trusted": "The chain is trusted. Compare the names on the certificate with the name in the address bar."
+   }
+  },
+  {
+   "dx": "service_cert_expired",
+   "from": "HR systems developer",
+   "subj": "HR app can't sync users from AD since Sunday",
+   "body": "Our HR platform syncs users from AD over LDAPS (dc01.corp.example:636). Since Sunday the sync fails with a TLS error. Nobody touched the HR side.",
+   "c": {
+    "pki": "certutil -store My on DC01: Subject CN=dc01.corp.example, Issuer: CN=Commercial CA (public), NotAfter: 12/6/2026 00:00. No newer certificate present.",
+    "ask": "From the HR sync host: openssl s_client -connect dc01.corp.example:636\n... verify error:num=10:certificate has expired ...",
+    "change": "2024: an admin who has since left bought a 2-year public certificate for LDAPS on DC01. No renewal reminder.",
+    "net": "TCP 636 open from the HR sync host.",
+    "events": "No LDAP signing changes; 2887 counts unchanged."
+   },
+   "key": [
+    "pki",
+    "ask"
+   ],
+   "why": "The certificate DC01 presents on LDAPS expired on 6 Dec. Clients that validate the server certificate refuse the TLS handshake, so the sync fails though the port is open.",
+   "lesson": "Every certificate needs an owner and a renewal reminder. For LDAPS prefer an autoenrolled internal DC certificate (Kerberos Authentication template) which renews itself.",
+   "topics": [
+    "PKI",
+    "LDAP"
+   ],
+   "near": {
+    "ldap_signing": "LDAPS already satisfies signing. The TLS session fails because of the certificate's date."
+   }
+  },
+  {
+   "dx": "smb1_only",
+   "from": "Reception & admin office",
+   "subj": "Old copier can't deliver documents to the new file server",
+   "body": "The old copier in admin used to save documents straight into our shared folder. That stopped when IT moved our shares to the new FILES05. The copier says 'connection failed'. It worked for years to the old server.",
+   "c": {
+    "shares": "FILES05 (Windows Server 2022): Get-SmbServerConfiguration | fl EnableSMB1Protocol -> False\nGet-WindowsFeature FS-SMB1 -> Available (not installed).\nOld FILES02 (2012 R2): SMB1 enabled.",
+    "ask": "Copier network settings page (firmware 2014): SMB client: SMB 1.0 (CIFS) only. No newer protocol option.",
+    "net": "Copier 10.20.5.60 reaches FILES05 on TCP 445.",
+    "change": "Last week: file shares migrated from FILES02 to FILES05; FILES02 retired.",
+    "adobj": "Scan account svc-scan enabled, password unchanged."
+   },
+   "key": [
+    "shares",
+    "ask"
+   ],
+   "why": "The copier can only speak SMB1. FILES05 doesn't have SMB1 installed (the safe default since Server 2016/2019), so the session fails, while the old 2012 R2 server still accepted SMB1.",
+   "lesson": "Don't re-enable SMB1 on a file server for one device: update the firmware, replace the device, or use scan-to-email / SFTP. Check device SMB versions before migrating file servers.",
+   "topics": [
+    "SMB",
+    "Printers"
+   ],
+   "near": {
+    "smb_signing": "Signing doesn't come into it: the copier can't speak any SMB version the server offers."
+   }
+  },
+  {
+   "dx": "ntfs_inherit_broken",
+   "from": "Legal team",
+   "subj": "Legal can open everything except the Contracts folder",
+   "body": "Everyone in Legal can open the other folders on L: as usual, but Contracts gives 'You don't currently have permission to access this folder'. It's been like that since the archive reorganisation.",
+   "c": {
+    "shares": "icacls D:\\Legal\n  CORP\\Legal-Staff:(I)(OI)(CI)(M)\n  BUILTIN\\Administrators:(I)(OI)(CI)(F)\nicacls D:\\Legal\\Contracts\n  CORP\\legal-archive:(OI)(CI)(F)\n  BUILTIN\\Administrators:(OI)(CI)(F)\n(no (I) entries: inheritance disabled)",
+    "change": "Last week: Contracts moved in from the old archive server with robocopy /COPYALL, which kept its old ACL.",
+    "adobj": "Users in Legal-Staff.",
+    "gpresult": "Not relevant.",
+    "ask": "\"Share permissions: Everyone Change. Same for all of L:.\""
+   },
+   "key": [
+    "shares",
+    "change"
+   ],
+   "why": "Contracts was copied with its old ACL and inheritance turned off, so the Legal-Staff permission on D:\\Legal doesn't flow into it. Only legal-archive and Administrators can open it.",
+   "lesson": "In icacls, (I) marks inherited entries. A folder with no (I) lines has inheritance disabled. Copying with /COPYALL or /SEC brings old ACLs along; re-enable inheritance (icacls /inheritance:e) after moves.",
+   "topics": [
+    "NTFS",
+    "Permissions"
+   ],
+   "near": {
+    "share_perm_restrict": "The share is the same for all of L:. Only one folder's NTFS ACL is different."
+   }
+  },
+  {
+   "dx": "abe_hidden",
+   "from": "Priya, Planning (new hire)",
+   "subj": "Folder everyone talks about isn't on the drive",
+   "body": "My team keeps saying 'it's in Q4 Planning on the P: drive'. On my P: there is no such folder. They can see it, I can't. Is my drive broken?",
+   "c": {
+    "shares": "Share 'dept$' on FILES01: Access-based enumeration: Enabled.\nNTFS D:\\Dept\\Q4 Planning: CORP\\Planning-Team Modify; inheritance disabled.",
+    "adobj": "Get-ADUser p.rao -Properties MemberOf -> Staff-All, Dept-Readers (not Planning-Team).",
+    "ask": "\"If I type P:\\Q4 Planning in Explorer I get 'Access is denied'.\"",
+    "net": "P: maps fine; other folders open.",
+    "change": "Onboarding request asked for 'same access as Sam' but only Dept-Readers was added."
+   },
+   "key": [
+    "shares",
+    "adobj"
+   ],
+   "why": "The share uses access-based enumeration, which hides folders the user can't read. Priya isn't in Planning-Team, so Q4 Planning is invisible to her. The drive is fine; the folder is hidden because she has no access.",
+   "lesson": "With ABE on, 'the folder isn't there' means 'you don't have access'. Typing the full path turns it into an Access denied. Fix group membership, not the share.",
+   "topics": [
+    "File services",
+    "Permissions"
+   ],
+   "near": {
+    "group_token_stale": "She was never added to the group. Nothing is waiting on a new logon."
+   }
+  },
+  {
+   "dx": "fsrm_quota",
+   "from": "Marketing team",
+   "subj": "Can't save to the Marketing share, server has loads of room",
+   "body": "Since this afternoon nobody in Marketing can save to M:. The error says there isn't room. IT tells us the server has hundreds of GB free, so what is it?",
+   "c": {
+    "ask": "\"There is not enough space on M:\\. 12.4 MB is needed to copy this item. Delete or move files so you have enough space.\"",
+    "shares": "FSRM Quotas on FILES01: D:\\Shares\\Marketing: Hard quota 500 GB, Used 499.99 GB (100%).\nGet-Volume D: SizeRemaining 612 GB.",
+    "events": "FILES01 Application log, SRMSVC: User CORP\\e.lund has reached the hard quota limit on D:\\Shares\\Marketing (500 GB).",
+    "change": "Video team started storing raw footage under Marketing\\Campaigns two weeks ago.",
+    "net": "Share reachable; reads fine."
+   },
+   "key": [
+    "shares",
+    "events"
+   ],
+   "why": "The volume has plenty of room but FSRM enforces a 500 GB hard quota on the Marketing folder, which raw video has filled. Windows reports a hard quota as 'not enough space' because the folder appears full.",
+   "lesson": "'Not enough space' on a share with a free volume = check FSRM (or NTFS per-user) quotas. Hard quotas block writes; soft quotas only warn. Set threshold notifications so owners hear at 85%.",
+   "topics": [
+    "File services",
+    "FSRM"
+   ],
+   "near": {
+    "share_perm_restrict": "Reading works and permissions haven't changed. Writes fail for a size reason."
+   }
+  },
+  {
+   "dx": "dfsr_staging",
+   "from": "Engineering manager",
+   "subj": "CAD drawings take days to show up in the other office",
+   "body": "Our engineers in Bristol save CAD assemblies to the engineering share and Glasgow sees them 2-3 days later. Word and Excel files sync in minutes. This started when we moved to the big 3D models.",
+   "c": {
+    "events": "FILES-BRS DFS Replication log, repeated hourly:\nEvent 4202: The DFS Replication service has detected that the staging space in use for the replicated folder at local path D:\\Engineering is above the high watermark. The service will attempt to delete the oldest staging files. Performance may be affected.\nEvent 4204: The DFS Replication service has successfully deleted old staging files for the replicated folder at local path D:\\Engineering.",
+    "shares": "Get-DfsrBacklog -SourceComputerName FILES-BRS -DestinationComputerName FILES-GLA -FolderName Engineering -> 3,812 files.\nStaging quota for Engineering: 4,096 MB. 32 largest files total ~61 GB; biggest file 7.8 GB.",
+    "net": "WAN Bristol-Glasgow 200 Mbps, 30% utilised.",
+    "change": "No DFS changes; the 3D CAD rollout started in October.",
+    "repadmin": "AD replication healthy."
+   },
+   "key": [
+    "events",
+    "shares"
+   ],
+   "why": "The staging area is only 4 GB, smaller than single CAD files. DFSR keeps hitting the high watermark (4202), purging staging (4204) and restaging, so large files crawl and the backlog grows.",
+   "lesson": "Size the DFSR staging quota at least as big as the 32 largest files in the replicated folder (Microsoft's guidance). Repeated 4202/4204 events are the sign it's too small.",
+   "topics": [
+    "DFSR"
+   ],
+   "near": {
+    "dfsr_conflict": "Nothing is being overwritten, it's just arriving very late. Look at the staging events."
+   }
+  },
+  {
+   "dx": "gmsa_retrieve",
+   "from": "App support",
+   "subj": "Reporting service won't start on the new second node",
+   "body": "We added APP02 next to APP01 for the reporting service. On APP02 the ReportEngine service won't start: 'logon failure'. Same account, same settings, works on APP01.",
+   "c": {
+    "adobj": "Get-ADServiceAccount gmsa-report -Properties PrincipalsAllowedToRetrieveManagedPassword\nPrincipalsAllowedToRetrieveManagedPassword : {CN=APP01,OU=Servers,DC=corp,DC=example}",
+    "svc": "On APP02: Test-ADServiceAccount gmsa-report -> False\nOn APP01: Test-ADServiceAccount gmsa-report -> True\nReportEngine log on as: CORP\\gmsa-report$ (no password stored).",
+    "events": "APP02 System log: Event 7000, Service Control Manager: The ReportEngine service failed to start due to the following error: The service did not start due to a logon failure.",
+    "change": "APP02 built from the APP01 runbook on Thursday.",
+    "kerb": "KDS root key exists (created 2023). setspn -X: 0 duplicates."
+   },
+   "key": [
+    "adobj",
+    "svc"
+   ],
+   "why": "The service uses a group managed service account. Only APP01 is allowed to retrieve its password, so APP02 can't get the password and the service can't log on. Nothing is wrong with the account itself.",
+   "lesson": "For a gMSA, every host that runs it must be in PrincipalsAllowedToRetrieveManagedPassword (ideally via a group, then reboot or klist purge on the host). 'Test-ADServiceAccount' on the host tells you quickly.",
+   "topics": [
+    "Services",
+    "Active Directory"
+   ],
+   "near": {
+    "svc_acct_password": "Nobody stores or changes this password: Windows fetches it. Which hosts may fetch it?"
+   }
+  }
+ ]
+}
