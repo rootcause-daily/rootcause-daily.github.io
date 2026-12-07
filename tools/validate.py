@@ -215,7 +215,9 @@ def main():
         for w in warns:
             print(f"    warn   {w}")
         failed |= bool(errs)
-        if not errs:
+        if not errs and n == 0:
+            print("    (no tickets yet: not listed in the game)")
+        if not errs and n > 0:
             packs[p["id"]] = {"id": p["id"], "title": p["title"], "blurb": p["blurb"], "file": path.name, "cases": n}
 
     new_index = [packs[i] for i in order if i in packs] + [packs[i] for i in sorted(packs) if i not in order]

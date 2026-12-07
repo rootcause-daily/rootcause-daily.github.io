@@ -81,6 +81,10 @@ Write **batch files** at the path your task gives you, each holding about **20 c
 7. Keep findings concise: a few lines of output, or a packet/log table of roughly 3-15 rows.
 8. English, plain style. Use `topics` for 1-3 short tags (e.g. exam domain names or technologies).
 
+## Scratch files
+Keep any helper scripts in your OWN folder: `<scratchpad>/<your-tag>/` (e.g. `.../scratchpad/linux-d/`).
+The scratchpad is shared with other helpers; never run or overwrite a script you didn't write.
+
 ## Workflow
 1. Read the pack file (`site/packs/<pack>.json`): categories, actions (ids, labels, defaults),
    diagnoses (names, aka), and skim existing cases for style and to avoid overlap.

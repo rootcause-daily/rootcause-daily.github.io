@@ -61,3 +61,14 @@ Writers flag details they weren't certain of. Check these before using the ticke
   → /usr/sbin/nologin; InnoDB temp files as /tmp/ibXXXXXX (deleted); VMware cmd_age=180s vs Tools' 180 s disk timeout.
 - NFS hang wchan shown as rpc_wait_bit_killable (killable on modern kernels, so no "can't kill" claim).
 - CRLF hosts-list case: ssh's garbled ": Name or service not known" line is approximated.
+
+## Networkle (founder, 45 tickets)
+- Wireshark Info strings from memory: RST to closed port "Seq=1 Ack=1"; "Client Hello (SNI=…)" (newer Wireshark only);
+  frame lengths (60-byte padded RSTs, 214-byte G.711 RTP); RADIUS "Duplicate Request" suffix; zero-window probe rows.
+- Vendor log formats to verify: ASA 106023/106015/302014 ("Conn-timeout"); NPS 6273 reason 265; ISC dhcpd "wrong network"
+  NAK; Linux "Possible SYN flooding… Sending cookies"; pfirewall.log lines; SMBServer/Audit 3000 (only with SMB1 auditing).
+  Generic (not exact syntax): IPS threat log, cloud-proxy/MPLS details, "NAT pool exhausted".
+- Arguable answers: dhcp_nak relies on a buggy client retrying after NAK; nat_hairpin shown as drop (some routers half-DNAT);
+  mtu_blackhole vs mss_clamp and bufferbloat vs link_saturated overlap (no cross-accepts); arp_spoof includes TLS re-signing.
+- Approximations: krb_spn assumes decrypted HTTPS (stated); ldap_bind shows cleartext simple bind on 389; Kerberos skew
+  timestamps in the note; Windows SYN retry timings; `tcp-map … window-scale clear` syntax.

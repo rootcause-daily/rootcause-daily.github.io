@@ -1,0 +1,1164 @@
+{
+ "pack": "network",
+ "cases": [
+  {
+   "dx": "asym_route",
+   "subj": "New DMZ web server reachable from some subnets only",
+   "body": "web-dmz15 (10.90.2.15) went live Thursday. From the 10.10.x office ranges HTTPS just times out, but from the server VLANs it loads fine. Server team says the box is healthy. Could the new NIC driver be dodgy?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.12.40",
+       "10.90.2.15",
+       "TCP",
+       66,
+       "53318 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "1.004311",
+       "10.10.12.40",
+       "10.90.2.15",
+       "TCP",
+       66,
+       "[TCP Retransmission] 53318 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "3.012877",
+       "10.10.12.40",
+       "10.90.2.15",
+       "TCP",
+       66,
+       "[TCP Retransmission] 53318 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ]
+     ],
+     "note": "Office PC 10.10.12.40."
+    },
+    "far": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.12.40",
+       "10.90.2.15",
+       "TCP",
+       66,
+       "53318 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.000088",
+       "10.90.2.15",
+       "10.10.12.40",
+       "TCP",
+       66,
+       "443 → 53318 [SYN, ACK] Seq=0 Ack=1 Win=64240 Len=0 MSS=1460 SACK_PERM WS=128"
+      ],
+      [
+       "1.004390",
+       "10.10.12.40",
+       "10.90.2.15",
+       "TCP",
+       66,
+       "[TCP Retransmission] 53318 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "1.004461",
+       "10.90.2.15",
+       "10.10.12.40",
+       "TCP",
+       66,
+       "[TCP Retransmission] 443 → 53318 [SYN, ACK] Seq=0 Ack=1 Win=64240 Len=0 MSS=1460 SACK_PERM WS=128"
+      ]
+     ],
+     "note": "Capture on web-dmz15: every SYN arrives and is answered. Incoming SYNs come from fw-dc1's MAC; the SYN/ACKs go to dmz-rtr, whose route to 10.10.0.0/16 points at fw-dc2."
+    },
+    "device": "fw-dc1: %ASA-6-302013: Built inbound TCP connection 77812 for office:10.10.12.40/53318 to dmz:10.90.2.15/443\nfw-dc2: %ASA-6-106015: Deny TCP (no connection) from 10.90.2.15/443 to 10.10.12.40/53318 flags SYN ACK on interface dmz",
+    "change": "\"Thursday we also tuned OSPF costs on dmz-rtr so DC2 carries more outbound traffic.\"",
+    "scope": "\"Office ranges fail. Server VLANs (which don't cross either firewall) are fine.\"",
+    "f_dns": "web-dmz15.corp.example → 10.90.2.15, correct."
+   },
+   "key": [
+    "far",
+    "device"
+   ],
+   "why": "The SYN enters through fw-dc1, which builds the connection state, but the server's SYN/ACK leaves through fw-dc2 after the OSPF change. fw-dc2 never saw the SYN, so it drops the SYN/ACK as 'no connection'. The server is fine; the path is asymmetric across two independent stateful firewalls.",
+   "lesson": "If the server's capture shows SYN in and SYN/ACK out but the client never gets the SYN/ACK, follow the return path. Stateful firewalls must see both directions of a flow; log lines like 'Deny TCP (no connection) ... flags SYN ACK' are the classic sign of asymmetric routing.",
+   "topics": [
+    "Routing",
+    "Firewalls"
+   ],
+   "near": {
+    "fw_drop_syn": "The SYN gets through: the server answers it. What happens to the answer?"
+   },
+   "from": "Network operations"
+  },
+  {
+   "dx": "fw_idle_timeout",
+   "subj": "First report every morning fails, then everything works",
+   "body": "Our reporting service (Java, connection pool to SQL Server) throws 'Connection timed out' / 'Socket closed' on the first few reports each morning. After a couple of minutes it's fine all day. DBA says the database is healthy and saw no errors.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.4.31",
+       "10.30.5.20",
+       "TCP",
+       310,
+       "50122 → 1433 [PSH, ACK] Seq=88001 Ack=412337 Win=1026 Len=256"
+      ],
+      [
+       "0.210442",
+       "10.20.4.31",
+       "10.30.5.20",
+       "TCP",
+       310,
+       "[TCP Retransmission] 50122 → 1433 [PSH, ACK] Seq=88001 Ack=412337 Win=1026 Len=256"
+      ],
+      [
+       "0.633107",
+       "10.20.4.31",
+       "10.30.5.20",
+       "TCP",
+       310,
+       "[TCP Retransmission] 50122 → 1433 [PSH, ACK] Seq=88001 Ack=412337 Win=1026 Len=256"
+      ],
+      [
+       "1.481925",
+       "10.20.4.31",
+       "10.30.5.20",
+       "TCP",
+       310,
+       "[TCP Retransmission] 50122 → 1433 [PSH, ACK] Seq=88001 Ack=412337 Win=1026 Len=256"
+      ],
+      [
+       "3.170550",
+       "10.20.4.31",
+       "10.30.5.20",
+       "TCP",
+       310,
+       "[TCP Retransmission] 50122 → 1433 [PSH, ACK] Seq=88001 Ack=412337 Win=1026 Len=256"
+      ],
+      [
+       "30.002113",
+       "10.20.4.31",
+       "10.30.5.20",
+       "TCP",
+       74,
+       "50188 → 1433 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=902114 TSecr=0 WS=128"
+      ],
+      [
+       "30.003011",
+       "10.30.5.20",
+       "10.20.4.31",
+       "TCP",
+       74,
+       "1433 → 50188 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1460 WS=256 SACK_PERM TSval=4411902 TSecr=902114"
+      ]
+     ],
+     "note": "App server rpt02 at 07:58. The pooled connection on port 50122 last carried traffic at 18:12 yesterday. The fresh connection at 30 s works."
+    },
+    "io": "Pooled connections are idle from about 18:00 to 07:55. No TCP keepalives are sent during the night.",
+    "device": "fw-core: %ASA-6-302014: Teardown TCP connection 551203 for app:10.20.4.31/50122 to db:10.30.5.20/1433 duration 1:00:04 bytes 500338 Conn-timeout\nfw-core: timeout conn 1:00:00",
+    "far": "On sql05, netstat -ano | findstr 50122:\n  TCP    10.30.5.20:1433    10.20.4.31:50122    ESTABLISHED    2264\nNo packets from 10.20.4.31:50122 arrive this morning.",
+    "change": "\"The DB moved behind the new core firewall last month. Before that it was on the same VLAN as the app.\"",
+    "scope": "\"Only the first reports of the day, or after lunch on quiet days.\""
+   },
+   "key": [
+    "device",
+    "capture",
+    "far"
+   ],
+   "why": "The firewall deletes idle TCP state after 1 hour. The pooled connections sit idle all night (Linux keepalive only starts after 2 hours), so in the morning the app writes on a connection the firewall no longer knows and silently drops. Both endpoints still think it's open until the app gives up and reconnects.",
+   "lesson": "Failures on the first use after idle, while new connections work, point to a stateful device timing out the session. Send keepalives (or validate pooled connections) more often than the shortest idle timeout in the path, or raise that timeout for the flow.",
+   "topics": [
+    "Firewalls",
+    "TCP keepalive"
+   ],
+   "near": {
+    "slow_server": "SQL never even sees the query. Where did the packets go?"
+   },
+   "from": "Reporting team lead"
+  },
+  {
+   "dx": "dns_forwarder",
+   "subj": "Internet websites dead at Lisbon, intranet fine",
+   "body": "Since this morning nothing on the internet loads at the Lisbon office ('DNS_PROBE_FINISHED_BAD_CONFIG' / 'server failure'). Intranet and file shares work. I can ping our provider's router by IP so the line is up.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.61.0.44",
+       "10.61.0.5",
+       "DNS",
+       76,
+       "Standard query 0x7f31 A www.example.org"
+      ],
+      [
+       "4.003217",
+       "10.61.0.5",
+       "10.61.0.44",
+       "DNS",
+       76,
+       "Standard query response 0x7f31 Server failure A www.example.org"
+      ],
+      [
+       "4.110285",
+       "10.61.0.44",
+       "10.61.0.5",
+       "DNS",
+       85,
+       "Standard query 0x2d0e A intranet.corp.example"
+      ],
+      [
+       "4.110801",
+       "10.61.0.5",
+       "10.61.0.44",
+       "DNS",
+       101,
+       "Standard query response 0x2d0e A intranet.corp.example A 10.10.20.30"
+      ]
+     ],
+     "note": "Lisbon PC. 10.61.0.5 is the local DC/DNS server."
+    },
+    "far": {
+     "pcap": [
+      [
+       "0.000210",
+       "10.61.0.5",
+       "198.51.100.53",
+       "DNS",
+       87,
+       "Standard query 0x91c2 A www.example.org OPT"
+      ],
+      [
+       "2.001344",
+       "10.61.0.5",
+       "198.51.100.54",
+       "DNS",
+       87,
+       "Standard query 0x4410 A www.example.org OPT"
+      ],
+      [
+       "3.003559",
+       "10.61.0.5",
+       "198.51.100.53",
+       "DNS",
+       87,
+       "Standard query 0x0ae7 A www.example.org OPT"
+      ]
+     ],
+     "note": "Capture on the DNS server 10.61.0.5 for the same lookup: queries to both forwarders, no responses."
+    },
+    "device": "lis-dc01> Get-DnsServerForwarder\nIPAddress : {198.51.100.53, 198.51.100.54}\nUseRootHint : False\nedge-rtr: outbound UDP/53 from 10.61.0.5 permitted; 0 replies received.",
+    "change": "\"We moved to a new internet provider on Saturday. New line, new router config.\"",
+    "f_arp": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.61.0.44",
+       "203.0.113.1",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=12/3072, ttl=128 (reply in 2)"
+      ],
+      [
+       "0.008110",
+       "203.0.113.1",
+       "10.61.0.44",
+       "ICMP",
+       74,
+       "Echo (ping) reply    id=0x0001, seq=12/3072, ttl=253 (request in 1)"
+      ]
+     ]
+    }
+   },
+   "key": [
+    "capture",
+    "far",
+    "device"
+   ],
+   "why": "The Lisbon DNS server answers internal zones itself but forwards everything else to the old provider's resolvers, which no longer answer customers from the new line. With root hints disabled it has nowhere else to go, so after timing out it returns SERVFAIL. The line itself works, as the ping by IP shows.",
+   "lesson": "SERVFAIL for external names while internal names resolve = the resolver can't complete recursion: check its forwarders (or root hints) from the DNS server itself. When you change ISP, update DNS forwarders that point at ISP resolvers.",
+   "topics": [
+    "DNS"
+   ],
+   "near": {
+    "dns_unreach": "The client's DNS server answers quickly enough with SERVFAIL. It's that server's upstream that is silent."
+   },
+   "from": "Lisbon office admin"
+  },
+  {
+   "dx": "dhcp_nak",
+   "subj": "Meeting room screen lost its network after the floor shuffle",
+   "body": "The digital signage player in room 5.12 shows 'no network' since IT re-patched the 5th floor on Friday. Other devices in the room are online. We power-cycled the screen but not the little player box, it's bolted behind the panel.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Request - Transaction ID 0x3e01aa17"
+      ],
+      [
+       "0.004118",
+       "10.15.0.1",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP NAK - Transaction ID 0x3e01aa17"
+      ],
+      [
+       "10.003302",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Request - Transaction ID 0x3e01aa18"
+      ],
+      [
+       "10.007511",
+       "10.15.0.1",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP NAK - Transaction ID 0x3e01aa18"
+      ],
+      [
+       "20.006820",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Request - Transaction ID 0x3e01aa19"
+      ],
+      [
+       "20.010944",
+       "10.15.0.1",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP NAK - Transaction ID 0x3e01aa19"
+      ]
+     ],
+     "note": "Mirror of the player's switch port. Every Request carries Option 50 Requested IP 10.13.0.57. The player never sends a Discover."
+    },
+    "device": "dhcp01 (ISC dhcpd) log:\nDHCPREQUEST for 10.13.0.57 from 00:1e:c0:5a:77:12 via 10.15.0.1: wrong network.\nDHCPNAK on 10.13.0.57 to 00:1e:c0:5a:77:12 via 10.15.0.1\nScope 10.15.0.0/24: 142 of 200 leases free.",
+    "change": "\"Friday's re-patch moved room 5.12 from VLAN 130 (10.13.0.0/24) to VLAN 150 (10.15.0.0/24).\"",
+    "scope": "\"Laptops and phones in the same room got new 10.15 addresses without trouble.\""
+   },
+   "key": [
+    "capture",
+    "device",
+    "change"
+   ],
+   "why": "The player still holds a lease from its old subnet (10.13.0.57) and keeps asking to keep it. The DHCP server correctly refuses with a NAK because the request arrives via the 10.15.0.1 relay, but the player's firmware just repeats the Request instead of starting over with a Discover. Relay and scope are fine; other devices got leases.",
+   "lesson": "A DHCP NAK means 'that address is wrong for where you are now', typical after moving a device to another VLAN. A healthy client restarts with Discover; one that loops on Request needs its lease released (reboot the device itself, or clear its lease).",
+   "topics": [
+    "DHCP",
+    "VLANs"
+   ],
+   "near": {
+    "dhcp_exhausted": "The scope has 142 free leases and the server is answering. Read what the player asks for."
+   },
+   "from": "AV technician"
+  },
+  {
+   "dx": "stale_arp",
+   "subj": "Swapped the appliance hardware, only half the company can see it",
+   "body": "We replaced the log collector appliance this morning, same IP 10.20.1.40, old one powered off. People in the server VLAN can reach it, but everyone else times out. Firewall team swears nothing changed. It's been three hours.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.1.12",
+       "10.20.1.40",
+       "TCP",
+       74,
+       "40211 → 514 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=11223344 TSecr=0 WS=128"
+      ],
+      [
+       "0.000143",
+       "10.20.1.40",
+       "10.20.1.12",
+       "TCP",
+       74,
+       "514 → 40211 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=99001 TSecr=11223344 WS=128"
+      ],
+      [
+       "0.000221",
+       "10.20.1.12",
+       "10.20.1.40",
+       "TCP",
+       66,
+       "40211 → 514 [ACK] Seq=1 Ack=1 Win=502 Len=0 TSval=11223344 TSecr=99001"
+      ]
+     ],
+     "note": "Captured on the new appliance (eth0, MAC 3c:fd:fe:9a:41:20). Only same-VLAN peers appear; nothing at all arrives from the router (10.20.1.1) for off-subnet clients."
+    },
+    "f_arp": {
+     "pcap": [
+      [
+       "0.000000",
+       "3c:fd:fe:9a:41:20",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.1.12? Tell 10.20.1.40"
+      ],
+      [
+       "0.000301",
+       "00:50:56:a1:22:01",
+       "3c:fd:fe:9a:41:20",
+       "ARP",
+       60,
+       "10.20.1.12 is at 00:50:56:a1:22:01"
+      ]
+     ],
+     "note": "30 minutes of capture on the appliance: no gratuitous ARP or announcement from 10.20.1.40 since it booted."
+    },
+    "device": "core-rtr# show ip arp 10.20.1.40\nProtocol  Address      Age (min)  Hardware Addr   Type   Interface\nInternet  10.20.1.40        176   0050.56a1.0c3e  ARPA   Vlan20\ncore-rtr# show mac address-table address 0050.56a1.0c3e\n(no entries)",
+    "change": "\"Hardware swap at 07:30. New box is configured with a static IP from the old config backup.\"",
+    "scope": "\"Server VLAN fine, users and other sites all time out.\""
+   },
+   "key": [
+    "device",
+    "f_arp"
+   ],
+   "why": "The router still maps 10.20.1.40 to the old appliance's MAC (entry 176 minutes old, default ARP timeout 4 hours) and keeps sending off-subnet traffic to a MAC that no longer exists. The new box never announced itself with a gratuitous ARP. Same-VLAN hosts re-ARPed within minutes, which is why they work.",
+   "lesson": "Same IP on new hardware = new MAC. Neighbours keep the old mapping until their ARP entry ages out (often hours on routers) unless the new host sends a gratuitous ARP. Clear the ARP entry on the gateway or send one (arping -U) after a swap or failover.",
+   "topics": [
+    "ARP",
+    "Routing"
+   ],
+   "near": {
+    "fw_drop_syn": "Nothing from off-subnet even reaches the appliance. Check where the gateway is sending it at Layer 2."
+   },
+   "from": "Linux admin"
+  },
+  {
+   "dx": "rogue_dhcp",
+   "subj": "Half the sales floor has no internet after the training day",
+   "body": "After yesterday's training session several of us can't reach anything. My laptop shows IP 192.168.0.23 which looks different from usual (I think it's normally 10-something). Others on the same floor are fine. Restarting didn't help.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x55f0e120"
+      ],
+      [
+       "0.001902",
+       "192.168.0.1",
+       "255.255.255.255",
+       "DHCP",
+       590,
+       "DHCP Offer    - Transaction ID 0x55f0e120"
+      ],
+      [
+       "0.012881",
+       "10.12.0.1",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Offer    - Transaction ID 0x55f0e120"
+      ],
+      [
+       "0.013310",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       356,
+       "DHCP Request  - Transaction ID 0x55f0e120"
+      ],
+      [
+       "0.015007",
+       "192.168.0.1",
+       "255.255.255.255",
+       "DHCP",
+       590,
+       "DHCP ACK      - Transaction ID 0x55f0e120"
+      ]
+     ],
+     "note": "Offer 1: Your IP 192.168.0.23, Server Identifier 192.168.0.1, Router 192.168.0.1, DNS 192.168.0.1. Offer 2: Your IP 10.12.0.88, Server Identifier 10.10.1.20 (relayed). The Request names server 192.168.0.1."
+    },
+    "device": "access-sw5# show mac address-table | include Gi1/0/18\n  12    7c:8b:ca:11:4e:90    DYNAMIC     Gi1/0/18\naccess-sw5# show interfaces Gi1/0/18 description: MEETING-RM-B wall port\nDHCP snooping: not enabled on VLAN 12.",
+    "change": "\"The trainer brought a little wireless router for the session in meeting room B. Not sure if it's still plugged in.\"",
+    "scope": "\"About half the sales floor. Everyone who's fine has a 10.12 address.\"",
+    "f_dns": "Queries go to 192.168.0.1 and get no answer."
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "A consumer router plugged into the meeting-room wall port is running its own DHCP server on the sales VLAN. It answers faster than the relayed corporate server, so clients that renew take its 192.168.0.x lease with a gateway and DNS that lead nowhere.",
+   "lesson": "Two DHCP Offers for one Discover = a second DHCP server on the segment. Find it by the Offer's source MAC in the switch MAC table. DHCP snooping (trusting only uplink ports) stops this for good.",
+   "topics": [
+    "DHCP",
+    "Switching"
+   ],
+   "from": "Sales team assistant"
+  },
+  {
+   "dx": "tls_version",
+   "subj": "Handheld scanners stopped syncing with the inventory service",
+   "body": "Our older handheld barcode scanners (the grey ones) can't sync since Tuesday: 'Cannot establish secure connection'. The newer scanners and the web UI work. Ops did 'security hardening' on the server, whatever that means.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.8.71",
+       "10.20.30.15",
+       "TCP",
+       62,
+       "1077 → 443 [SYN] Seq=0 Win=32768 Len=0 MSS=1460"
+      ],
+      [
+       "0.000241",
+       "10.20.30.15",
+       "10.20.8.71",
+       "TCP",
+       58,
+       "443 → 1077 [SYN, ACK] Seq=0 Ack=1 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "0.004410",
+       "10.20.8.71",
+       "10.20.30.15",
+       "TCP",
+       60,
+       "1077 → 443 [ACK] Seq=1 Ack=1 Win=32768 Len=0"
+      ],
+      [
+       "0.009871",
+       "10.20.8.71",
+       "10.20.30.15",
+       "TLSv1",
+       156,
+       "Client Hello"
+      ],
+      [
+       "0.010312",
+       "10.20.30.15",
+       "10.20.8.71",
+       "TLSv1",
+       61,
+       "Alert (Level: Fatal, Description: Protocol Version)"
+      ],
+      [
+       "0.010390",
+       "10.20.30.15",
+       "10.20.8.71",
+       "TCP",
+       60,
+       "443 → 1077 [FIN, ACK] Seq=8 Ack=103 Win=64128 Len=0"
+      ]
+     ],
+     "note": "Old scanner (10.20.8.71) syncing to inv-api (10.20.30.15)."
+    },
+    "f_tls": "Old scanner Client Hello: Version TLS 1.0 (0x0301), no supported_versions extension; cipher suites include TLS_RSA_WITH_AES_128_CBC_SHA.\nNew scanner Client Hello: TLS 1.2 → handshake completes.",
+    "change": "\"Tuesday: nginx on inv-api set to 'ssl_protocols TLSv1.2 TLSv1.3;' per the audit findings.\"",
+    "far": "Server certificate CN=inv-api.corp.example, valid until 2027-08-14, chain complete."
+   },
+   "key": [
+    "capture",
+    "f_tls",
+    "change"
+   ],
+   "why": "The old scanners only speak TLS 1.0. After the hardening the server accepts only TLS 1.2 and 1.3, so it answers the TLS 1.0 Client Hello with a fatal protocol_version alert. The certificate is fine; the protocol versions simply don't overlap.",
+   "lesson": "A fatal 'Protocol Version' alert right after the Client Hello means the client and server have no TLS version in common. Read the version in the Client Hello. Fix the client (update/replace) rather than re-enabling TLS 1.0, or isolate it behind a dedicated endpoint.",
+   "topics": [
+    "TLS"
+   ],
+   "near": {
+    "tls_cipher": "The server rejects the version before it ever looks at ciphers. Which alert did it send?"
+   },
+   "from": "Warehouse IT"
+  },
+  {
+   "dx": "tls_sni",
+   "subj": "Nagios: CRITICAL certificate name mismatch on status page",
+   "body": "check_http on mon01 for https://status.corp.example reports 'CRITICAL - Certificate CN www.corp.example does not match status.corp.example' since the site moved to the shared reverse proxy. In a browser the certificate is correct. Please fix the cert.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.50.5",
+       "10.10.20.80",
+       "TCP",
+       74,
+       "39950 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=7001221 TSecr=0 WS=128"
+      ],
+      [
+       "0.000162",
+       "10.10.20.80",
+       "10.10.50.5",
+       "TCP",
+       74,
+       "443 → 39950 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=301877 TSecr=7001221 WS=128"
+      ],
+      [
+       "0.000240",
+       "10.10.50.5",
+       "10.10.20.80",
+       "TCP",
+       66,
+       "39950 → 443 [ACK] Seq=1 Ack=1 Win=502 Len=0 TSval=7001221 TSecr=301877"
+      ],
+      [
+       "0.001102",
+       "10.10.50.5",
+       "10.10.20.80",
+       "TLSv1.2",
+       283,
+       "Client Hello"
+      ],
+      [
+       "0.002377",
+       "10.10.20.80",
+       "10.10.50.5",
+       "TLSv1.2",
+       1611,
+       "Server Hello, Certificate, Server Key Exchange, Server Hello Done"
+      ]
+     ],
+     "note": "mon01 running check_http -H status.corp.example -S."
+    },
+    "f_tls": "mon01 Client Hello: no server_name extension.\nBrowser Client Hello to the same IP: 'Client Hello (SNI=status.corp.example)' and the server returns CN=status.corp.example.\nWithout SNI the proxy returns its default certificate, CN=www.corp.example.",
+    "change": "\"status.corp.example moved onto rproxy01 last week, which hosts 14 sites on one IP.\"",
+    "far": "rproxy01 has a valid certificate for status.corp.example (SAN status.corp.example, expires 2027-05-01) bound to the status vhost."
+   },
+   "key": [
+    "f_tls",
+    "far"
+   ],
+   "why": "The proxy picks the certificate based on the SNI name in the Client Hello. check_http only sends SNI with --sni, so the proxy can't tell which site is wanted and returns its default certificate. The status site's own certificate is correct, as the browser shows.",
+   "lesson": "When many HTTPS sites share one IP, the server needs SNI to pick the right certificate. 'Wrong certificate for some clients only' = check whether the Client Hello carries server_name (old tools and libraries often need it enabled).",
+   "topics": [
+    "TLS",
+    "Monitoring"
+   ],
+   "near": {
+    "cert_name": "The status certificate's SAN is correct. Why did the proxy send a different one?"
+   },
+   "from": "Monitoring"
+  },
+  {
+   "dx": "cert_expired",
+   "subj": "Everything talking to api.corp.example broke at midnight",
+   "body": "Since about 00:00 every client of api.corp.example fails: the mobile app, curl, our batch jobs. Error says something about the certificate. We're in a change freeze, nobody touched anything!",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.9.40",
+       "10.10.20.90",
+       "TLSv1.2",
+       312,
+       "Client Hello (SNI=api.corp.example)"
+      ],
+      [
+       "0.001811",
+       "10.10.20.90",
+       "10.10.9.40",
+       "TLSv1.2",
+       3105,
+       "Server Hello, Certificate, Server Key Exchange, Server Hello Done"
+      ],
+      [
+       "0.003322",
+       "10.10.9.40",
+       "10.10.20.90",
+       "TLSv1.2",
+       73,
+       "Alert (Level: Fatal, Description: Certificate Expired)"
+      ],
+      [
+       "0.003401",
+       "10.10.9.40",
+       "10.10.20.90",
+       "TCP",
+       66,
+       "51790 → 443 [FIN, ACK] Seq=254 Ack=3040 Win=501 Len=0 TSval=661020 TSecr=99821"
+      ]
+     ],
+     "note": "curl -v https://api.corp.example/ on a Linux host, 2026-12-06 08:14 UTC."
+    },
+    "f_tls": "Certificate message: 2 certificates (leaf + Corp Issuing CA).\nLeaf: CN=api.corp.example, SAN api.corp.example, Not Before 2026-09-06 00:00:00 UTC, Not After 2026-12-05 23:59:59 UTC.",
+    "device": "api01 certbot log:\n2026-09-06 renew: success\n2026-11-06 .. 2026-12-05 daily: 'Challenge failed for domain api.corp.example' (HTTP-01: connection to port 80 timed out)",
+    "change": "\"Freeze since 1 December. In October the firewall team closed port 80 on the DMZ as 'unused'.\"",
+    "scope": "\"Every client, every platform.\""
+   },
+   "key": [
+    "f_tls",
+    "capture"
+   ],
+   "why": "The certificate's Not After was 2026-12-05 23:59:59 UTC, so every client rejects it from midnight. Automatic renewal had been failing for a month because the HTTP-01 challenge needs port 80, which a firewall clean-up closed in October.",
+   "lesson": "Everything failing at exactly midnight with a certificate error = check Not After first. Monitor certificate expiry independently of the renewal job: automation fails silently when its prerequisites (ports, DNS, credentials) change.",
+   "topics": [
+    "TLS",
+    "PKI"
+   ],
+   "from": "Mobile app team"
+  },
+  {
+   "dx": "proxy_bypass",
+   "subj": "Wiki works as 'http://wiki' but not with the full name",
+   "body": "Since the new web proxy rollout, https://wiki.corp.example gives a proxy error page ('The requested URL could not be retrieved', DNS lookup failed). If I type just http://wiki it opens fine. Colleagues on the lab network without the proxy have no issue.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.3.14",
+       "203.0.113.80",
+       "TCP",
+       66,
+       "61022 → 8080 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.018011",
+       "203.0.113.80",
+       "10.10.3.14",
+       "TCP",
+       66,
+       "8080 → 61022 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1400 WS=64 SACK_PERM"
+      ],
+      [
+       "0.018133",
+       "10.10.3.14",
+       "203.0.113.80",
+       "TCP",
+       54,
+       "61022 → 8080 [ACK] Seq=1 Ack=1 Win=131328 Len=0"
+      ],
+      [
+       "0.018402",
+       "10.10.3.14",
+       "203.0.113.80",
+       "HTTP",
+       245,
+       "CONNECT wiki.corp.example:443 HTTP/1.1 "
+      ],
+      [
+       "0.061877",
+       "203.0.113.80",
+       "10.10.3.14",
+       "HTTP",
+       1240,
+       "HTTP/1.1 503 Service Unavailable  (text/html)"
+      ]
+     ],
+     "note": "User PC. 203.0.113.80 is the new cloud proxy."
+    },
+    "follow": "CONNECT wiki.corp.example:443 HTTP/1.1\nHost: wiki.corp.example:443\n\nHTTP/1.1 503 Service Unavailable\nX-Squid-Error: ERR_DNS_FAIL 0\nContent-Type: text/html\n...Unable to determine IP address from host name wiki.corp.example...",
+    "f_dns": "On the PC: nslookup wiki.corp.example → 10.10.20.50 (internal DNS, correct). The browser never connects to 10.10.20.50.",
+    "change": "\"New PAC file deployed Monday with the cloud proxy:\nif (isPlainHostName(host)) return \"DIRECT\";\nreturn \"PROXY proxy.cloudsec.example:8080\";\"",
+    "scope": "\"Anything *.corp.example by full name. Public websites are fine.\""
+   },
+   "key": [
+    "follow",
+    "change"
+   ],
+   "why": "The PAC file only sends single-label names (http://wiki) direct; every FQDN, including internal *.corp.example sites, goes to the cloud proxy. That proxy uses public DNS, can't resolve the internal name, and returns ERR_DNS_FAIL. The name resolves fine inside the network.",
+   "lesson": "Internal names sent to an external proxy fail with the proxy's own error page. Check the PAC/bypass list (dnsDomainIs(host, \".corp.example\"), no_proxy) whenever internal sites break after a proxy change; a CONNECT to an internal name in the capture gives it away.",
+   "topics": [
+    "Proxies",
+    "HTTP"
+   ],
+   "near": {
+    "dns_nxdomain": "The name resolves fine on the PC. Who tried to resolve it and failed?"
+   },
+   "from": "Engineering staff"
+  },
+  {
+   "dx": "win_scale",
+   "subj": "DR replication stuck at 13 Mbit/s on a 1 Gbit link",
+   "body": "Since the weekend, replication from HQ to the DR site crawls along at a dead-flat ~13 Mbit/s and the lag keeps growing. The 1 Gbit DC interconnect is almost empty. No errors on the storage side. Is the provider throttling us?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.60.11",
+       "10.200.60.11",
+       "TCP",
+       74,
+       "44120 → 8443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=10021 TSecr=0 WS=256"
+      ],
+      [
+       "0.040318",
+       "10.200.60.11",
+       "10.10.60.11",
+       "TCP",
+       70,
+       "8443 → 44120 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=88123 TSecr=10021"
+      ],
+      [
+       "0.040402",
+       "10.10.60.11",
+       "10.200.60.11",
+       "TCP",
+       66,
+       "44120 → 8443 [ACK] Seq=1 Ack=1 Win=64256 Len=0 TSval=10061 TSecr=88123"
+      ],
+      [
+       "0.040911",
+       "10.10.60.11",
+       "10.200.60.11",
+       "TCP",
+       1514,
+       "44120 → 8443 [ACK] Seq=1 Ack=1 Win=64256 Len=1448 TSval=10061 TSecr=88123"
+      ],
+      [
+       "0.081201",
+       "10.200.60.11",
+       "10.10.60.11",
+       "TCP",
+       66,
+       "8443 → 44120 [ACK] Seq=1 Ack=65161 Win=65160 Len=0 TSval=88164 TSecr=10061"
+      ]
+     ],
+     "note": "HQ replication node. RTT 40 ms. The SYN/ACK carries no window scale option."
+    },
+    "far": "Capture on the DR node: the SYN arrives as 'Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=10021 TSecr=0'. The WS=256 option is gone (replaced by NOPs), so the DR node does not offer scaling either.",
+    "io": "Flat 12.9-13.1 Mbit/s. Bytes in flight never exceed 65,160. No retransmissions, no zero windows.",
+    "device": "dci-fw01 (between the sites), applied Saturday:\ntcp-map TCP-NORMALIZE\n  tcp-options window-scale clear\npolicy-map global_policy → class REPLICATION → set connection advanced-options TCP-NORMALIZE",
+    "change": "\"Security applied a TCP normalisation template to the DC interconnect firewall on Saturday.\""
+   },
+   "key": [
+    "far",
+    "device",
+    "io"
+   ],
+   "why": "The firewall strips the window-scale option from the SYN, so neither end can use windows larger than 64 KB. With 40 ms RTT that caps one TCP stream at about 65,535 B × 8 / 0.04 s ≈ 13 Mbit/s, no matter how fast the link is. No loss, no congestion: just the window limit.",
+   "lesson": "Throughput ≤ window / RTT. A flat ceiling near 64 KB/RTT with no loss means window scaling isn't in effect: compare the SYN options on both sides of each middlebox. Never let a firewall or WAN optimiser clear the window-scale option.",
+   "topics": [
+    "TCP",
+    "WAN"
+   ],
+   "near": {
+    "link_saturated": "The interconnect is nearly empty. What limits a single TCP stream with no loss?"
+   },
+   "from": "Storage admin"
+  },
+  {
+   "dx": "packet_loss",
+   "subj": "Madrid: file copies slow and calls choppy all week",
+   "body": "All week the Madrid office has had sluggish file copies from HQ and choppy Teams calls. HQ blames our new laptop image because it started around the same time. Nobody here has changed anything else.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.40.8",
+       "10.62.0.31",
+       "TCP",
+       1514,
+       "445 → 52140 [ACK] Seq=811201 Ack=4410 Win=8192 Len=1460"
+      ],
+      [
+       "0.000611",
+       "10.10.40.8",
+       "10.62.0.31",
+       "TCP",
+       1514,
+       "[TCP Previous segment not captured] 445 → 52140 [ACK] Seq=814121 Ack=4410 Win=8192 Len=1460"
+      ],
+      [
+       "0.000702",
+       "10.62.0.31",
+       "10.10.40.8",
+       "TCP",
+       66,
+       "[TCP Dup ACK 3301#1] 52140 → 445 [ACK] Seq=4410 Ack=812661 Win=1026 Len=0 SLE=814121 SRE=815581"
+      ],
+      [
+       "0.001342",
+       "10.62.0.31",
+       "10.10.40.8",
+       "TCP",
+       66,
+       "[TCP Dup ACK 3301#2] 52140 → 445 [ACK] Seq=4410 Ack=812661 Win=1026 Len=0 SLE=814121 SRE=817041"
+      ],
+      [
+       "0.001970",
+       "10.62.0.31",
+       "10.10.40.8",
+       "TCP",
+       66,
+       "[TCP Dup ACK 3301#3] 52140 → 445 [ACK] Seq=4410 Ack=812661 Win=1026 Len=0 SLE=814121 SRE=818501"
+      ],
+      [
+       "0.031288",
+       "10.10.40.8",
+       "10.62.0.31",
+       "TCP",
+       1514,
+       "[TCP Fast Retransmission] 445 → 52140 [ACK] Seq=812661 Ack=4410 Win=8192 Len=1460"
+      ]
+     ],
+     "note": "Madrid laptop (old image) copying a file from HQ fs01. The new-image laptops show the same pattern."
+    },
+    "far": "Capture on fs01 at HQ: segment Seq=812661 left fs01 at 0.000301. So it was lost between HQ and Madrid, not on the laptop.",
+    "f_anal": "In 5 minutes: 2.7% of segments from HQ retransmitted; 'Previous segment not captured' 311 times. Present in both directions.",
+    "device": "HQ wan-rtr and Madrid mad-rtr: LAN and WAN interfaces clean (0 CRC, 0 drops), utilisation under 30%.\nping -n 1000 HQ → Madrid router over the provider MPLS: 3.1% loss, scattered, regardless of time of day.",
+    "change": "\"New laptop image rolled out Monday. The provider did 'maintenance' on Sunday night.\""
+   },
+   "key": [
+    "far",
+    "device",
+    "f_anal"
+   ],
+   "why": "Segments leave HQ and never reach Madrid, in both directions, while both routers' interfaces are clean and lightly loaded. That puts the loss inside the provider's network (after Sunday's maintenance). Old- and new-image laptops behave the same, so the image is a red herring.",
+   "lesson": "'Previous segment not captured' plus Dup ACKs and retransmissions = loss somewhere upstream. Capture on both ends to prove where packets vanish, check your own interfaces, then take loss figures to the carrier. Even 1-3% loss cripples TCP throughput.",
+   "topics": [
+    "TCP",
+    "WAN"
+   ],
+   "near": {
+    "duplex_mismatch": "Both routers' interfaces are error-free. The packets go missing between them."
+   },
+   "from": "Madrid office manager"
+  },
+  {
+   "dx": "bufferbloat",
+   "subj": "Video calls freeze whenever someone uploads anything",
+   "body": "We're 12 people on a 100/10 business line. Calls and even web browsing go to treacle whenever someone uploads a big file or the NAS backs up to the cloud. Speed tests say we get the full 10 Mbit up. Do we need a faster line?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "192.168.10.20",
+       "198.51.100.1",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=101/25856, ttl=128 (reply in 2)"
+      ],
+      [
+       "0.019220",
+       "198.51.100.1",
+       "192.168.10.20",
+       "ICMP",
+       74,
+       "Echo (ping) reply    id=0x0001, seq=101/25856, ttl=60 (request in 1)"
+      ],
+      [
+       "30.000301",
+       "192.168.10.20",
+       "198.51.100.1",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=131/33536, ttl=128 (reply in 4)"
+      ],
+      [
+       "30.912577",
+       "198.51.100.1",
+       "192.168.10.20",
+       "ICMP",
+       74,
+       "Echo (ping) reply    id=0x0001, seq=131/33536, ttl=60 (request in 3)"
+      ],
+      [
+       "31.000412",
+       "192.168.10.20",
+       "198.51.100.1",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=132/33792, ttl=128 (reply in 6)"
+      ],
+      [
+       "31.887019",
+       "198.51.100.1",
+       "192.168.10.20",
+       "ICMP",
+       74,
+       "Echo (ping) reply    id=0x0001, seq=132/33792, ttl=60 (request in 5)"
+      ]
+     ],
+     "note": "Continuous ping to the ISP's first hop. The NAS cloud backup started at 29.5 s."
+    },
+    "io": "Idle: RTT 19 ms. During the upload: RTT 850-920 ms, 0.2% loss. Upstream throughput sits at 9.6 Mbit/s for the whole upload.",
+    "device": "Office router: WAN upstream shaper 10 Mbit/s, queue 'fifo', limit 1000 packets. No fq_codel/cake/SQM configured.",
+    "f_anal": "Very few retransmissions. The NAS's TCP flows show large bytes in flight and steadily growing RTT.",
+    "change": "\"We started the NAS cloud backup two weeks ago. Calls were fine before.\""
+   },
+   "key": [
+    "io",
+    "device"
+   ],
+   "why": "When the upload fills the 10 Mbit uplink, the router's 1000-packet FIFO fills up and every other packet waits behind it: about 900 ms of queueing for a ping that normally takes 19 ms. Calls need low delay, not more bandwidth. The line delivers its full speed; the oversized queue is the problem.",
+   "lesson": "Latency that jumps from tens to hundreds of milliseconds under load, with little loss, is bufferbloat. Fix it with smart queue management (fq_codel/cake) shaped just below the line rate, or by limiting the bulk upload, before buying a bigger line.",
+   "topics": [
+    "QoS",
+    "Latency"
+   ],
+   "near": {
+    "link_saturated": "A full uplink is fine on its own. What makes it painful is 900 ms of queueing behind it."
+   },
+   "from": "Small office owner"
+  },
+  {
+   "dx": "qos_mark",
+   "subj": "Branch phone calls break up in the afternoons",
+   "body": "Calls between the Porto branch and HQ go robotic most afternoons. Same-site calls are perfect. The WAN has a priority queue for voice so congestion shouldn't matter. We replaced Porto's access switches two weeks ago.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.63.20.41",
+       "10.10.70.12",
+       "RTP",
+       214,
+       "PT=ITU-T G.711 PCMU, SSRC=0x5A3C11F2, Seq=40112, Time=3211840"
+      ],
+      [
+       "0.020011",
+       "10.63.20.41",
+       "10.10.70.12",
+       "RTP",
+       214,
+       "PT=ITU-T G.711 PCMU, SSRC=0x5A3C11F2, Seq=40113, Time=3212000"
+      ],
+      [
+       "0.040007",
+       "10.63.20.41",
+       "10.10.70.12",
+       "RTP",
+       214,
+       "PT=ITU-T G.711 PCMU, SSRC=0x5A3C11F2, Seq=40114, Time=3212160"
+      ],
+      [
+       "0.140208",
+       "10.63.20.41",
+       "10.10.70.12",
+       "RTP",
+       214,
+       "PT=ITU-T G.711 PCMU, SSRC=0x5A3C11F2, Seq=40119, Time=3212960"
+      ]
+     ],
+     "note": "Captured on Porto's WAN router uplink (RTP via Decode As). IP header: Differentiated Services Field 0x00 (DSCP: CS0)."
+    },
+    "far": "Capture at the phone's own switch port: the same RTP stream leaves the phone with DSCP EF (46). Signalling leaves as CS3.",
+    "device": "porto-rtr# show policy-map interface Gi0/0/1 output\n  Class-map: VOICE (match dscp ef)        0 packets\n  Class-map: class-default                packets 8,812,440, drops 41,207\nporto-acc1: interface Gi1/0/5 (phone port) has no 'mls qos trust dscp' / 'trust device'. 'mls qos' is enabled globally.",
+    "io": "RTP stream analysis (afternoon call): 4.8% lost, max jitter 61 ms. Morning call: 0% lost, jitter 2 ms.",
+    "change": "\"New access switches at Porto, configured from the generic template.\""
+   },
+   "key": [
+    "far",
+    "device",
+    "capture"
+   ],
+   "why": "The phones mark voice as EF, but the new access switches have QoS enabled without trusting the phone ports, so they rewrite the marking to 0. At the WAN router voice no longer matches the priority class and queues with everything else, so afternoon congestion causes loss and jitter.",
+   "lesson": "QoS only works if the marking survives end to end. Compare DSCP where the packet starts and where the queue decides; 0 packets in the priority class is the giveaway. With switch QoS enabled, untrusted ports reset DSCP to 0.",
+   "topics": [
+    "QoS",
+    "VoIP"
+   ],
+   "near": {
+    "link_saturated": "Congestion is expected and the WAN has a voice queue. Why isn't voice in it?"
+   },
+   "from": "Telephony team"
+  },
+  {
+   "dx": "slow_server",
+   "subj": "ERP invoice search unbearably slow, fix the network please",
+   "body": "Since the ERP upgrade weekend, searching invoices takes 8 seconds or more. It's the network, it must be: everything else on the ERP is okay. We need this fixed before quarter close.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.14.22",
+       "10.20.40.10",
+       "TCP",
+       66,
+       "60122 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.001190",
+       "10.20.40.10",
+       "10.10.14.22",
+       "TCP",
+       66,
+       "443 → 60122 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.001302",
+       "10.10.14.22",
+       "10.20.40.10",
+       "TCP",
+       54,
+       "60122 → 443 [ACK] Seq=1 Ack=1 Win=131328 Len=0"
+      ],
+      [
+       "0.014451",
+       "10.10.14.22",
+       "10.20.40.10",
+       "TLSv1.3",
+       1121,
+       "Application Data"
+      ],
+      [
+       "0.015602",
+       "10.20.40.10",
+       "10.10.14.22",
+       "TCP",
+       54,
+       "443 → 60122 [ACK] Seq=4377 Ack=2618 Win=131072 Len=0"
+      ],
+      [
+       "7.912044",
+       "10.20.40.10",
+       "10.10.14.22",
+       "TLSv1.3",
+       4431,
+       "Application Data"
+      ],
+      [
+       "7.912201",
+       "10.10.14.22",
+       "10.20.40.10",
+       "TCP",
+       54,
+       "60122 → 443 [ACK] Seq=2618 Ack=8754 Win=131328 Len=0"
+      ]
+     ],
+     "note": "User PC, one invoice search (TLS handshake frames omitted)."
+    },
+    "io": "Network RTT 1.2 ms. Server ACKs the request in 1.1 ms, then the first response byte arrives 7.9 s later. Response is 4 KB and arrives in one burst.",
+    "far": "ERP server (erp-app02) request log: POST /api/invoice/search 200 7,894 ms (db time 7,811 ms).\nDB server: the query does a full scan of INVOICE_LINES (48M rows) since the upgrade.",
+    "change": "\"ERP upgraded to v12 over the weekend. The vendor's upgrade notes mention re-creating indexes manually.\"",
+    "f_anal": "No packets match this filter."
+   },
+   "key": [
+    "io",
+    "far"
+   ],
+   "why": "The network part takes about a millisecond: the server ACKs the request instantly, then thinks for 7.9 seconds before answering. Its own log shows almost all of that time in the database, which is scanning a 48-million-row table because indexes weren't rebuilt after the upgrade.",
+   "lesson": "Measure where the time goes: fast handshake, fast ACK of the request, then a long wait before the response = server think time, not the network. Wireshark's time between request and first response byte is the quickest way to end a 'network is slow' argument.",
+   "topics": [
+    "Performance",
+    "Applications"
+   ],
+   "near": {
+    "chatty_app": "It's one request and one response. The wait is between them, on the server."
+   },
+   "from": "Finance director"
+  }
+ ]
+}

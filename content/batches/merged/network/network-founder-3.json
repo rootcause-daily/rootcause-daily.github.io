@@ -1,0 +1,1216 @@
+{
+ "pack": "network",
+ "cases": [
+  {
+   "dx": "arp_spoof",
+   "subj": "Certificate warnings on random sites, only on the 3rd floor",
+   "body": "Several users on floor 3 report browser certificate warnings on banking and webmail sites since this morning, and things feel slow. Other floors are fine. We don't run TLS inspection here. Could be a bad Windows update?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.30.0.57",
+       "198.51.100.80",
+       "TLSv1.3",
+       583,
+       "Client Hello (SNI=mail.example.net)"
+      ],
+      [
+       "0.003112",
+       "198.51.100.80",
+       "10.30.0.57",
+       "TLSv1.3",
+       1514,
+       "Server Hello, Change Cipher Spec, Application Data"
+      ],
+      [
+       "0.004402",
+       "10.30.0.57",
+       "198.51.100.80",
+       "TLSv1.3",
+       80,
+       "Alert (Level: Fatal, Description: Unknown CA)"
+      ]
+     ],
+     "note": "User PC 10.30.0.57. Outgoing frames to the internet have eth.dst 00:e0:4c:68:12:aa, not the gateway's virtual MAC 00:00:0c:07:ac:1e. Return RTT 3 ms (normally 9 ms to this site)."
+    },
+    "f_arp": {
+     "pcap": [
+      [
+       "0.000000",
+       "00:e0:4c:68:12:aa",
+       "00:1c:42:5d:0a:31",
+       "ARP",
+       42,
+       "10.30.0.1 is at 00:e0:4c:68:12:aa"
+      ],
+      [
+       "0.000214",
+       "00:e0:4c:68:12:aa",
+       "00:1c:42:77:3e:02",
+       "ARP",
+       42,
+       "10.30.0.1 is at 00:e0:4c:68:12:aa"
+      ],
+      [
+       "0.002110",
+       "00:00:0c:07:ac:1e",
+       "00:1c:42:5d:0a:31",
+       "ARP",
+       60,
+       "10.30.0.1 is at 00:00:0c:07:ac:1e (duplicate use of 10.30.0.1 detected!)"
+      ],
+      [
+       "2.000377",
+       "00:e0:4c:68:12:aa",
+       "00:1c:42:5d:0a:31",
+       "ARP",
+       42,
+       "10.30.0.1 is at 00:e0:4c:68:12:aa"
+      ],
+      [
+       "2.000590",
+       "00:e0:4c:68:12:aa",
+       "00:1c:42:77:3e:02",
+       "ARP",
+       42,
+       "10.30.0.1 is at 00:e0:4c:68:12:aa"
+      ]
+     ],
+     "note": "Unsolicited ARP replies every 2 s, nobody asked."
+    },
+    "expert": "Warnings: Duplicate IP address configured (10.30.0.1), 1,904 items.\nWarnings: Connection reset (RST), 12 items.",
+    "device": "access-sw3# show mac address-table address 00e0.4c68.12aa\n  30    00e0.4c68.12aa    DYNAMIC     Gi1/0/27   (desk 3-117, PC-3317)\nDynamic ARP Inspection: not enabled on VLAN 30.",
+    "f_tls": "Certificate the PC received for mail.example.net: issuer CN=Intercept Root, self-signed, not in any corporate trust store.",
+    "change": "\"No proxy or inspection changes. The Windows update went to every floor last week.\""
+   },
+   "key": [
+    "f_arp",
+    "device",
+    "capture"
+   ],
+   "why": "PC-3317 keeps telling every host on VLAN 30 that the gateway's IP belongs to its MAC. Clients send their internet traffic to it, and it intercepts TLS with its own CA, causing the certificate warnings. The real gateway's replies show up as duplicates.",
+   "lesson": "Unsolicited ARP replies claiming the gateway's IP, with a MAC that isn't the router's, = ARP spoofing. Compare the gateway MAC in frames with the known router MAC, trace the impostor through the switch MAC table, and enable Dynamic ARP Inspection with DHCP snooping.",
+   "topics": [
+    "ARP",
+    "Security"
+   ],
+   "near": {
+    "tls_inspection": "There's no sanctioned inspection here. How is traffic reaching the device that re-signs it?"
+   },
+   "from": "Security analyst"
+  },
+  {
+   "dx": "dot1x_radius",
+   "subj": "Nobody new can connect at HQ, people already plugged in are fine",
+   "body": "Since this morning anyone who plugs in or docks their laptop at HQ gets no network. People who were already connected before 8:00 are working normally. Wi-Fi is just as bad for new connections. Is the DHCP server down?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "Dell_55:10:3a",
+       "Nearest-non-TPMR-bridge",
+       "EAPOL",
+       60,
+       "Start"
+      ],
+      [
+       "0.002904",
+       "Cisco_41:0e:87",
+       "Dell_55:10:3a",
+       "EAP",
+       60,
+       "Request, Identity"
+      ],
+      [
+       "0.003711",
+       "Dell_55:10:3a",
+       "Cisco_41:0e:87",
+       "EAP",
+       72,
+       "Response, Identity"
+      ],
+      [
+       "30.004120",
+       "Cisco_41:0e:87",
+       "Dell_55:10:3a",
+       "EAP",
+       60,
+       "Request, Identity"
+      ],
+      [
+       "30.004902",
+       "Dell_55:10:3a",
+       "Cisco_41:0e:87",
+       "EAP",
+       72,
+       "Response, Identity"
+      ]
+     ],
+     "note": "Laptop docked at HQ desk. After the identity response nothing comes back; the switch starts over 30 s later."
+    },
+    "f_auth": {
+     "pcap": [
+      [
+       "0.004110",
+       "10.2.0.12",
+       "10.10.1.30",
+       "RADIUS",
+       302,
+       "Access-Request id=88"
+      ],
+      [
+       "5.004902",
+       "10.2.0.12",
+       "10.10.1.30",
+       "RADIUS",
+       302,
+       "Access-Request id=88, Duplicate Request"
+      ],
+      [
+       "10.005771",
+       "10.2.0.12",
+       "10.10.1.30",
+       "RADIUS",
+       302,
+       "Access-Request id=88, Duplicate Request"
+      ]
+     ],
+     "note": "Captured on the switch uplink. No Access-Challenge, Accept or Reject ever comes back."
+    },
+    "device": "access-sw1# show aaa servers\nRADIUS: id 1, priority 1, host 10.10.1.30, auth-port 1812, acct-port 1813\n     State: current DEAD, duration 3h12m\n     Requests 412, timeouts 412, responses 0\nnps01 (10.10.1.30): decommissioned Friday; replacement nps02 is 10.10.5.30.",
+    "far": "Capture on nps02 (10.10.5.30), udp port 1812: no packets from any switch.",
+    "change": "\"The NPS migration finished Friday: nps01 shut down, nps02 is live. Wi-Fi controllers were updated... I think.\"",
+    "f_dhcp": "No DHCP packets: the laptop never gets past authentication."
+   },
+   "key": [
+    "f_auth",
+    "device"
+   ],
+   "why": "The switches still send RADIUS requests to the old NPS server, which was shut down on Friday, so they time out with no response and never authorize new ports. Already authorized sessions keep working until they re-authenticate, which is why the morning crowd is fine.",
+   "lesson": "EAP stuck after 'Response, Identity' with Access-Requests retransmitted and never answered = the RADIUS server is unreachable or not answering (wrong IP, firewall, unknown client/shared secret). Check 'show aaa servers' and capture on the RADIUS server.",
+   "topics": [
+    "802.1X",
+    "RADIUS"
+   ],
+   "near": {
+    "dhcp_no_relay": "DHCP never even starts: the port isn't authorized. Who should be answering the switch?"
+   },
+   "from": "Service Desk"
+  },
+  {
+   "dx": "dot1x_supplicant",
+   "subj": "Reimaged PCs land on the internet-only network",
+   "body": "PCs built from the new Windows image get a 10.99 address and can only reach the internet, no file shares or intranet. Same desks work with an old-image PC. The switch ports look right to us (VLAN 20).",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "Cisco_41:0e:87",
+       "HP_1a:22:c4",
+       "EAP",
+       60,
+       "Request, Identity"
+      ],
+      [
+       "30.001210",
+       "Cisco_41:0e:87",
+       "HP_1a:22:c4",
+       "EAP",
+       60,
+       "Request, Identity"
+      ],
+      [
+       "60.002388",
+       "Cisco_41:0e:87",
+       "HP_1a:22:c4",
+       "EAP",
+       60,
+       "Request, Identity"
+      ],
+      [
+       "91.110274",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x0c11e4a2"
+      ],
+      [
+       "91.113011",
+       "10.99.0.1",
+       "255.255.255.255",
+       "DHCP",
+       342,
+       "DHCP Offer    - Transaction ID 0x0c11e4a2"
+      ]
+     ],
+     "note": "New-image PC on desk port Gi1/0/9. The PC never sends an EAPOL frame."
+    },
+    "device": "access-sw1# show authentication sessions interface Gi1/0/9 details\n  Status: Authorized\n  Domain: DATA\n  Vlan Policy: 999\n  Method status list: dot1x  Failed over (no response from supplicant)\naccess-sw1# show run int Gi1/0/9 | i vlan\n  switchport access vlan 20\n  authentication event no-response action authorize vlan 999",
+    "far": "On the PC: Get-Service dot3svc\nStatus  Name     DisplayName\nStopped dot3svc  Wired AutoConfig\n(StartType: Disabled)",
+    "change": "\"The new image applies our services hardening baseline, which disables 'unused' services.\"",
+    "f_auth": "No RADIUS traffic for this port: the switch never gets an identity to forward."
+   },
+   "key": [
+    "capture",
+    "far"
+   ],
+   "why": "The Wired AutoConfig service (the Windows 802.1X supplicant) is disabled in the new image, so the PC ignores the switch's EAP Identity requests. After three unanswered requests the switch applies its no-response rule and puts the port in VLAN 999, which only has internet access.",
+   "lesson": "EAP Request, Identity with no EAPOL reply at all = no supplicant running on the client. On Windows wired 802.1X needs the Wired AutoConfig (dot3svc) service; Wi-Fi needs WLAN AutoConfig. Check the client before blaming the switch or RADIUS.",
+   "topics": [
+    "802.1X",
+    "Windows"
+   ],
+   "near": {
+    "wrong_vlan": "The port is configured for VLAN 20. The switch moved it to 999 on purpose. Why?"
+   },
+   "from": "Desktop engineering"
+  },
+  {
+   "dx": "krb_spn",
+   "subj": "Password prompts on the intranet since the rename",
+   "body": "We gave the intranet a nicer name, https://portal.corp.example (new A record pointing at the same server). Since then everyone gets a login box and even typing the right password loops back to it. The old name still logs in silently.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.8.33",
+       "10.20.12.5",
+       "HTTP",
+       412,
+       "GET / HTTP/1.1 "
+      ],
+      [
+       "0.002101",
+       "10.20.12.5",
+       "10.10.8.33",
+       "HTTP",
+       351,
+       "HTTP/1.1 401 Unauthorized  (text/html)"
+      ],
+      [
+       "0.004410",
+       "10.10.8.33",
+       "10.10.1.10",
+       "KRB5",
+       1611,
+       "TGS-REQ"
+      ],
+      [
+       "0.005902",
+       "10.10.1.10",
+       "10.10.8.33",
+       "KRB5",
+       165,
+       "KRB Error: KRB5KDC_ERR_S_PRINCIPAL_UNKNOWN"
+      ],
+      [
+       "0.007230",
+       "10.10.8.33",
+       "10.20.12.5",
+       "HTTP",
+       494,
+       "GET / HTTP/1.1 , NTLMSSP_NEGOTIATE"
+      ],
+      [
+       "0.008011",
+       "10.20.12.5",
+       "10.10.8.33",
+       "HTTP",
+       351,
+       "HTTP/1.1 401 Unauthorized  (text/html)"
+      ]
+     ],
+     "note": "User PC opening https://portal.corp.example (decrypted with the server key in the lab). TGS-REQ is for HTTP/portal.corp.example."
+    },
+    "f_auth": "Opening the old name instead: TGS-REQ for HTTP/intranet.corp.example → TGS-REP, then GET with 'Negotiate' token → 200 OK.",
+    "device": "C:\\> setspn -Q HTTP/portal.corp.example\nChecking domain DC=corp,DC=example\nNo such SPN found.\nC:\\> setspn -L svc_intranet\n  HTTP/intranet.corp.example\n  HTTP/intranet\nDomain policy: 'Restrict NTLM: Incoming NTLM traffic' = Deny all on the web server.",
+    "f_dns": "portal.corp.example → A 10.20.12.5 (correct, same as intranet.corp.example)."
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "The browser asks the KDC for a ticket for HTTP/portal.corp.example, but no account has that SPN, so the KDC returns PRINCIPAL_UNKNOWN. The browser falls back to NTLM, which the server refuses by policy, so users get an endless prompt. The old name works because its SPN is registered on the app pool account.",
+   "lesson": "Kerberos tickets are requested for the exact host name in the URL (an A record name; CNAMEs are usually resolved first). Every new name for a Kerberos-protected service needs its SPN on the service account: setspn -S HTTP/newname account. KDC_ERR_S_PRINCIPAL_UNKNOWN = missing SPN.",
+   "topics": [
+    "Kerberos",
+    "Active Directory"
+   ],
+   "from": "Intranet web admin"
+  },
+  {
+   "dx": "ldap_bind",
+   "subj": "Nobody can log in to the ticketing tool this morning",
+   "body": "Every agent gets 'Invalid username or password' on the helpdesk tool since about 9:00. Their AD passwords work everywhere else, I tested mine on webmail. Did AD go down?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.15.9",
+       "10.10.1.10",
+       "TCP",
+       74,
+       "48810 → 389 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=210377 TSecr=0 WS=128"
+      ],
+      [
+       "0.000402",
+       "10.10.1.10",
+       "10.20.15.9",
+       "TCP",
+       66,
+       "389 → 48810 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.000511",
+       "10.20.15.9",
+       "10.10.1.10",
+       "TCP",
+       54,
+       "48810 → 389 [ACK] Seq=1 Ack=1 Win=502 Len=0"
+      ],
+      [
+       "0.000870",
+       "10.20.15.9",
+       "10.10.1.10",
+       "LDAP",
+       168,
+       "bindRequest(1) \"CN=svc-helpdesk,OU=Service Accounts,DC=corp,DC=example\" simple"
+      ],
+      [
+       "0.002304",
+       "10.10.1.10",
+       "10.20.15.9",
+       "LDAP",
+       168,
+       "bindResponse(1) invalidCredentials (80090308: LdapErr: DSID-0C09044E, comment: AcceptSecurityContext error, data 532, v4563)"
+      ],
+      [
+       "0.002590",
+       "10.20.15.9",
+       "10.10.1.10",
+       "LDAP",
+       61,
+       "unbindRequest(2)"
+      ]
+     ],
+     "note": "Helpdesk app server (10.20.15.9) handling one agent login. The app binds as its service account first, then searches for the user."
+    },
+    "device": "Get-ADUser svc-helpdesk -Properties PasswordLastSet,PasswordExpired,Enabled\n  Enabled          : True\n  PasswordLastSet  : 06/09/2026 08:55:10\n  PasswordExpired  : True\nDomain max password age: 90 days.",
+    "scope": "\"All agents, on every browser. Agents' own passwords are fine elsewhere.\"",
+    "f_dns": "_ldap._tcp.corp.example SRV → dc01, dc02. Both answer.",
+    "change": "\"Nothing. The service account was created in September when we installed the tool.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "The app's own service-account bind fails before any user is checked: data 532 in the bind error means 'password expired'. The account was set 90 days ago under the normal password policy and expired this morning, so every login fails while AD itself is fine.",
+   "lesson": "Read the 'data' code in AD bind errors: 52e = bad password, 532 = password expired, 533 = disabled, 775 = locked out. Service accounts used for LDAP binds need managed or non-expiring passwords (and LDAPS, since simple binds on 389 travel in clear text).",
+   "topics": [
+    "LDAP",
+    "Active Directory"
+   ],
+   "near": {
+    "dns_unreach": "The DC answers instantly. Read the bind result."
+   },
+   "from": "Helpdesk tool admin"
+  },
+  {
+   "dx": "ips_rst",
+   "subj": "One artifact download always dies at the same point",
+   "body": "Pulling tools-bundle-4.2.zip from the internal artifact server over HTTP fails every time with 'connection reset by peer' after about 2 MB. Every other file downloads fine, including bigger ones. The artifact server team says their logs show the client disconnecting.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.412018",
+       "10.20.50.8",
+       "10.10.30.21",
+       "TCP",
+       1514,
+       "8081 → 50211 [ACK] Seq=2091661 Ack=231 Win=501 Len=1448"
+      ],
+      [
+       "0.412031",
+       "10.20.50.8",
+       "10.10.30.21",
+       "TCP",
+       1514,
+       "8081 → 50211 [ACK] Seq=2093109 Ack=231 Win=501 Len=1448"
+      ],
+      [
+       "0.412290",
+       "10.20.50.8",
+       "10.10.30.21",
+       "TCP",
+       60,
+       "8081 → 50211 [RST] Seq=2094557 Win=0 Len=0"
+      ]
+     ],
+     "note": "Build agent 10.10.30.21. Data frames from 10.20.50.8 arrive with IP TTL 62; the RST claiming to be from 10.20.50.8 arrives with TTL 255."
+    },
+    "far": {
+     "pcap": [
+      [
+       "0.411502",
+       "10.20.50.8",
+       "10.10.30.21",
+       "TCP",
+       1514,
+       "8081 → 50211 [ACK] Seq=2094557 Ack=231 Win=501 Len=1448"
+      ],
+      [
+       "0.411720",
+       "10.10.30.21",
+       "10.20.50.8",
+       "TCP",
+       60,
+       "50211 → 8081 [RST] Seq=231 Win=0 Len=0"
+      ]
+     ],
+     "note": "Capture on the artifact server: it never sends a RST; it receives one 'from the client' (TTL 255), while the client's own packets arrive with TTL 63."
+    },
+    "device": "fw-core threat log: 2026-12-04 10:12:31 threat 'Generic.Packer.Gen-1234' (spyware/medium) src 10.20.50.8:8081 dst 10.10.30.21:50211 app web-browsing file tools-bundle-4.2.zip action reset-both",
+    "f_anal": "No retransmissions or zero windows before the reset.",
+    "change": "\"The new firewall's threat prevention profile went live on the server zones last week.\""
+   },
+   "key": [
+    "capture",
+    "far",
+    "device"
+   ],
+   "why": "Each side receives a RST that the other side never sent: the TTL gives the forgery away (255 instead of the real hops). The firewall's threat prevention matches a signature in the zip file and injects resets in both directions, so each end blames the other.",
+   "lesson": "When both ends say 'the other side reset me', compare the RST's TTL and IP ID with the real peer's packets: a mismatched RST was injected by a middlebox (IPS, firewall, proxy). Check its threat logs, and handle false positives with an exception rather than disabling inspection.",
+   "topics": [
+    "IPS",
+    "TCP"
+   ],
+   "near": {
+    "svc_down": "The server is up and was mid-transfer. Who actually sent that RST?"
+   },
+   "from": "Build engineer"
+  },
+  {
+   "dx": "syn_flood",
+   "subj": "www.example.com: HTTP check CRITICAL from all probes",
+   "body": "External HTTP checks for www.example.com time out from every location since 14:05. The server's CPU and memory graphs look normal and nginx is running. Internal checks from the DMZ are hit and miss.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "198.51.100.214",
+       "203.0.113.20",
+       "TCP",
+       60,
+       "21455 → 443 [SYN] Seq=0 Win=512 Len=0"
+      ],
+      [
+       "0.000004",
+       "192.0.2.77",
+       "203.0.113.20",
+       "TCP",
+       60,
+       "3310 → 443 [SYN] Seq=0 Win=512 Len=0"
+      ],
+      [
+       "0.000009",
+       "203.0.113.140",
+       "203.0.113.20",
+       "TCP",
+       60,
+       "40002 → 443 [SYN] Seq=0 Win=512 Len=0"
+      ],
+      [
+       "0.000031",
+       "203.0.113.20",
+       "198.51.100.214",
+       "TCP",
+       58,
+       "443 → 21455 [SYN, ACK] Seq=0 Ack=1 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "0.000033",
+       "198.51.100.19",
+       "203.0.113.20",
+       "TCP",
+       60,
+       "55871 → 443 [SYN] Seq=0 Win=512 Len=0"
+      ],
+      [
+       "0.000040",
+       "192.0.2.201",
+       "203.0.113.20",
+       "TCP",
+       60,
+       "9012 → 443 [SYN] Seq=0 Win=512 Len=0"
+      ]
+     ],
+     "note": "Server-side capture, 2 ms sample: ~95,000 SYNs per second, no options, no ACKs ever follow the SYN/ACKs."
+    },
+    "conv": "60 s sample: 412,880 distinct source addresses, each 1-2 packets, all to 203.0.113.20:443. Normal daily peak is about 2,000 clients.",
+    "far": "web01 dmesg: TCP: request_sock_TCP: Possible SYN flooding on port 443. Sending cookies.  Check SNMP counters.\nss -tan state syn-recv | wc -l → 4096\nInbound link: 940 Mbit/s of a 1 Gbit uplink.",
+    "change": "\"No deployments today.\""
+   },
+   "key": [
+    "capture",
+    "conv",
+    "far"
+   ],
+   "why": "Hundreds of thousands of spoofed-looking sources send bare SYNs and never complete the handshake, filling the server's half-open queue and most of the uplink. The kernel falls back to SYN cookies, but the link itself is nearly saturated, so real clients' SYNs get lost.",
+   "lesson": "Huge numbers of SYNs from many sources, each never followed by an ACK, = SYN flood. syn-recv states pile up while CPU looks idle. Mitigate upstream (provider/DDoS scrubbing) because a server can't fix a full uplink; SYN cookies only protect the backlog.",
+   "topics": [
+    "DDoS",
+    "TCP"
+   ],
+   "near": {
+    "syn_backlog": "The backlog is full, but of what? Look at who sends the SYNs and whether they ever finish the handshake."
+   },
+   "from": "Monitoring"
+  },
+  {
+   "dx": "host_fw",
+   "subj": "Licence server on the new VM won't take client connections",
+   "body": "We installed the licence service on the customer's new Windows Server 2022 VM (lic02). Clients can't connect to port 27000, they hang until timeout. On the VM itself 'Test-NetConnection localhost -Port 27000' succeeds. The customer's network team says the firewall is open.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.5.44",
+       "10.20.7.22",
+       "TCP",
+       66,
+       "51911 → 27000 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "1.007113",
+       "10.10.5.44",
+       "10.20.7.22",
+       "TCP",
+       66,
+       "[TCP Retransmission] 51911 → 27000 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "3.010284",
+       "10.10.5.44",
+       "10.20.7.22",
+       "TCP",
+       66,
+       "[TCP Retransmission] 51911 → 27000 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ]
+     ],
+     "note": "Client PC."
+    },
+    "far": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.5.44",
+       "10.20.7.22",
+       "TCP",
+       66,
+       "51911 → 27000 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "1.007150",
+       "10.10.5.44",
+       "10.20.7.22",
+       "TCP",
+       66,
+       "[TCP Retransmission] 51911 → 27000 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ]
+     ],
+     "note": "Wireshark (Npcap) on lic02: the SYNs arrive on the NIC; nothing is sent back."
+    },
+    "device": "fw-core: permit tcp 10.10.5.44/51911 → 10.20.7.22/27000 rule 'licence' (built, 0 bytes from server).\nlic02 pfirewall.log:\n2026-12-04 10:12:31 DROP TCP 10.10.5.44 10.20.7.22 51911 27000 52 S 3349011 0 64240 - - - RECEIVE\nnetstat -ano | findstr 27000 → TCP 0.0.0.0:27000 0.0.0.0:0 LISTENING 3120",
+    "change": "\"Fresh VM from the standard template. The installer didn't ask about firewall rules.\""
+   },
+   "key": [
+    "far",
+    "device"
+   ],
+   "why": "The SYNs cross the network firewall and reach lic02's NIC, the service listens on all addresses, yet nothing answers: Windows Defender Firewall on the VM drops the inbound SYN, as its own log shows. Local tests work because loopback traffic isn't filtered the same way.",
+   "lesson": "SYN seen on the server's NIC but no SYN/ACK = something on the host drops it (host firewall, or the app isn't listening on that address). A server-side capture separates 'network path' from 'host' in one step; Npcap sees packets before the Windows firewall discards them.",
+   "topics": [
+    "Firewalls",
+    "Windows"
+   ],
+   "near": {
+    "fw_drop_syn": "The SYN reaches lic02's NIC, so the network firewall let it through. Look on the host."
+   },
+   "from": "App vendor support"
+  },
+  {
+   "dx": "no_return_route",
+   "subj": "New Faro office can't reach any HQ server",
+   "body": "Faro went live today on the provider's MPLS. Our PCs (10.64.0.x) get addresses, the branch router can ping HQ, but from PCs nothing at HQ answers: no ping, no file shares, no intranet. Provider says their side is fine.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.64.0.25",
+       "10.10.40.8",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=21/5376, ttl=128 (no response found!)"
+      ],
+      [
+       "1.004391",
+       "10.64.0.25",
+       "10.10.40.8",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=22/5632, ttl=128 (no response found!)"
+      ],
+      [
+       "2.008812",
+       "10.64.0.25",
+       "10.10.40.8",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=23/5888, ttl=128 (no response found!)"
+      ]
+     ],
+     "note": "Faro PC pinging HQ file server fs01."
+    },
+    "far": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.64.0.25",
+       "10.10.40.8",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=21/5376, ttl=124 (reply in 2)"
+      ],
+      [
+       "0.000061",
+       "10.10.40.8",
+       "10.64.0.25",
+       "ICMP",
+       74,
+       "Echo (ping) reply    id=0x0001, seq=21/5376, ttl=128 (request in 1)"
+      ]
+     ],
+     "note": "Capture on fs01 at HQ: requests arrive and replies are sent to fs01's default gateway, hq-core."
+    },
+    "device": "hq-core# show ip route 10.64.0.25\n% Network not in table\nGateway of last resort is 10.10.0.254 to network 0.0.0.0\nhq-core# show ip route static\n S  10.61.0.0/16 [1/0] via 10.10.0.2   (Lisbon)\n S  10.62.0.0/16 [1/0] via 10.10.0.2   (Madrid)\n S* 0.0.0.0/0 [1/0] via 10.10.0.254   (internet edge)\nedge-fw: deny icmp src inside:10.10.40.8 dst outside:10.64.0.25 (no route to private destination)",
+    "change": "\"We added the HQ routes on the Faro router. The ticket for HQ changes is still 'pending' with the core team.\"",
+    "scope": "\"Every Faro PC. The Faro router itself can ping HQ because it uses its 10.10.0.x WAN address as source.\""
+   },
+   "key": [
+    "far",
+    "device"
+   ],
+   "why": "Traffic from Faro reaches HQ fine, and HQ servers answer, but hq-core has no route for 10.64.0.0/16, so the replies follow the default route to the internet edge firewall and are dropped. The Faro router's own pings work because they come from a WAN address HQ knows how to reach.",
+   "lesson": "If the far end sees your requests and sends replies that never arrive, follow the reply's route: every new subnet needs a route back. Test from a host in the new subnet (or with a sourced ping), not just from the router's WAN address.",
+   "topics": [
+    "Routing"
+   ],
+   "near": {
+    "asym_route": "The reply doesn't take a different working path through another firewall: it has no path at all."
+   },
+   "from": "Faro branch IT contact"
+  },
+  {
+   "dx": "routing_loop",
+   "subj": "Can't reach the new lab subnet, errors from some router",
+   "body": "The new test lab (10.77.0.0/24) was patched in yesterday. From the office, ping 10.77.0.10 returns an error from 10.0.0.2 instead of replies. The lab machines can see each other fine. Did we cable something wrong?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.3.14",
+       "10.77.0.10",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=40/10240, ttl=128 (no response found!)"
+      ],
+      [
+       "0.004912",
+       "10.0.0.2",
+       "10.10.3.14",
+       "ICMP",
+       102,
+       "Time-to-live exceeded (Time to live exceeded in transit)"
+      ],
+      [
+       "1.003390",
+       "10.10.3.14",
+       "10.77.0.10",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=41/10496, ttl=128 (no response found!)"
+      ],
+      [
+       "1.008104",
+       "10.0.0.2",
+       "10.10.3.14",
+       "ICMP",
+       102,
+       "Time-to-live exceeded (Time to live exceeded in transit)"
+      ]
+     ],
+     "note": "Office PC."
+    },
+    "far": {
+     "pcap": [
+      [
+       "0.000301",
+       "10.10.3.14",
+       "10.77.0.10",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=40/10240, ttl=126 (no response found!)"
+      ],
+      [
+       "0.000342",
+       "10.10.3.14",
+       "10.77.0.10",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=40/10240, ttl=125 (no response found!)"
+      ],
+      [
+       "0.000380",
+       "10.10.3.14",
+       "10.77.0.10",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=40/10240, ttl=124 (no response found!)"
+      ],
+      [
+       "0.000419",
+       "10.10.3.14",
+       "10.77.0.10",
+       "ICMP",
+       74,
+       "Echo (ping) request  id=0x0001, seq=40/10240, ttl=123 (no response found!)"
+      ]
+     ],
+     "note": "Capture on the link between rtr-a (10.0.0.1) and rtr-b (10.0.0.2): the same echo request goes back and forth, alternating MACs, TTL dropping by one each pass (continues down to ttl=1)."
+    },
+    "device": "rtr-a# show ip route 10.77.0.10\n  S 10.77.0.0/24 [1/0] via 10.0.0.2\nrtr-b# show ip route 10.77.0.10\n  % Network not in table → default S* 0.0.0.0/0 via 10.0.0.1\nrtr-b# show ip interface brief | i 10.77\n  (nothing: the lab VLAN interface was created on rtr-c)",
+    "change": "\"Lab VLAN 77 and its gateway were set up on rtr-c, the new lab router.\"",
+    "f_dns": "lab-ws10.corp.example → 10.77.0.10, correct."
+   },
+   "key": [
+    "far",
+    "device"
+   ],
+   "why": "rtr-a sends 10.77.0.0/24 to rtr-b, but the lab subnet actually lives on rtr-c and rtr-b has no route for it, so rtr-b sends it back to rtr-a via its default route. The packet ping-pongs until its TTL runs out and rtr-b returns 'Time-to-live exceeded'.",
+   "lesson": "'TTL expired in transit' (or a traceroute repeating the same two hops) = routing loop. Check each router's route for the destination hop by hop; a static route pointing at a neighbour whose default route points back is the classic cause.",
+   "topics": [
+    "Routing",
+    "ICMP"
+   ],
+   "near": {
+    "wrong_vlan": "The lab works internally. Ask each router where it sends 10.77.0.0/24."
+   },
+   "from": "Lab coordinator"
+  },
+  {
+   "dx": "nat_hairpin",
+   "subj": "Our own website won't open from inside the office",
+   "body": "Customers can open www.example.com fine (we host it on our little server in the office). From any PC in the office it just spins and times out. Using phone data it works. We only have the ISP router and one server.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "192.168.1.34",
+       "203.0.113.10",
+       "TCP",
+       66,
+       "50122 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "1.008002",
+       "192.168.1.34",
+       "203.0.113.10",
+       "TCP",
+       66,
+       "[TCP Retransmission] 50122 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "3.010551",
+       "192.168.1.34",
+       "203.0.113.10",
+       "TCP",
+       66,
+       "[TCP Retransmission] 50122 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ]
+     ],
+     "note": "Office PC. 203.0.113.10 is the router's public (WAN) address."
+    },
+    "f_dns": {
+     "pcap": [
+      [
+       "0.000000",
+       "192.168.1.34",
+       "192.168.1.1",
+       "DNS",
+       73,
+       "Standard query 0x11c0 A www.example.com"
+      ],
+      [
+       "0.024410",
+       "192.168.1.1",
+       "192.168.1.34",
+       "DNS",
+       89,
+       "Standard query response 0x11c0 A www.example.com A 203.0.113.10"
+      ]
+     ]
+    },
+    "far": "Capture on the web server 192.168.1.20: no packets from any 192.168.1.x PC to port 443 while the PC retries. External visitors' connections arrive normally (DNAT'd from 203.0.113.10:443).",
+    "device": "ISP router: port forward WAN TCP 443 → 192.168.1.20:443 (enabled). NAT loopback / reflection: not supported on this model (per the router's manual).",
+    "change": "\"We moved the website from a hosting company onto our own server last month.\""
+   },
+   "key": [
+    "device",
+    "far",
+    "capture"
+   ],
+   "why": "Inside clients resolve the site to the router's public address. The port forward only applies to packets arriving on the WAN side, and this router can't loop LAN traffic aimed at its own public IP back into the LAN, so the SYNs go nowhere. From outside the same forward works.",
+   "lesson": "'Works from outside, not from inside' for a port-forwarded service = NAT hairpin/loopback missing. Use split DNS so internal clients resolve the private address, or a router that supports NAT reflection.",
+   "topics": [
+    "NAT",
+    "DNS"
+   ],
+   "from": "Office manager, small design studio"
+  },
+  {
+   "dx": "dns_stale",
+   "subj": "CRM dead for Porto since last night's move, HQ is fine",
+   "body": "The CRM moved to new hardware last night and HQ colleagues have been using it all morning. In Porto we get a timeout on https://crm.corp.example. Restarting PCs didn't change anything.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.63.0.51",
+       "10.63.0.1",
+       "DNS",
+       77,
+       "Standard query 0x6b12 A crm.corp.example"
+      ],
+      [
+       "0.000813",
+       "10.63.0.1",
+       "10.63.0.51",
+       "DNS",
+       93,
+       "Standard query response 0x6b12 A crm.corp.example A 10.20.3.15"
+      ],
+      [
+       "0.001402",
+       "10.63.0.51",
+       "10.20.3.15",
+       "TCP",
+       66,
+       "50998 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "1.004771",
+       "10.63.0.51",
+       "10.20.3.15",
+       "TCP",
+       66,
+       "[TCP Retransmission] 50998 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ]
+     ],
+     "note": "Porto PC. 10.63.0.1 is the branch router acting as DNS proxy/cache. Answer TTL: 61,204 s."
+    },
+    "far": "From HQ: nslookup crm.corp.example dc01 → 10.20.9.50 (TTL 300). The old server 10.20.3.15 was powered off at 23:00.",
+    "change": "\"CRM migrated to 10.20.9.50 last night; DNS updated at 22:00. The old record had a TTL of 1 day.\"",
+    "device": "porto-rtr# show ip dns cache | i crm\ncrm.corp.example   10.20.3.15   TTL 61204",
+    "scope": "\"Porto only. Lisbon and Madrid use the HQ DNS servers directly and are fine.\""
+   },
+   "key": [
+    "capture",
+    "device",
+    "change"
+   ],
+   "why": "Porto's router caches DNS and still holds the old answer (10.20.3.15) with most of its 1-day TTL left, so Porto clients connect to the powered-off server. HQ resolves against the updated DCs and gets the new address. Restarting PCs doesn't clear the router's cache.",
+   "lesson": "After an IP change, any cache along the way (client, branch DNS proxy, forwarder) can serve the old answer until its TTL expires. Lower the TTL a day before a migration and flush intermediate caches; the TTL in the DNS response tells you you're looking at a cached copy.",
+   "topics": [
+    "DNS",
+    "Migrations"
+   ],
+   "near": {
+    "fw_drop_syn": "The SYNs go to the old server's address. Why does Porto have that address?"
+   },
+   "from": "Branch user (Porto)"
+  },
+  {
+   "dx": "dns_aaaa",
+   "subj": "Every first request to the metrics API takes exactly 10 seconds",
+   "body": "Our Python service using requests (timeout=10) spends exactly 10 s on the first call to https://metrics.corp.example, then it's instant until it reconnects. curl in a browser is instant. Infra added something on the metrics server last week but won't tell me what.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.11.7",
+       "10.10.1.10",
+       "DNS",
+       88,
+       "Standard query 0x0a31 A metrics.corp.example"
+      ],
+      [
+       "0.000040",
+       "10.20.11.7",
+       "10.10.1.10",
+       "DNS",
+       88,
+       "Standard query 0x7d02 AAAA metrics.corp.example"
+      ],
+      [
+       "0.000612",
+       "10.10.1.10",
+       "10.20.11.7",
+       "DNS",
+       104,
+       "Standard query response 0x0a31 A metrics.corp.example A 10.40.0.25"
+      ],
+      [
+       "0.000701",
+       "10.10.1.10",
+       "10.20.11.7",
+       "DNS",
+       116,
+       "Standard query response 0x7d02 AAAA metrics.corp.example AAAA 2001:db8:40::25"
+      ],
+      [
+       "0.001310",
+       "2001:db8:20::7",
+       "2001:db8:40::25",
+       "TCP",
+       94,
+       "40870 → 443 [SYN] Seq=0 Win=64800 Len=0 MSS=1440 SACK_PERM TSval=1100321 TSecr=0 WS=128"
+      ],
+      [
+       "1.010114",
+       "2001:db8:20::7",
+       "2001:db8:40::25",
+       "TCP",
+       94,
+       "[TCP Retransmission] 40870 → 443 [SYN] Seq=0 Win=64800 Len=0 MSS=1440 SACK_PERM TSval=1101330 TSecr=0 WS=128"
+      ],
+      [
+       "3.026551",
+       "2001:db8:20::7",
+       "2001:db8:40::25",
+       "TCP",
+       94,
+       "[TCP Retransmission] 40870 → 443 [SYN] Seq=0 Win=64800 Len=0 MSS=1440 SACK_PERM TSval=1103346 TSecr=0 WS=128"
+      ],
+      [
+       "7.138003",
+       "2001:db8:20::7",
+       "2001:db8:40::25",
+       "TCP",
+       94,
+       "[TCP Retransmission] 40870 → 443 [SYN] Seq=0 Win=64800 Len=0 MSS=1440 SACK_PERM TSval=1107458 TSecr=0 WS=128"
+      ],
+      [
+       "10.001977",
+       "10.20.11.7",
+       "10.40.0.25",
+       "TCP",
+       74,
+       "53312 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=1110321 TSecr=0 WS=128"
+      ],
+      [
+       "10.002411",
+       "10.40.0.25",
+       "10.20.11.7",
+       "TCP",
+       74,
+       "443 → 53312 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=771002 TSecr=1110321 WS=128"
+      ]
+     ],
+     "note": "App server running the Python service."
+    },
+    "device": "fw-core IPv6 policy: no rules for 2001:db8:40::/64 (implicit deny, not logged). IPv4 rule 'metrics-https' permits 10.20.0.0/16 → 10.40.0.25:443.",
+    "change": "\"Infra enabled IPv6 on the metrics server and published an AAAA record last Wednesday.\"",
+    "f_tls": "The IPv4 connection's handshake completes normally (TLS 1.3, valid certificate).",
+    "scope": "\"Browsers seem fine. Our other Python and Java jobs that call metrics are slow to start too.\""
+   },
+   "key": [
+    "capture",
+    "device",
+    "change"
+   ],
+   "why": "The new AAAA record makes the client try IPv6 first, but the firewall has no IPv6 rule for the metrics server, so the SYNs are silently dropped. Python's requests tries addresses one at a time and only falls back to IPv4 when the 10 s connect timeout expires. Browsers use Happy Eyeballs and race IPv4 after ~250 ms, so they hide the problem.",
+   "lesson": "A delay equal to a connect timeout, followed by success on another address, means the first address is unreachable. If AAAA is published, IPv6 must work end to end (routing and firewall rules); otherwise clients without Happy Eyeballs stall on every new connection.",
+   "topics": [
+    "IPv6",
+    "DNS"
+   ],
+   "near": {
+    "slow_server": "Once connected the server is instant. Look at which address the first 10 seconds were spent on."
+   },
+   "from": "Python developer"
+  },
+  {
+   "dx": "tls_cipher",
+   "subj": "Old analyser can't upload results after the load balancer change",
+   "body": "Our blood analyser (2014 model, can't be updated without the vendor) stopped uploading results to the LIS on Monday: 'SSL handshake error'. Newer instruments are fine. The LIS team says nothing changed on the LIS, only the 'new load balancer profile'.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.50.3.40",
+       "10.20.60.10",
+       "TCP",
+       62,
+       "1041 → 443 [SYN] Seq=0 Win=8192 Len=0 MSS=1460"
+      ],
+      [
+       "0.000301",
+       "10.20.60.10",
+       "10.50.3.40",
+       "TCP",
+       62,
+       "443 → 1041 [SYN, ACK] Seq=0 Ack=1 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "0.001902",
+       "10.50.3.40",
+       "10.20.60.10",
+       "TCP",
+       60,
+       "1041 → 443 [ACK] Seq=1 Ack=1 Win=8192 Len=0"
+      ],
+      [
+       "0.004411",
+       "10.50.3.40",
+       "10.20.60.10",
+       "TLSv1.2",
+       144,
+       "Client Hello (SNI=lis.corp.example)"
+      ],
+      [
+       "0.004902",
+       "10.20.60.10",
+       "10.50.3.40",
+       "TLSv1.2",
+       61,
+       "Alert (Level: Fatal, Description: Handshake Failure)"
+      ],
+      [
+       "0.005011",
+       "10.20.60.10",
+       "10.50.3.40",
+       "TCP",
+       60,
+       "443 → 1041 [FIN, ACK] Seq=8 Ack=91 Win=64128 Len=0"
+      ]
+     ],
+     "note": "Analyser 10.50.3.40 → LIS VIP 10.20.60.10."
+    },
+    "f_tls": "Analyser Client Hello: Version TLS 1.2, Cipher Suites (3): TLS_RSA_WITH_AES_128_CBC_SHA, TLS_RSA_WITH_3DES_EDE_CBC_SHA, TLS_RSA_WITH_RC4_128_SHA.\nNew instrument Client Hello: TLS 1.2/1.3 with ECDHE-GCM suites → handshake completes.",
+    "device": "lb01 client-ssl profile 'modern' (applied Monday): protocols TLSv1.2 TLSv1.3; ciphers ECDHE+AESGCM:ECDHE+CHACHA20 only.",
+    "far": "LIS certificate: valid, chain complete, SAN lis.corp.example.",
+    "change": "\"Monday: all VIPs moved to the 'modern' client-ssl profile.\""
+   },
+   "key": [
+    "f_tls",
+    "device"
+   ],
+   "why": "The analyser speaks TLS 1.2, which the load balancer still allows, but it only offers RSA key-exchange CBC/3DES/RC4 suites. The new profile accepts only ECDHE with AEAD ciphers, so there is no suite in common and the load balancer aborts with handshake_failure.",
+   "lesson": "A fatal Handshake Failure right after a Client Hello whose version is supported usually means no shared cipher suite: compare the client's offered list with the server's allowed list. For devices you can't update, use a dedicated, isolated endpoint with a legacy profile instead of weakening everything.",
+   "topics": [
+    "TLS",
+    "Load balancers"
+   ],
+   "near": {
+    "tls_version": "Both sides support TLS 1.2. Look at what the analyser offers inside the Client Hello."
+   },
+   "from": "Lab manager"
+  },
+  {
+   "dx": "smb1_disabled",
+   "subj": "Copier can't save scans to the shared folder anymore",
+   "body": "Since IT moved our files to the new server, the copier in reception says 'Connection to server failed' when we scan to the Scans folder. Emailing scans still works. IT checked the folder permissions and the scan account password.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.2.77",
+       "10.20.10.10",
+       "TCP",
+       62,
+       "1029 → 445 [SYN] Seq=0 Win=5840 Len=0 MSS=1460"
+      ],
+      [
+       "0.000211",
+       "10.20.10.10",
+       "10.20.2.77",
+       "TCP",
+       62,
+       "445 → 1029 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1460"
+      ],
+      [
+       "0.000901",
+       "10.20.2.77",
+       "10.20.10.10",
+       "TCP",
+       60,
+       "1029 → 445 [ACK] Seq=1 Ack=1 Win=5840 Len=0"
+      ],
+      [
+       "0.001523",
+       "10.20.2.77",
+       "10.20.10.10",
+       "SMB",
+       191,
+       "Negotiate Protocol Request"
+      ],
+      [
+       "0.001911",
+       "10.20.10.10",
+       "10.20.2.77",
+       "TCP",
+       60,
+       "445 → 1029 [RST, ACK] Seq=1 Ack=138 Win=0 Len=0"
+      ]
+     ],
+     "note": "Copier 10.20.2.77 → new file server fs10. Negotiate request offers one dialect: NT LM 0.12."
+    },
+    "far": "fs10> Get-SmbServerConfiguration | Select EnableSMB1Protocol\nEnableSMB1Protocol : False\nMicrosoft-Windows-SMBServer/Audit, Event 3000: SMB1 access. Client Address: 10.20.2.77",
+    "f_auth": "No Kerberos or NTLM exchange: the session never gets as far as authentication.",
+    "change": "\"Files moved from the old 2008 R2 server to fs10 (Server 2022) at the weekend.\"",
+    "scope": "\"Only the reception copier. Newer copiers upstairs scan to the same folder fine.\""
+   },
+   "key": [
+    "capture",
+    "far"
+   ],
+   "why": "The copier only speaks SMB1 (dialect 'NT LM 0.12'). fs10 has SMB1 disabled, as modern Windows Server does by default, so it resets the connection right after the negotiate request, before any login. The old 2008 R2 server still accepted SMB1.",
+   "lesson": "RST straight after an SMB 'Negotiate Protocol Request' offering only NT LM 0.12 = SMB1-only client meeting a server without SMB1. Update the device firmware to SMB2/3 (or use scan-to-email/FTP); don't re-enable SMB1 on a file server.",
+   "topics": [
+    "SMB",
+    "Windows Server"
+   ],
+   "near": {
+    "svc_down": "The server accepts the TCP connection on 445. It rejects what the copier says next."
+   },
+   "from": "Reception"
+  }
+ ]
+}

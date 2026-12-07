@@ -1,0 +1,1376 @@
+{
+ "pack": "network",
+ "cases": [
+  {
+   "dx": "fw_drop_syn",
+   "subj": "Orders service can't reach the database since the move",
+   "body": "After last night's migration the orders app on app07 just times out connecting to the new Postgres box db12. Ping to db12 works fine, so the network is OK, right? Pretty sure Postgres is misconfigured.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.4.17",
+       "10.30.8.12",
+       "TCP",
+       74,
+       "40812 → 5432 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=3317702211 TSecr=0 WS=128"
+      ],
+      [
+       "1.003118",
+       "10.20.4.17",
+       "10.30.8.12",
+       "TCP",
+       74,
+       "[TCP Retransmission] 40812 → 5432 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=3317703214 TSecr=0 WS=128"
+      ],
+      [
+       "3.019204",
+       "10.20.4.17",
+       "10.30.8.12",
+       "TCP",
+       74,
+       "[TCP Retransmission] 40812 → 5432 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=3317705230 TSecr=0 WS=128"
+      ],
+      [
+       "7.147320",
+       "10.20.4.17",
+       "10.30.8.12",
+       "TCP",
+       74,
+       "[TCP Retransmission] 40812 → 5432 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=3317709358 TSecr=0 WS=128"
+      ],
+      [
+       "15.339511",
+       "10.20.4.17",
+       "10.30.8.12",
+       "TCP",
+       74,
+       "[TCP Retransmission] 40812 → 5432 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=3317717550 TSecr=0 WS=128"
+      ]
+     ],
+     "note": "Captured on app07 (tcpdump -i eth0 host 10.30.8.12)."
+    },
+    "f_arp": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.4.17",
+       "10.30.8.12",
+       "ICMP",
+       98,
+       "Echo (ping) request  id=0x0b21, seq=1/256, ttl=64 (reply in 2)"
+      ],
+      [
+       "0.000731",
+       "10.30.8.12",
+       "10.20.4.17",
+       "ICMP",
+       98,
+       "Echo (ping) reply    id=0x0b21, seq=1/256, ttl=62 (request in 1)"
+      ]
+     ]
+    },
+    "far": "tcpdump on db12 (port 5432) for 60 s while app07 retries: 0 packets captured.\nss -tlnp on db12: LISTEN 0.0.0.0:5432 users:((\"postgres\",pid=1184)). psql from another host in the DB zone connects fine.",
+    "device": "fw-core syslog:\n%ASA-4-106023: Deny tcp src app-zone:10.20.4.17/40812 dst db-zone:10.30.8.12/5432 by access-group \"app_in\" [0x0, 0x0]",
+    "change": "\"The database moved from db04, which sat in our own VLAN, to db12 in the new database zone. Same Postgres config.\""
+   },
+   "key": [
+    "capture",
+    "far",
+    "device"
+   ],
+   "why": "The SYNs leave app07 and never reach db12, and the firewall logs an explicit deny. Moving the database behind fw-core put a firewall in the path that has no rule for app07 to 5432. ICMP is allowed, which is why ping worked.",
+   "lesson": "SYN retransmissions with no answer at all mean something silently drops the packets. Capture at the destination: if the SYN never arrives it's the path (firewall/ACL), not the server. Ping only proves ICMP gets through, not your port.",
+   "topics": [
+    "TCP handshake",
+    "Firewalls"
+   ],
+   "near": {
+    "host_fw": "A host firewall would still let the SYN reach db12's NIC. Did it arrive?"
+   },
+   "from": "Priya, App Support"
+  },
+  {
+   "dx": "svc_down",
+   "subj": "Tools portal: 'connection refused' for everyone",
+   "body": "Since this morning nobody can open https://tools.corp.example:8443. Chrome says ERR_CONNECTION_REFUSED. The network team pushed a firewall change last night so I'm guessing that broke it.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.5.44",
+       "10.40.2.21",
+       "TCP",
+       66,
+       "51874 → 8443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.000912",
+       "10.40.2.21",
+       "10.10.5.44",
+       "TCP",
+       60,
+       "8443 → 51874 [RST, ACK] Seq=1 Ack=1 Win=0 Len=0"
+      ],
+      [
+       "0.512330",
+       "10.10.5.44",
+       "10.40.2.21",
+       "TCP",
+       66,
+       "51875 → 8443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.513101",
+       "10.40.2.21",
+       "10.10.5.44",
+       "TCP",
+       60,
+       "8443 → 51875 [RST, ACK] Seq=1 Ack=1 Win=0 Len=0"
+      ]
+     ],
+     "note": "Captured on the user's PC while reloading the page."
+    },
+    "change": "\"CHG-7781 last night: fw-core rule clean-up, about 40 unused rules removed.\"",
+    "device": "fw-core log for 10.10.5.44 → 10.40.2.21:8443: permit (rule 'tools-https'), session built, closed by TCP RST from the server after 0 bytes.",
+    "far": "Capture on tools01: the SYNs arrive and the kernel answers each with RST, ACK.\nss -tln | grep 8443 → (nothing)\nsystemctl status toolsd → failed (Result: oom-kill) since 02:14",
+    "scope": "\"Everyone, on site and on VPN. Other internal sites are fine.\""
+   },
+   "key": [
+    "capture",
+    "far"
+   ],
+   "why": "The server's own kernel answers the SYN with RST because nothing is listening on 8443: toolsd was killed by the OOM killer at 02:14. The firewall permits the flow, so the overnight rule change is a coincidence.",
+   "lesson": "An instant RST from the server's IP means the host is reachable but nothing listens on that port. A firewall drop looks like silence (SYN retransmissions), not a fast refusal. Check the service before blaming the network.",
+   "topics": [
+    "TCP handshake",
+    "Services"
+   ],
+   "near": {
+    "fw_reject": "The firewall log shows the session permitted, and tools01's own capture shows the RST leaving it."
+   },
+   "from": "Marcus, Service Desk"
+  },
+  {
+   "dx": "bind_local",
+   "subj": "New inventory API: works on the box, refused from anywhere else",
+   "body": "We moved inventory-api from the Flask dev server to gunicorn on inv01. curl http://localhost:8000/health on inv01 returns 200, but from our laptops it's instantly refused. ufw allows 8000, we checked.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.9.33",
+       "10.20.5.61",
+       "TCP",
+       74,
+       "55120 → 8000 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=1902231140 TSecr=0 WS=128"
+      ],
+      [
+       "0.000488",
+       "10.20.5.61",
+       "10.10.9.33",
+       "TCP",
+       60,
+       "8000 → 55120 [RST, ACK] Seq=1 Ack=1 Win=0 Len=0"
+      ]
+     ],
+     "note": "Captured on a developer laptop running curl http://inv01:8000/health."
+    },
+    "device": "inv01: ufw status\n8000/tcp                   ALLOW       Anywhere\n22/tcp                     ALLOW       10.10.0.0/16",
+    "far": "On inv01: ss -tlnp | grep 8000\nLISTEN 0      2048      127.0.0.1:8000      0.0.0.0:*    users:((\"gunicorn\",pid=2211,fd=5))",
+    "change": "\"Switched to gunicorn yesterday. Started it with 'gunicorn app:app' in the systemd unit, no other options.\"",
+    "f_dns": "inv01.corp.example → 10.20.5.61 (correct)."
+   },
+   "key": [
+    "far",
+    "capture"
+   ],
+   "why": "gunicorn binds to 127.0.0.1:8000 by default, so the service only accepts loopback connections. A SYN arriving on 10.20.5.61:8000 finds no matching listener and the kernel resets it. The firewall rule is fine and irrelevant.",
+   "lesson": "'Works on localhost, refused remotely' means check the listen address in ss/netstat: 127.0.0.1 or ::1 only accepts local connections. Bind to 0.0.0.0 (or the specific interface address) for remote clients.",
+   "topics": [
+    "Sockets",
+    "Linux"
+   ],
+   "near": {
+    "svc_down": "The service is running. Look at which address it's listening on."
+   },
+   "from": "Dev team (inventory)"
+  },
+  {
+   "dx": "mtu_blackhole",
+   "subj": "Reports page hangs at the branch, login page is fine",
+   "body": "Since Wednesday the intranet half works for us. The login page and menus load, but any report just spins forever. HQ colleagues say it's fast for them. Is our internet line dying?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.60.1.25",
+       "10.10.20.30",
+       "TCP",
+       66,
+       "51022 → 80 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.031204",
+       "10.10.20.30",
+       "10.60.1.25",
+       "TCP",
+       66,
+       "80 → 51022 [SYN, ACK] Seq=0 Ack=1 Win=29200 Len=0 MSS=1460 SACK_PERM WS=128"
+      ],
+      [
+       "0.031377",
+       "10.60.1.25",
+       "10.10.20.30",
+       "TCP",
+       54,
+       "51022 → 80 [ACK] Seq=1 Ack=1 Win=131328 Len=0"
+      ],
+      [
+       "0.031902",
+       "10.60.1.25",
+       "10.10.20.30",
+       "HTTP",
+       512,
+       "GET /reports/q3 HTTP/1.1 "
+      ],
+      [
+       "0.063118",
+       "10.10.20.30",
+       "10.60.1.25",
+       "TCP",
+       60,
+       "80 → 51022 [ACK] Seq=1 Ack=459 Win=30336 Len=0"
+      ],
+      [
+       "120.034511",
+       "10.60.1.25",
+       "10.10.20.30",
+       "TCP",
+       54,
+       "51022 → 80 [FIN, ACK] Seq=459 Ack=1 Win=131328 Len=0"
+      ]
+     ],
+     "note": "Branch PC. Nothing at all arrives from the server between 0.06 s and the browser giving up at 120 s."
+    },
+    "far": {
+     "pcap": [
+      [
+       "0.033011",
+       "10.10.20.30",
+       "10.60.1.25",
+       "TCP",
+       1514,
+       "80 → 51022 [ACK] Seq=1 Ack=459 Win=30336 Len=1460"
+      ],
+      [
+       "0.033015",
+       "10.10.20.30",
+       "10.60.1.25",
+       "TCP",
+       1514,
+       "80 → 51022 [ACK] Seq=1461 Ack=459 Win=30336 Len=1460"
+      ],
+      [
+       "0.033019",
+       "10.10.20.30",
+       "10.60.1.25",
+       "TCP",
+       1514,
+       "80 → 51022 [ACK] Seq=2921 Ack=459 Win=30336 Len=1460"
+      ],
+      [
+       "0.296540",
+       "10.10.20.30",
+       "10.60.1.25",
+       "TCP",
+       1514,
+       "[TCP Retransmission] 80 → 51022 [ACK] Seq=1 Ack=459 Win=30336 Len=1460"
+      ],
+      [
+       "0.828102",
+       "10.10.20.30",
+       "10.60.1.25",
+       "TCP",
+       1514,
+       "[TCP Retransmission] 80 → 51022 [ACK] Seq=1 Ack=459 Win=30336 Len=1460"
+      ],
+      [
+       "1.891377",
+       "10.10.20.30",
+       "10.60.1.25",
+       "TCP",
+       1514,
+       "[TCP Retransmission] 80 → 51022 [ACK] Seq=1 Ack=459 Win=30336 Len=1460"
+      ]
+     ],
+     "note": "Capture on the web server: full-size segments go out and are retransmitted. No ICMP arrives."
+    },
+    "device": "vpn-gw: tunnel ipsec-leeds, effective IP MTU 1400.\nfw-core (between servers and vpn-gw) log:\ndeny icmp src vpn-zone:10.10.0.5 dst servers:10.10.20.30 type 3 code 4 rule 'default-deny-icmp' (x214 today)",
+    "change": "\"Security hardening went live on fw-core on Tuesday night: 'drop all ICMP between zones'.\"",
+    "scope": "\"All branches on the site-to-site VPN. Small pages fine, anything big hangs. HQ is fine.\"",
+    "f_dns": "intranet.corp.example → 10.10.20.30, answered in 31 ms."
+   },
+   "key": [
+    "far",
+    "device",
+    "capture"
+   ],
+   "why": "The IPsec tunnel only carries 1400-byte packets. vpn-gw drops the 1500-byte DF packets and sends ICMP 'Fragmentation needed', but the new fw-core rule drops that ICMP, so the server never lowers its segment size. Small responses fit and work; anything needing full-size segments vanishes.",
+   "lesson": "Handshake and small requests work but large responses hang = suspect MTU. Path MTU discovery depends on ICMP type 3 code 4 (IPv6: Packet Too Big): never block it. Clamping TCP MSS on the tunnel is the belt-and-braces fix.",
+   "topics": [
+    "MTU",
+    "ICMP",
+    "VPN"
+   ],
+   "near": {
+    "packet_loss": "Only full-size segments disappear, and every one of them. Random loss doesn't care about size."
+   },
+   "from": "Branch manager, Leeds office"
+  },
+  {
+   "dx": "dns_nxdomain",
+   "subj": "New payroll site 'can't be reached' on launch day",
+   "body": "We announced payroll-new.corp.example to all staff this morning and every single person gets 'This site can't be reached'. The vendor swears the server is up. Please hurry, payslips are due.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.7.81",
+       "10.10.1.10",
+       "DNS",
+       86,
+       "Standard query 0x3c1f A payroll-new.corp.example"
+      ],
+      [
+       "0.000124",
+       "10.10.7.81",
+       "10.10.1.10",
+       "DNS",
+       86,
+       "Standard query 0x8d02 AAAA payroll-new.corp.example"
+      ],
+      [
+       "0.000611",
+       "10.10.1.10",
+       "10.10.7.81",
+       "DNS",
+       146,
+       "Standard query response 0x3c1f No such name A payroll-new.corp.example SOA dc01.corp.example"
+      ],
+      [
+       "0.000702",
+       "10.10.1.10",
+       "10.10.7.81",
+       "DNS",
+       146,
+       "Standard query response 0x8d02 No such name AAAA payroll-new.corp.example SOA dc01.corp.example"
+      ]
+     ],
+     "note": "User PC opening https://payroll-new.corp.example. No TCP connection is attempted."
+    },
+    "f_dns": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.7.81",
+       "10.10.1.10",
+       "DNS",
+       86,
+       "Standard query 0x3c1f A payroll-new.corp.example"
+      ],
+      [
+       "0.000611",
+       "10.10.1.10",
+       "10.10.7.81",
+       "DNS",
+       146,
+       "Standard query response 0x3c1f No such name A payroll-new.corp.example SOA dc01.corp.example"
+      ],
+      [
+       "4.210334",
+       "10.10.7.81",
+       "10.10.1.11",
+       "DNS",
+       86,
+       "Standard query 0x51aa A payroll-new.corp.example"
+      ],
+      [
+       "4.210990",
+       "10.10.1.11",
+       "10.10.7.81",
+       "DNS",
+       146,
+       "Standard query response 0x51aa No such name A payroll-new.corp.example SOA dc01.corp.example"
+      ]
+     ],
+     "note": "Both domain controllers give the same authoritative 'No such name'."
+    },
+    "change": "\"The DNS request was closed Friday. Ticket note says: 'A record payrol-new.corp.example → 10.10.30.44 created'.\"",
+    "far": "From the admin jump host: curl -k https://10.10.30.44/ → HTTP/1.1 200 OK (payroll login page). The server itself is up.",
+    "scope": "\"Literally everyone.\""
+   },
+   "key": [
+    "capture",
+    "change"
+   ],
+   "why": "Both DNS servers authoritatively answer 'No such name' because the record was created with a typo (payrol-new). The client never gets an address, so it never even opens a TCP connection. The server is healthy when reached by IP.",
+   "lesson": "NXDOMAIN ('No such name') with an SOA in the answer is the authoritative server saying the name doesn't exist: compare the exact spelling of what was queried with what was created. If no SYN follows the DNS query, the problem is name resolution, not the server.",
+   "topics": [
+    "DNS"
+   ],
+   "from": "HR Systems"
+  },
+  {
+   "dx": "dns_ndots",
+   "subj": "Payments pods hit the wrong server when calling the vendor",
+   "body": "In the new Kubernetes cluster the payments-worker can't call api.payvendor.example. Go client error: 'x509: certificate is valid for *.corp.example, not api.payvendor.example'. Same image works in the old cluster. Did the vendor mess up their cert?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.244.3.17",
+       "10.96.0.10",
+       "DNS",
+       114,
+       "Standard query 0x5a01 A api.payvendor.example.payments.svc.cluster.local"
+      ],
+      [
+       "0.000731",
+       "10.96.0.10",
+       "10.244.3.17",
+       "DNS",
+       207,
+       "Standard query response 0x5a01 No such name A api.payvendor.example.payments.svc.cluster.local SOA ns.dns.cluster.local"
+      ],
+      [
+       "0.000902",
+       "10.244.3.17",
+       "10.96.0.10",
+       "DNS",
+       105,
+       "Standard query 0x5a02 A api.payvendor.example.svc.cluster.local"
+      ],
+      [
+       "0.001388",
+       "10.96.0.10",
+       "10.244.3.17",
+       "DNS",
+       198,
+       "Standard query response 0x5a02 No such name A api.payvendor.example.svc.cluster.local SOA ns.dns.cluster.local"
+      ],
+      [
+       "0.001520",
+       "10.244.3.17",
+       "10.96.0.10",
+       "DNS",
+       101,
+       "Standard query 0x5a03 A api.payvendor.example.cluster.local"
+      ],
+      [
+       "0.001970",
+       "10.96.0.10",
+       "10.244.3.17",
+       "DNS",
+       194,
+       "Standard query response 0x5a03 No such name A api.payvendor.example.cluster.local SOA ns.dns.cluster.local"
+      ],
+      [
+       "0.002101",
+       "10.244.3.17",
+       "10.96.0.10",
+       "DNS",
+       99,
+       "Standard query 0x5a04 A api.payvendor.example.corp.example"
+      ],
+      [
+       "0.014842",
+       "10.96.0.10",
+       "10.244.3.17",
+       "DNS",
+       115,
+       "Standard query response 0x5a04 A api.payvendor.example.corp.example A 10.50.0.80"
+      ],
+      [
+       "0.015230",
+       "10.244.3.17",
+       "10.50.0.80",
+       "TCP",
+       74,
+       "46220 → 443 [SYN] Seq=0 Win=64860 Len=0 MSS=1410 SACK_PERM TSval=88214410 TSecr=0 WS=128"
+      ]
+     ],
+     "note": "Captured in the pod's network namespace."
+    },
+    "f_tls": {
+     "pcap": [
+      [
+       "0.017002",
+       "10.244.3.17",
+       "10.50.0.80",
+       "TLSv1.3",
+       283,
+       "Client Hello (SNI=api.payvendor.example)"
+      ],
+      [
+       "0.019840",
+       "10.50.0.80",
+       "10.244.3.17",
+       "TLSv1.3",
+       1440,
+       "Server Hello, Change Cipher Spec, Application Data, Application Data"
+      ],
+      [
+       "0.020511",
+       "10.244.3.17",
+       "10.50.0.80",
+       "TLSv1.3",
+       80,
+       "Alert (Level: Fatal, Description: Bad Certificate)"
+      ]
+     ],
+     "note": "10.50.0.80 is intranet-web01, the corporate intranet portal."
+    },
+    "f_dns": "Pod /etc/resolv.conf:\nsearch payments.svc.cluster.local svc.cluster.local cluster.local corp.example\nnameserver 10.96.0.10\noptions ndots:5\n\nCorp zone corp.example contains a wildcard: *.corp.example A 10.50.0.80",
+    "device": "Egress firewall: cluster → api.payvendor.example (203.0.113.40:443) permitted. No denies logged for the cluster today.",
+    "change": "\"The new cluster's CoreDNS forwards to corp DNS, and we added corp.example as a search domain so people can use short names.\""
+   },
+   "key": [
+    "capture",
+    "f_dns"
+   ],
+   "why": "With ndots:5, a name with fewer than five dots is tried with every search suffix first. The first three return NXDOMAIN, but api.payvendor.example.corp.example matches the corp wildcard record and resolves to the intranet server, so the pod connects there and gets the intranet certificate. The real vendor name is never queried.",
+   "lesson": "Watch the query names in a DNS capture, not just the answers. Search-domain expansion plus a wildcard record can silently resolve the wrong host. Use fully qualified names with a trailing dot, lower ndots, or avoid wildcards in zones used as search domains.",
+   "topics": [
+    "DNS",
+    "Kubernetes"
+   ],
+   "near": {
+    "cert_name": "The certificate is correct for the server you reached. Why did you reach that server?"
+   },
+   "from": "Platform team"
+  },
+  {
+   "dx": "dhcp_no_relay",
+   "subj": "4th floor laptops show 'No internet' after the refit",
+   "body": "The new 4th floor opened today. Every laptop plugged into the desks says 'Unidentified network' and the IP is a 169.254 address. Wi-Fi works. Same laptops work fine on the 3rd floor.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x7a3e9c01"
+      ],
+      [
+       "4.011902",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x7a3e9c01"
+      ],
+      [
+       "12.026774",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x7a3e9c01"
+      ],
+      [
+       "28.041355",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x7a3e9c01"
+      ],
+      [
+       "60.112480",
+       "Dell_3a:1f:02",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 169.254.41.7? Tell 0.0.0.0"
+      ],
+      [
+       "62.114022",
+       "Dell_3a:1f:02",
+       "Broadcast",
+       "ARP",
+       42,
+       "ARP Announcement for 169.254.41.7"
+      ]
+     ],
+     "note": "Laptop on desk port 4F-112 (VLAN 140)."
+    },
+    "device": "core-sw1# show running-config interface Vlan140\n interface Vlan140\n  ip address 10.14.0.1 255.255.255.0\n!\ncore-sw1# show running-config interface Vlan130\n interface Vlan130\n  ip address 10.13.0.1 255.255.255.0\n  ip helper-address 10.10.1.20",
+    "far": "Capture on DHCP server dhcp01 (10.10.1.20), filter udp port 67: relayed packets from giaddr 10.13.0.1 (3rd floor) only. Nothing with giaddr 10.14.0.1.\nScope 10.14.0.0/24 exists and is active: 0 of 240 addresses in use.",
+    "change": "\"The network contractor created VLAN 140 for the new floor yesterday.\"",
+    "scope": "\"Every wired desk on the 4th floor. Wi-Fi is fine, and the 3rd floor is fine.\""
+   },
+   "key": [
+    "capture",
+    "device",
+    "far"
+   ],
+   "why": "DHCP Discovers are broadcasts and stay inside VLAN 140. Without an ip helper-address on the VLAN 140 interface, nobody forwards them to dhcp01, so no Offer ever comes and Windows falls back to an APIPA address. The scope is ready and empty, so it isn't exhausted.",
+   "lesson": "169.254.x.x means no DHCP answer. If the DHCP server sees nothing from that subnet's relay address (giaddr), the broadcast never left the VLAN: check the relay (ip helper-address) on the new VLAN's gateway interface.",
+   "topics": [
+    "DHCP",
+    "VLANs"
+   ],
+   "near": {
+    "dhcp_exhausted": "The scope has 240 free addresses and dhcp01 never saw a request from this VLAN."
+   },
+   "from": "Facilities"
+  },
+  {
+   "dx": "dup_ip",
+   "subj": "Label printer prints maybe one job in three",
+   "body": "The shipping label printer has been flaky since Tuesday. Some jobs print, others fail with 'printer offline', then it works again. We replaced the USB cable on the PC but it's a network printer anyway. Driver reinstalled too.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.3.12",
+       "10.20.3.50",
+       "TCP",
+       66,
+       "50410 → 9100 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "0.001902",
+       "10.20.3.50",
+       "10.20.3.12",
+       "TCP",
+       60,
+       "9100 → 50410 [RST, ACK] Seq=1 Ack=1 Win=0 Len=0"
+      ],
+      [
+       "31.442018",
+       "10.20.3.12",
+       "10.20.3.50",
+       "TCP",
+       66,
+       "50415 → 9100 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 WS=256 SACK_PERM"
+      ],
+      [
+       "31.443377",
+       "10.20.3.50",
+       "10.20.3.12",
+       "TCP",
+       60,
+       "9100 → 50415 [SYN, ACK] Seq=0 Ack=1 Win=8192 Len=0 MSS=1460"
+      ],
+      [
+       "31.443501",
+       "10.20.3.12",
+       "10.20.3.50",
+       "TCP",
+       54,
+       "50415 → 9100 [ACK] Seq=1 Ack=1 Win=64240 Len=0"
+      ]
+     ],
+     "note": "Shipping PC. The RST in frame 2 has eth.src 3c:ef:8c:8e:01:77; the SYN/ACK in frame 4 has eth.src 00:1b:a9:44:10:2c."
+    },
+    "f_arp": {
+     "pcap": [
+      [
+       "0.000000",
+       "00:0c:29:5e:20:11",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.3.50? Tell 10.20.3.12"
+      ],
+      [
+       "0.000611",
+       "00:1b:a9:44:10:2c",
+       "00:0c:29:5e:20:11",
+       "ARP",
+       60,
+       "10.20.3.50 is at 00:1b:a9:44:10:2c"
+      ],
+      [
+       "0.000874",
+       "3c:ef:8c:8e:01:77",
+       "00:0c:29:5e:20:11",
+       "ARP",
+       60,
+       "10.20.3.50 is at 3c:ef:8c:8e:01:77 (duplicate use of 10.20.3.50 detected!)"
+      ]
+     ]
+    },
+    "expert": "Warnings (1): Sequence: Duplicate IP address configured (10.20.3.50), 3 items.\nWarnings: Connection reset (RST), 4 items.",
+    "change": "\"Facilities fitted new IP cameras in the warehouse on Tuesday. They set them up themselves.\"",
+    "device": "access-sw3# show mac address-table | include 001b.a944.102c|3cef.8c8e.0177\n  20    001b.a944.102c    DYNAMIC     Gi1/0/7\n  20    3cef.8c8e.0177    DYNAMIC     Gi1/0/31",
+    "scope": "\"Only this label printer. The office printers are fine.\""
+   },
+   "key": [
+    "f_arp",
+    "expert",
+    "device"
+   ],
+   "why": "Two devices on different switch ports both answer ARP for 10.20.3.50: the printer and a new camera configured with the same static address. Whichever ARP reply the PC caches wins, and when it's the camera the print job hits a device with no port 9100 and gets reset.",
+   "lesson": "Two different MAC addresses answering ARP for one IP = duplicate IP. Wireshark flags it in Expert Info; the switch MAC table tells you which port the intruder is on. Keep static addresses out of DHCP pools and documented.",
+   "topics": [
+    "ARP",
+    "IP addressing"
+   ],
+   "from": "Warehouse supervisor"
+  },
+  {
+   "dx": "cert_chain",
+   "subj": "Partner's Java client fails against our API, browsers are fine",
+   "body": "ShipCo's integration started failing Monday with 'PKIX path building failed: unable to find valid certification path to requested target'. We open https://api.example.com in Chrome and Firefox and the padlock is green. Is it their Java truststore?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "198.51.100.23",
+       "203.0.113.15",
+       "TCP",
+       74,
+       "41766 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=501877321 TSecr=0 WS=128"
+      ],
+      [
+       "0.000190",
+       "203.0.113.15",
+       "198.51.100.23",
+       "TCP",
+       74,
+       "443 → 41766 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM TSval=2210344907 TSecr=501877321 WS=128"
+      ],
+      [
+       "0.021304",
+       "198.51.100.23",
+       "203.0.113.15",
+       "TCP",
+       66,
+       "41766 → 443 [ACK] Seq=1 Ack=1 Win=64256 Len=0 TSval=501877342 TSecr=2210344907"
+      ],
+      [
+       "0.022871",
+       "198.51.100.23",
+       "203.0.113.15",
+       "TLSv1.2",
+       327,
+       "Client Hello (SNI=api.example.com)"
+      ],
+      [
+       "0.023504",
+       "203.0.113.15",
+       "198.51.100.23",
+       "TLSv1.2",
+       1812,
+       "Server Hello, Certificate, Server Key Exchange, Server Hello Done"
+      ],
+      [
+       "0.048226",
+       "198.51.100.23",
+       "203.0.113.15",
+       "TLSv1.2",
+       73,
+       "Alert (Level: Fatal, Description: Certificate Unknown)"
+      ],
+      [
+       "0.048390",
+       "198.51.100.23",
+       "203.0.113.15",
+       "TCP",
+       66,
+       "41766 → 443 [FIN, ACK] Seq=268 Ack=1747 Win=64128 Len=0 TSval=501877369 TSecr=2210344931"
+      ]
+     ],
+     "note": "Captured on our edge load balancer."
+    },
+    "f_tls": "Certificate message (frame 5): Certificates Length 1408, 1 certificate:\n  subject CN=api.example.com, issuer CN=Example Issuing CA G2, notAfter 2027-11-30\nNo other certificates in the message. Previous capture (October): 2 certificates (leaf + Example Issuing CA G2, issued by Example Root CA).",
+    "change": "\"Certificate renewed Monday morning. Ops pasted the new api.crt into the load balancer.\"",
+    "scope": "\"ShipCo and one of our own Python scripts. Every browser we try is fine.\"",
+    "far": "ShipCo says their truststore is the standard Java cacerts, which contains Example Root CA. Not changed in months."
+   },
+   "key": [
+    "f_tls",
+    "change"
+   ],
+   "why": "Since the renewal the server sends only the leaf certificate. Browsers quietly fill the gap from their intermediate cache or by fetching the issuer (AIA), but Java and Python don't, so they can't link the leaf to the trusted root and abort with a fatal alert.",
+   "lesson": "'Browsers fine, scripts/Java/mobile fail' after a renewal = missing intermediate. The server must send the leaf plus every intermediate; check the Certificate message in the capture (or openssl s_client -showcerts) and count the certificates.",
+   "topics": [
+    "TLS",
+    "PKI"
+   ],
+   "near": {
+    "cert_expired": "The certificate is valid until 2027. Count how many certificates the server sends."
+   },
+   "from": "Partner integration desk"
+  },
+  {
+   "dx": "zero_window",
+   "subj": "Nightly backup job overran by 7 hours",
+   "body": "Job BKP-NIGHTLY to nas03 took 9h12m (normal 2h). No errors, just slow. Network team please check the storage VLAN, we suspect congestion.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.30.1.5",
+       "10.30.1.40",
+       "TCP",
+       1514,
+       "[TCP Window Full] 49702 → 445 [ACK] Seq=73201441 Ack=50213 Win=2101248 Len=1460"
+      ],
+      [
+       "0.000412",
+       "10.30.1.40",
+       "10.30.1.5",
+       "TCP",
+       60,
+       "[TCP ZeroWindow] 445 → 49702 [ACK] Seq=50213 Ack=73202901 Win=0 Len=0"
+      ],
+      [
+       "0.301877",
+       "10.30.1.5",
+       "10.30.1.40",
+       "TCP",
+       60,
+       "[TCP ZeroWindowProbe] 49702 → 445 [ACK] Seq=73202901 Ack=50213 Win=2101248 Len=1"
+      ],
+      [
+       "0.302190",
+       "10.30.1.40",
+       "10.30.1.5",
+       "TCP",
+       60,
+       "[TCP ZeroWindowProbeAck] [TCP ZeroWindow] 445 → 49702 [ACK] Seq=50213 Ack=73202901 Win=0 Len=0"
+      ],
+      [
+       "0.903544",
+       "10.30.1.5",
+       "10.30.1.40",
+       "TCP",
+       60,
+       "[TCP ZeroWindowProbe] 49702 → 445 [ACK] Seq=73202901 Ack=50213 Win=2101248 Len=1"
+      ],
+      [
+       "0.903811",
+       "10.30.1.40",
+       "10.30.1.5",
+       "TCP",
+       60,
+       "[TCP ZeroWindowProbeAck] [TCP ZeroWindow] 445 → 49702 [ACK] Seq=50213 Ack=73202901 Win=0 Len=0"
+      ],
+      [
+       "2.107002",
+       "10.30.1.40",
+       "10.30.1.5",
+       "TCP",
+       60,
+       "[TCP Window Update] 445 → 49702 [ACK] Seq=50213 Ack=73202901 Win=262144 Len=0"
+      ],
+      [
+       "2.107210",
+       "10.30.1.5",
+       "10.30.1.40",
+       "TCP",
+       1514,
+       "49702 → 445 [ACK] Seq=73202901 Ack=50213 Win=2101248 Len=1460"
+      ]
+     ],
+     "note": "Captured on backup server bkp01 during the job."
+    },
+    "f_anal": "1,912 ZeroWindow, 1,640 ZeroWindowProbe, 1,906 Window Update, 3 retransmissions in a 10-minute sample. All ZeroWindow frames come from nas03.",
+    "io": "Throughput saw-tooths between 0 and 900 Mbit/s; stalls of 1-3 s each time nas03 advertises Win=0. Storage VLAN uplink peaks at 31% utilisation.",
+    "device": "nas03: RAID6 volume1 status 'rebuilding (41%)' since Monday 08:10, disk util 100%, avg write latency 380 ms.\nStorage switch ports: no errors, no output drops.",
+    "change": "\"A disk in nas03 failed on Sunday. We hot-swapped it Monday morning.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "nas03 keeps telling bkp01 its receive buffer is full (Win=0) because its disks are busy with a RAID rebuild and can't absorb writes. The sender waits and probes until the NAS opens the window. There's almost no loss and the links are lightly loaded.",
+   "lesson": "TCP ZeroWindow is the receiver saying 'stop, I can't keep up'. It points at the receiving host's application, disk or CPU, not at the network. Retransmissions point at the network; zero windows point at the endpoint.",
+   "topics": [
+    "TCP flow control",
+    "Storage"
+   ],
+   "near": {
+    "link_saturated": "The uplink peaks at 31% and there's almost no loss. Who is advertising Win=0?"
+   },
+   "from": "Backup monitoring"
+  },
+  {
+   "dx": "duplex_mismatch",
+   "subj": "Copying to the old finance share crawls",
+   "body": "Opening and saving spreadsheets on \\\\fs-legacy has been painfully slow since the switch upgrade last month, like 2 MB/s. Ping is perfect though, so the network team says it's the server.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.10.40.8",
+       "10.10.8.71",
+       "TCP",
+       1514,
+       "445 → 50311 [ACK] Seq=2210441 Ack=9031 Win=64240 Len=1460"
+      ],
+      [
+       "0.000132",
+       "10.10.40.8",
+       "10.10.8.71",
+       "TCP",
+       1514,
+       "[TCP Previous segment not captured] 445 → 50311 [ACK] Seq=2213361 Ack=9031 Win=64240 Len=1460"
+      ],
+      [
+       "0.000201",
+       "10.10.8.71",
+       "10.10.40.8",
+       "TCP",
+       66,
+       "[TCP Dup ACK 812#1] 50311 → 445 [ACK] Seq=9031 Ack=2211901 Win=262656 Len=0 SLE=2213361 SRE=2214821"
+      ],
+      [
+       "0.000287",
+       "10.10.40.8",
+       "10.10.8.71",
+       "TCP",
+       1514,
+       "445 → 50311 [ACK] Seq=2214821 Ack=9031 Win=64240 Len=1460"
+      ],
+      [
+       "0.000301",
+       "10.10.8.71",
+       "10.10.40.8",
+       "TCP",
+       66,
+       "[TCP Dup ACK 812#2] 50311 → 445 [ACK] Seq=9031 Ack=2211901 Win=262656 Len=0 SLE=2213361 SRE=2216281"
+      ],
+      [
+       "0.000394",
+       "10.10.8.71",
+       "10.10.40.8",
+       "TCP",
+       66,
+       "[TCP Dup ACK 812#3] 50311 → 445 [ACK] Seq=9031 Ack=2211901 Win=262656 Len=0 SLE=2213361 SRE=2217741"
+      ],
+      [
+       "0.000512",
+       "10.10.40.8",
+       "10.10.8.71",
+       "TCP",
+       1514,
+       "[TCP Fast Retransmission] 445 → 50311 [ACK] Seq=2211901 Ack=9031 Win=64240 Len=1460"
+      ]
+     ],
+     "note": "User PC opening a 40 MB workbook."
+    },
+    "f_anal": "~6% of the server's full-size segments are retransmitted. Loss only shows up during bulk transfers.",
+    "f_arp": "ping -n 100 fs-legacy: 100 sent, 100 received, 0% loss, <1 ms.",
+    "device": "access-sw2# show interfaces Gi1/0/22\n  Full-duplex, 100Mb/s, media type is 10/100/1000BaseTX (speed 100, duplex full configured)\n  4812 input errors, 4377 CRC, 0 frame, 391 runts\nfs-legacy NIC (ethtool eth0): Speed: 100Mb/s, Duplex: Half, Auto-negotiation: on\n  NIC stats: late collisions 2210",
+    "change": "\"The contractor replaced the access switches and hard-coded server ports to 100/full, as per our old standard.\"",
+    "scope": "\"Only fs-legacy. The new file server on the next port is fine.\""
+   },
+   "key": [
+    "device",
+    "f_anal"
+   ],
+   "why": "The switch port is hard-set to 100/full, which disables autonegotiation, so the server's NIC (still on auto) falls back to half duplex. The half-duplex side backs off on collisions and logs late collisions, while the full-duplex side sees mangled frames as CRC errors and runts. Bulk TCP suffers; small pings rarely collide.",
+   "lesson": "Late collisions on one end plus CRC/runt errors on the other = duplex mismatch. Set both ends to auto, or both to the same fixed speed and duplex. Never fix one side only. A clean ping does not prove a clean link.",
+   "topics": [
+    "Ethernet",
+    "Switching"
+   ],
+   "near": {
+    "packet_loss": "Loss is the symptom. Why is this one link corrupting frames? Compare both ends' settings."
+   },
+   "from": "Finance"
+  },
+  {
+   "dx": "dot1x_eap_fail",
+   "subj": "Twelve new laptops won't get on the wired network",
+   "body": "The batch of new laptops delivered this week get no network on any desk port: 'Identifying...' then 'Unidentified network'. The old laptops work in the same ports. Is DHCP broken on the new image?",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "Lenovo_7c:22:91",
+       "Nearest-non-TPMR-bridge",
+       "EAPOL",
+       60,
+       "Start"
+      ],
+      [
+       "0.003114",
+       "Cisco_41:0e:87",
+       "Lenovo_7c:22:91",
+       "EAP",
+       60,
+       "Request, Identity"
+      ],
+      [
+       "0.004002",
+       "Lenovo_7c:22:91",
+       "Cisco_41:0e:87",
+       "EAP",
+       71,
+       "Response, Identity"
+      ],
+      [
+       "0.071338",
+       "Cisco_41:0e:87",
+       "Lenovo_7c:22:91",
+       "EAP",
+       60,
+       "Request, TLS EAP (EAP-TLS)"
+      ],
+      [
+       "0.073911",
+       "Lenovo_7c:22:91",
+       "Cisco_41:0e:87",
+       "EAP",
+       248,
+       "Response, TLS EAP (EAP-TLS)"
+      ],
+      [
+       "0.312505",
+       "Cisco_41:0e:87",
+       "Lenovo_7c:22:91",
+       "EAP",
+       60,
+       "Failure"
+      ],
+      [
+       "2.000911",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x1b77e2a0"
+      ]
+     ],
+     "note": "New laptop on desk port 2F-031. EAP-TLS exchange shortened."
+    },
+    "f_dhcp": {
+     "pcap": [
+      [
+       "2.000911",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x1b77e2a0"
+      ],
+      [
+       "6.008227",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x1b77e2a0"
+      ],
+      [
+       "14.021550",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       344,
+       "DHCP Discover - Transaction ID 0x1b77e2a0"
+      ]
+     ]
+    },
+    "f_auth": {
+     "pcap": [
+      [
+       "0.004410",
+       "10.2.0.12",
+       "10.10.1.30",
+       "RADIUS",
+       318,
+       "Access-Request id=31"
+      ],
+      [
+       "0.070921",
+       "10.10.1.30",
+       "10.2.0.12",
+       "RADIUS",
+       130,
+       "Access-Challenge id=31"
+      ],
+      [
+       "0.074380",
+       "10.2.0.12",
+       "10.10.1.30",
+       "RADIUS",
+       498,
+       "Access-Request id=32"
+      ],
+      [
+       "0.311902",
+       "10.10.1.30",
+       "10.2.0.12",
+       "RADIUS",
+       64,
+       "Access-Reject id=32"
+      ]
+     ],
+     "note": "Switch 10.2.0.12 ↔ NPS server 10.10.1.30, captured on the NPS server."
+    },
+    "device": "NPS (nps01) Security log, Event 6273: Network Policy Server denied access to a user.\n  Account Name: host/LT-2291.corp.example\n  Authentication Type: EAP  EAP Type: Microsoft: Smart Card or other certificate\n  Reason Code: 265\n  Reason: The certificate chain was issued by an authority that is not trusted.",
+    "change": "\"The new laptops are the first ones enrolled from our new issuing CA, CORP-ISSUING-CA2. Old laptops have CA1 certificates.\"",
+    "scope": "\"Only the new batch. Wi-Fi on the new laptops fails too.\""
+   },
+   "key": [
+    "f_auth",
+    "device"
+   ],
+   "why": "The switch relays the EAP-TLS exchange to NPS and NPS rejects it: the laptops' machine certificates come from the new issuing CA, which NPS doesn't trust yet. The port stays unauthorized, so DHCP Discovers go nowhere, which is a consequence, not the cause.",
+   "lesson": "With 802.1X, 'no DHCP' often means 'port not authorized yet'. Look for EAP Failure / RADIUS Access-Reject, then read the reason on the RADIUS server (NPS event 6273 reason codes). New CAs must be trusted by the RADIUS server before clients use them.",
+   "topics": [
+    "802.1X",
+    "RADIUS",
+    "PKI"
+   ],
+   "near": {
+    "dhcp_no_relay": "DHCP fails because the port never got authorized. Why did authentication fail?"
+   },
+   "from": "Deskside support"
+  },
+  {
+   "dx": "krb_skew",
+   "subj": "AD logins rejected on app server after the rollback",
+   "body": "We rolled app-srv04 back to Sunday's VM snapshot after a bad patch. Now SSH with our AD accounts fails ('Permission denied') and so does kinit. Local root works. DNS SRV records for the domain look fine.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.6.30",
+       "10.10.1.10",
+       "KRB5",
+       306,
+       "AS-REQ"
+      ],
+      [
+       "0.001244",
+       "10.10.1.10",
+       "10.20.6.30",
+       "KRB5",
+       188,
+       "KRB Error: KRB5KRB_AP_ERR_SKEW"
+      ],
+      [
+       "0.004101",
+       "10.20.6.30",
+       "10.10.1.11",
+       "KRB5",
+       306,
+       "AS-REQ"
+      ],
+      [
+       "0.005322",
+       "10.10.1.11",
+       "10.20.6.30",
+       "KRB5",
+       188,
+       "KRB Error: KRB5KRB_AP_ERR_SKEW"
+      ]
+     ],
+     "note": "kinit jdoe@CORP.EXAMPLE on app-srv04. KRB-ERROR stime 2026-12-02 09:41:07Z; request till/ctime from client 2026-12-02 09:28:52Z."
+    },
+    "f_dns": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.20.6.30",
+       "10.10.1.10",
+       "DNS",
+       92,
+       "Standard query 0x2210 SRV _kerberos._udp.corp.example"
+      ],
+      [
+       "0.000522",
+       "10.10.1.10",
+       "10.20.6.30",
+       "DNS",
+       210,
+       "Standard query response 0x2210 SRV _kerberos._udp.corp.example SRV 0 100 88 dc01.corp.example SRV 0 100 88 dc02.corp.example"
+      ]
+     ]
+    },
+    "device": "app-srv04$ timedatectl\n               Local time: Wed 2026-12-02 09:28:59 UTC\n System clock synchronized: no\n              NTP service: inactive\ndc01: 09:41:14 UTC",
+    "change": "\"Restored the snapshot at 08:50. chronyd was disabled in that snapshot because of an old ticket.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "The restored VM's clock is about 12 minutes behind the domain controllers and nothing is correcting it. Kerberos rejects requests whose timestamps are more than 5 minutes off (default), so every AD authentication fails with KRB_AP_ERR_SKEW.",
+   "lesson": "KRB_AP_ERR_SKEW means clocks differ by more than the allowed skew (5 minutes by default). Snapshots and restores rewind clocks: always check NTP/chrony first when Kerberos breaks after a restore.",
+   "topics": [
+    "Kerberos",
+    "NTP"
+   ],
+   "from": "Linux admin"
+  },
+  {
+   "dx": "redirect_loop",
+   "subj": "Orders site: 'redirected you too many times'",
+   "body": "Since the 17:00 release customers can't load https://orders.example.com. Chrome shows ERR_TOO_MANY_REDIRECTS. The certificate looks fine, padlock and all. Rolling back is our last resort.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.70.0.5",
+       "10.70.0.21",
+       "HTTP",
+       471,
+       "GET / HTTP/1.1 "
+      ],
+      [
+       "0.004211",
+       "10.70.0.21",
+       "10.70.0.5",
+       "HTTP",
+       318,
+       "HTTP/1.1 301 Moved Permanently "
+      ],
+      [
+       "0.051877",
+       "10.70.0.5",
+       "10.70.0.21",
+       "HTTP",
+       471,
+       "GET / HTTP/1.1 "
+      ],
+      [
+       "0.055602",
+       "10.70.0.21",
+       "10.70.0.5",
+       "HTTP",
+       318,
+       "HTTP/1.1 301 Moved Permanently "
+      ],
+      [
+       "0.101190",
+       "10.70.0.5",
+       "10.70.0.22",
+       "HTTP",
+       471,
+       "GET / HTTP/1.1 "
+      ],
+      [
+       "0.104987",
+       "10.70.0.22",
+       "10.70.0.5",
+       "HTTP",
+       318,
+       "HTTP/1.1 301 Moved Permanently "
+      ]
+     ],
+     "note": "Captured between the load balancer (10.70.0.5, TLS terminated there) and the web servers. Same client, about 20 rounds before the browser gives up."
+    },
+    "follow": "GET / HTTP/1.1\nHost: orders.example.com\nX-Forwarded-For: 198.51.100.77\nX-Forwarded-Proto: https\n\nHTTP/1.1 301 Moved Permanently\nLocation: https://orders.example.com/\nContent-Length: 0",
+    "f_tls": "Client-side handshake to the load balancer completes normally (TLS 1.3, valid certificate for orders.example.com).",
+    "change": "\"The 17:00 release switched on the app's 'Require HTTPS' setting. The trusted-proxies setting wasn't touched.\"",
+    "scope": "\"Every customer. Internal health checks still pass because they only check for a TCP connection.\""
+   },
+   "key": [
+    "follow",
+    "change"
+   ],
+   "why": "TLS ends at the load balancer, so the app receives plain HTTP. With 'Require HTTPS' on and the proxy not trusted, the app ignores X-Forwarded-Proto: https and redirects every request to https://, which arrives at the app as HTTP again: an endless 301 loop.",
+   "lesson": "A redirect to the same URL you just requested is a loop. Behind a TLS-offloading proxy the app must trust X-Forwarded-Proto (or the proxy must redirect instead). Follow the stream and compare the Location header with the request.",
+   "topics": [
+    "HTTP",
+    "Load balancers"
+   ],
+   "from": "E-commerce product owner"
+  },
+  {
+   "dx": "nat_exhaust",
+   "subj": "Month-end batch: partner API calls time out by the thousand",
+   "body": "Every month-end the invoice sync from our 20 worker pods to the partner API falls over: connect timeouts, but only during the big batch. The partner says their status page is green and they see nothing.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.80.3.14",
+       "198.51.100.50",
+       "TCP",
+       74,
+       "58211 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=771230014 TSecr=0 WS=128"
+      ],
+      [
+       "0.002114",
+       "10.80.3.14",
+       "198.51.100.50",
+       "TCP",
+       74,
+       "58214 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=771230016 TSecr=0 WS=128"
+      ],
+      [
+       "0.019870",
+       "198.51.100.50",
+       "10.80.3.14",
+       "TCP",
+       74,
+       "443 → 58211 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1400 SACK_PERM TSval=4101227 TSecr=771230014 WS=128"
+      ],
+      [
+       "1.010336",
+       "10.80.3.14",
+       "198.51.100.50",
+       "TCP",
+       74,
+       "[TCP Retransmission] 58214 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=771231026 TSecr=0 WS=128"
+      ],
+      [
+       "3.042581",
+       "10.80.3.14",
+       "198.51.100.50",
+       "TCP",
+       74,
+       "[TCP Retransmission] 58214 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=771233058 TSecr=0 WS=128"
+      ]
+     ],
+     "note": "Worker node, filtered to a few handshakes. Roughly a third of SYNs during the batch get no answer at all."
+    },
+    "conv": "TCP conversations to 198.51.100.50:443 over 60 s from all workers: 61,882. Each carries a single request (~3 KB) and is closed after one response. No keep-alive reuse.",
+    "device": "edge-fw (outbound NAT, one public address 203.0.113.9):\nNAT: dynamic port allocation failed for 10.80.3.14/58214 -> 198.51.100.50/443, pool exhausted (x48,113 in the last hour)",
+    "io": "Failures start when the cluster exceeds about 1,000 new connections per second and stop when the batch ends.",
+    "f_dns": "api.partner.example → 198.51.100.50, answered from cache in 1 ms.",
+    "change": "\"Nothing changed, but volumes grow every month.\""
+   },
+   "key": [
+    "device",
+    "conv"
+   ],
+   "why": "All pods share one public NAT address, and every API call opens a brand-new connection to the same destination IP and port. Each translation holds a source port until its timeout, so at month-end the ~64k ports for that one destination run out and the firewall drops new SYNs.",
+   "lesson": "One NAT IP gives you roughly 64k concurrent translations per destination IP:port. Many short connections to one endpoint exhaust it: reuse connections (keep-alive/pooling), add NAT addresses, or shorten translation timeouts.",
+   "topics": [
+    "NAT",
+    "TCP"
+   ],
+   "near": {
+    "fw_drop_syn": "The firewall isn't blocking by policy: most SYNs pass. What runs out when there are too many?"
+   },
+   "from": "Integration on-call"
+  }
+ ]
+}
