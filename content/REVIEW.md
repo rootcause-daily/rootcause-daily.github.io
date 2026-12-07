@@ -108,3 +108,12 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Wrong-arch case gives exit code 255 for "exec format error" (unsure; could be removed).
 - get pods -o wide omits NOMINATED NODE / READINESS GATES columns for width.
 - Synonyms added to avoid giveaways: "gpu", "replicas pending", "gpu pool", "replicas", "name resolution".
+
+## Cloud: Azure & AWS (founder, 15 tickets)
+- vcpu_quota: Azure `OperationNotAllowed` "exceeding approved ... Cores quota" (newer ARM may return QuotaExceeded).
+- kv_rbac_vs_policy: Key Vault 403 with DecisionReason 'DeniedWithNoValidRBAC' / ForbiddenByRbac, layout from memory.
+- kms_key_policy: CloudTrail Decrypt errorMessage wording is a best recollection (S3 itself returns generic AccessDenied).
+- trust_policy: GitHub OIDC sub `repo:...:environment:production` (confident); CloudTrail principalId format less certain.
+- api_throttling: Terraform AWS provider v5 "exceeded maximum number of attempts, 25 ... RequestLimitExceeded".
+- probe_failing: Application Gateway probe log paraphrased; udr_wrong_hop NSG flow logs shown Allowed (simplified).
+- Not yet exercised: EC2 InsufficientInstanceCapacity, Azure deny assignments (check exact strings when used).

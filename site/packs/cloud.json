@@ -1,0 +1,1598 @@
+{
+ "id": "cloud",
+ "id_prefix": "cl",
+ "title": "Cloud: Azure & AWS",
+ "blurb": "AuthorizationFailed, AccessDenied and the 429 that ate your deploy. IAM, RBAC, VNets, VPCs, private endpoints, quotas and the bill nobody expected.",
+ "disclaimer": "Fictional practice scenarios for learning. Not affiliated with, endorsed by, or sourced from Microsoft or Amazon. Azure is a trademark of Microsoft Corporation; AWS and Amazon Web Services are trademarks of Amazon.com, Inc. or its affiliates. Account IDs, subscription IDs and names are invented.",
+ "categories": {
+  "iam": "Identity & access (IAM / RBAC)",
+  "net": "Networking",
+  "dns": "DNS & private endpoints",
+  "compute": "Compute & serverless",
+  "data": "Storage, data & secrets",
+  "limits": "Limits, quotas & throttling",
+  "gov": "Governance & cost"
+ },
+ "actions": [
+  {
+   "id": "error",
+   "label": "Exact error message?",
+   "group": "Ask",
+   "default": "\"It just says the operation failed. I didn't copy the details.\""
+  },
+  {
+   "id": "change",
+   "label": "What changed recently?",
+   "group": "Ask",
+   "default": "\"Nothing that I know of. No deployments this week.\""
+  },
+  {
+   "id": "others",
+   "label": "Who / what else is affected?",
+   "group": "Ask",
+   "default": "\"Just this one workload as far as I can tell.\""
+  },
+  {
+   "id": "activity",
+   "label": "Activity Log / CloudTrail",
+   "group": "Logs & audit",
+   "default": "No failed or unusual control-plane operations on the resources involved in the last 7 days."
+  },
+  {
+   "id": "iam",
+   "label": "Role assignments / IAM policies",
+   "group": "Identity",
+   "default": "The principal has the roles and policies the runbook lists for this workload."
+  },
+  {
+   "id": "effperm",
+   "label": "Policy simulator / effective permissions",
+   "group": "Identity",
+   "default": "Simulation: the requested actions evaluate to allowed for this principal."
+  },
+  {
+   "id": "respol",
+   "label": "Resource policies (bucket / key / vault)",
+   "group": "Identity",
+   "default": "Resource-level policies grant the expected principals; no deny statements apply."
+  },
+  {
+   "id": "policy",
+   "label": "Azure Policy / SCPs / resource locks",
+   "group": "Governance",
+   "default": "No deny policies, SCPs or resource locks apply to this operation. Compliance state: Compliant."
+  },
+  {
+   "id": "nsg",
+   "label": "NSG / security group / NACL rules",
+   "group": "Network",
+   "default": "Inbound and outbound rules allow the ports and sources involved."
+  },
+  {
+   "id": "routes",
+   "label": "Effective routes / route tables",
+   "group": "Network",
+   "default": "Routes are as designed: local VNet/VPC, peerings, and a default route to the expected gateway."
+  },
+  {
+   "id": "dns",
+   "label": "DNS lookup from inside the VNet / VPC",
+   "group": "Network",
+   "default": "Names resolve to the expected addresses from inside the network."
+  },
+  {
+   "id": "config",
+   "label": "Resource configuration (JSON)",
+   "group": "Resources",
+   "default": "Configuration matches the infrastructure-as-code template; nothing unusual."
+  },
+  {
+   "id": "metrics",
+   "label": "Metrics & monitoring",
+   "group": "Resources",
+   "default": "CPU, memory, latency and error rates are within normal ranges."
+  },
+  {
+   "id": "health",
+   "label": "Service Health / AWS Health",
+   "group": "Platform",
+   "default": "No active incidents or planned maintenance for the services and regions involved."
+  },
+  {
+   "id": "quota",
+   "label": "Quotas & limits",
+   "group": "Platform",
+   "default": "Usage is well below the quotas and limits for the services involved."
+  },
+  {
+   "id": "cost",
+   "label": "Cost analysis / Cost Explorer",
+   "group": "Governance",
+   "default": "Spend is in line with previous months; no service or usage type stands out."
+  }
+ ],
+ "diagnoses": {
+  "rbac_missing": {
+   "name": "Missing Azure RBAC role assignment",
+   "cat": "iam",
+   "aka": [
+    "rbac",
+    "role assignment",
+    "AuthorizationFailed",
+    "contributor",
+    "reader",
+    "permission",
+    "access denied",
+    "403"
+   ]
+  },
+  "rbac_wrong_scope": {
+   "name": "RBAC role assigned at the wrong scope",
+   "cat": "iam",
+   "aka": [
+    "scope",
+    "resource group",
+    "subscription",
+    "management group",
+    "inheritance",
+    "rbac",
+    "AuthorizationFailed",
+    "permission"
+   ]
+  },
+  "deny_assignment": {
+   "name": "Azure deny assignment blocks the action",
+   "cat": "iam",
+   "aka": [
+    "deny assignment",
+    "deployment stack",
+    "managed application",
+    "DenyAssignmentAuthorizationFailed",
+    "explicit deny",
+    "rbac"
+   ]
+  },
+  "iam_action_missing": {
+   "name": "IAM policy missing the required action",
+   "cat": "iam",
+   "aka": [
+    "iam",
+    "identity-based policy",
+    "AccessDenied",
+    "UnauthorizedOperation",
+    "not authorized",
+    "permission",
+    "implicit deny",
+    "403"
+   ]
+  },
+  "scp_deny": {
+   "name": "Explicit deny from an AWS Organizations SCP",
+   "cat": "iam",
+   "aka": [
+    "scp",
+    "service control policy",
+    "organizations",
+    "explicit deny",
+    "guardrail",
+    "AccessDenied",
+    "region restriction"
+   ]
+  },
+  "perm_boundary": {
+   "name": "IAM permissions boundary caps the role",
+   "cat": "iam",
+   "aka": [
+    "permissions boundary",
+    "boundary",
+    "iam",
+    "AccessDenied",
+    "implicit deny",
+    "delegated admin"
+   ]
+  },
+  "trust_policy": {
+   "name": "Role trust policy doesn't allow the caller",
+   "cat": "iam",
+   "aka": [
+    "trust policy",
+    "trust relationship",
+    "sts",
+    "AssumeRole",
+    "AssumeRoleWithWebIdentity",
+    "cross-account",
+    "federation",
+    "oidc"
+   ]
+  },
+  "iam_condition": {
+   "name": "IAM policy condition not met (source IP, VPC endpoint, MFA, tags)",
+   "cat": "iam",
+   "aka": [
+    "condition",
+    "aws:SourceIp",
+    "aws:SourceVpce",
+    "mfa",
+    "tags",
+    "abac",
+    "AccessDenied"
+   ]
+  },
+  "mi_not_enabled": {
+   "name": "Managed identity not enabled or not attached",
+   "cat": "iam",
+   "aka": [
+    "managed identity",
+    "system-assigned",
+    "user-assigned",
+    "DefaultAzureCredential",
+    "msi",
+    "imds",
+    "identity"
+   ]
+  },
+  "no_instance_profile": {
+   "name": "No IAM role / instance profile attached to the instance",
+   "cat": "iam",
+   "aka": [
+    "instance profile",
+    "iam role",
+    "imds",
+    "credentials",
+    "Unable to locate credentials",
+    "ec2 role",
+    "identity"
+   ]
+  },
+  "sp_secret_expired": {
+   "name": "Service principal client secret expired",
+   "cat": "iam",
+   "aka": [
+    "service principal",
+    "app registration",
+    "client secret",
+    "AADSTS7000222",
+    "credential",
+    "entra",
+    "expired"
+   ]
+  },
+  "sts_token_expired": {
+   "name": "Temporary AWS credentials expired",
+   "cat": "iam",
+   "aka": [
+    "ExpiredToken",
+    "session",
+    "sts",
+    "sso",
+    "temporary credentials",
+    "expired",
+    "credentials"
+   ]
+  },
+  "conditional_access": {
+   "name": "Entra Conditional Access policy blocks sign-in",
+   "cat": "iam",
+   "aka": [
+    "conditional access",
+    "AADSTS53003",
+    "entra",
+    "sign-in",
+    "mfa",
+    "compliant device",
+    "location"
+   ]
+  },
+  "nsg_deny": {
+   "name": "NSG rule blocks the traffic",
+   "cat": "net",
+   "aka": [
+    "nsg",
+    "network security group",
+    "deny rule",
+    "inbound",
+    "outbound",
+    "port",
+    "firewall",
+    "priority"
+   ]
+  },
+  "sg_missing_rule": {
+   "name": "Security group missing the inbound rule",
+   "cat": "net",
+   "aka": [
+    "security group",
+    "sg",
+    "ingress",
+    "inbound",
+    "port",
+    "firewall",
+    "timeout"
+   ]
+  },
+  "nacl_deny": {
+   "name": "Network ACL blocks traffic (stateless, ephemeral ports)",
+   "cat": "net",
+   "aka": [
+    "nacl",
+    "network acl",
+    "stateless",
+    "ephemeral ports",
+    "subnet",
+    "deny",
+    "firewall"
+   ]
+  },
+  "udr_wrong_hop": {
+   "name": "UDR sends traffic to the wrong next hop",
+   "cat": "net",
+   "aka": [
+    "udr",
+    "user defined route",
+    "route table",
+    "next hop",
+    "virtual appliance",
+    "nva",
+    "firewall",
+    "0.0.0.0/0",
+    "forced tunneling"
+   ]
+  },
+  "vpc_route_missing": {
+   "name": "VPC route table missing a route",
+   "cat": "net",
+   "aka": [
+    "route table",
+    "igw",
+    "internet gateway",
+    "peering",
+    "transit gateway",
+    "blackhole",
+    "route",
+    "subnet"
+   ]
+  },
+  "no_nat_gateway": {
+   "name": "Private subnet has no NAT gateway route",
+   "cat": "net",
+   "aka": [
+    "nat",
+    "nat gateway",
+    "outbound",
+    "egress",
+    "internet access",
+    "private subnet",
+    "lambda",
+    "timeout"
+   ]
+  },
+  "peering_not_transitive": {
+   "name": "Peering is not transitive (hub-and-spoke)",
+   "cat": "net",
+   "aka": [
+    "peering",
+    "vnet peering",
+    "vpc peering",
+    "transit",
+    "hub",
+    "spoke",
+    "gateway transit"
+   ]
+  },
+  "snat_exhaustion": {
+   "name": "SNAT port exhaustion on outbound connections",
+   "cat": "net",
+   "aka": [
+    "snat",
+    "outbound",
+    "ports",
+    "connections",
+    "load balancer",
+    "nat gateway",
+    "intermittent"
+   ]
+  },
+  "probe_failing": {
+   "name": "Load balancer health probe / target health check failing",
+   "cat": "net",
+   "aka": [
+    "health probe",
+    "health check",
+    "target group",
+    "unhealthy",
+    "502",
+    "503",
+    "load balancer",
+    "alb",
+    "application gateway"
+   ]
+  },
+  "cidr_overlap": {
+   "name": "Overlapping address spaces (CIDR)",
+   "cat": "net",
+   "aka": [
+    "cidr",
+    "overlap",
+    "address space",
+    "vnet",
+    "peering",
+    "vpn",
+    "ip range"
+   ]
+  },
+  "pe_zone_not_linked": {
+   "name": "Private DNS zone not linked to the VNet",
+   "cat": "dns",
+   "aka": [
+    "private endpoint",
+    "privatelink",
+    "private dns zone",
+    "vnet link",
+    "virtual network link",
+    "dns",
+    "public ip"
+   ]
+  },
+  "pe_no_record": {
+   "name": "Private endpoint DNS record missing (no zone group)",
+   "cat": "dns",
+   "aka": [
+    "private endpoint",
+    "privatelink",
+    "a record",
+    "zone group",
+    "dns",
+    "private dns zone"
+   ]
+  },
+  "custom_dns_no_forward": {
+   "name": "Custom DNS servers don't forward to Azure DNS",
+   "cat": "dns",
+   "aka": [
+    "custom dns",
+    "forwarder",
+    "168.63.129.16",
+    "conditional forwarder",
+    "vnet dns servers",
+    "domain controller",
+    "dns",
+    "privatelink"
+   ]
+  },
+  "r53_zone_not_assoc": {
+   "name": "Route 53 private hosted zone not associated with the VPC",
+   "cat": "dns",
+   "aka": [
+    "route 53",
+    "private hosted zone",
+    "hosted zone",
+    "vpc association",
+    "dns",
+    "NXDOMAIN"
+   ]
+  },
+  "vpc_dns_attrs": {
+   "name": "VPC DNS attributes disabled (enableDnsSupport / enableDnsHostnames)",
+   "cat": "dns",
+   "aka": [
+    "enableDnsHostnames",
+    "enableDnsSupport",
+    "dns hostnames",
+    "private hosted zone",
+    "interface endpoint",
+    "vpc endpoint",
+    "dns"
+   ]
+  },
+  "resolver_rule_missing": {
+   "name": "Route 53 Resolver forwarding rule missing",
+   "cat": "dns",
+   "aka": [
+    "resolver",
+    "outbound endpoint",
+    "forwarding rule",
+    "hybrid dns",
+    "on-premises",
+    "conditional forward",
+    "dns"
+   ]
+  },
+  "dangling_dns": {
+   "name": "DNS record points at a deleted resource (dangling)",
+   "cat": "dns",
+   "aka": [
+    "dangling",
+    "cname",
+    "subdomain takeover",
+    "stale record",
+    "deleted",
+    "dns"
+   ]
+  },
+  "lambda_timeout": {
+   "name": "Function timeout set too low",
+   "cat": "compute",
+   "aka": [
+    "lambda",
+    "timeout",
+    "Task timed out",
+    "duration",
+    "azure functions",
+    "functionTimeout",
+    "serverless"
+   ]
+  },
+  "fn_out_of_memory": {
+   "name": "Function memory too low (out of memory)",
+   "cat": "compute",
+   "aka": [
+    "lambda",
+    "memory",
+    "Runtime.OutOfMemory",
+    "oom",
+    "azure functions",
+    "serverless"
+   ]
+  },
+  "ec2_status_check": {
+   "name": "Instance status check failed (guest OS problem)",
+   "cat": "compute",
+   "aka": [
+    "status check",
+    "instance status",
+    "impaired",
+    "reachability",
+    "ec2",
+    "boot",
+    "unreachable"
+   ]
+  },
+  "vm_auto_shutdown": {
+   "name": "VM stopped by an auto-shutdown / scheduler",
+   "cat": "compute",
+   "aka": [
+    "auto-shutdown",
+    "deallocated",
+    "stopped",
+    "schedule",
+    "vm",
+    "instance scheduler"
+   ]
+  },
+  "spot_evicted": {
+   "name": "Spot instance interrupted / Spot VM evicted",
+   "cat": "compute",
+   "aka": [
+    "spot",
+    "eviction",
+    "interruption",
+    "capacity",
+    "preempted",
+    "vm"
+   ]
+  },
+  "slot_setting_swap": {
+   "name": "App setting swapped during a deployment slot swap",
+   "cat": "compute",
+   "aka": [
+    "deployment slot",
+    "slot swap",
+    "app settings",
+    "sticky setting",
+    "configuration",
+    "app service",
+    "environment variable"
+   ]
+  },
+  "image_pull_auth": {
+   "name": "Container image pull not authorised (AcrPull / ECR permissions)",
+   "cat": "compute",
+   "aka": [
+    "acr",
+    "ecr",
+    "image pull",
+    "CannotPullContainerError",
+    "ImagePullBackOff",
+    "registry",
+    "AcrPull",
+    "container"
+   ]
+  },
+  "plan_saturated": {
+   "name": "App Service plan / instance size saturated",
+   "cat": "compute",
+   "aka": [
+    "app service plan",
+    "cpu",
+    "memory",
+    "scale up",
+    "scale out",
+    "slow",
+    "instance size",
+    "performance"
+   ]
+  },
+  "asg_bad_ami": {
+   "name": "Auto Scaling launch template points to a deleted AMI",
+   "cat": "compute",
+   "aka": [
+    "auto scaling",
+    "launch template",
+    "ami",
+    "asg",
+    "scale out",
+    "InvalidAMIID"
+   ]
+  },
+  "bucket_policy_deny": {
+   "name": "S3 bucket policy denies the request",
+   "cat": "data",
+   "aka": [
+    "bucket policy",
+    "resource policy",
+    "s3",
+    "AccessDenied",
+    "explicit deny",
+    "403"
+   ]
+  },
+  "kms_key_policy": {
+   "name": "KMS key policy doesn't allow the caller",
+   "cat": "data",
+   "aka": [
+    "kms",
+    "key policy",
+    "cmk",
+    "encryption",
+    "kms:Decrypt",
+    "sse-kms",
+    "AccessDenied"
+   ]
+  },
+  "kv_rbac_vs_policy": {
+   "name": "Key Vault permission model mismatch (access policy vs RBAC)",
+   "cat": "data",
+   "aka": [
+    "key vault",
+    "keyvault",
+    "access policy",
+    "rbac",
+    "ForbiddenByRbac",
+    "ForbiddenByPolicy",
+    "secrets",
+    "403"
+   ]
+  },
+  "kv_firewall": {
+   "name": "Key Vault firewall blocks the caller",
+   "cat": "data",
+   "aka": [
+    "key vault",
+    "keyvault",
+    "firewall",
+    "ForbiddenByFirewall",
+    "selected networks",
+    "trusted services",
+    "403"
+   ]
+  },
+  "kv_secret_disabled": {
+   "name": "Key Vault secret disabled or past its expiry date",
+   "cat": "data",
+   "aka": [
+    "key vault",
+    "keyvault",
+    "secret",
+    "SecretDisabled",
+    "forbidden",
+    "expired",
+    "disabled",
+    "expiry"
+   ]
+  },
+  "storage_firewall": {
+   "name": "Storage account network rules block the caller",
+   "cat": "data",
+   "aka": [
+    "storage account",
+    "firewall",
+    "selected networks",
+    "AuthorizationFailure",
+    "network rules",
+    "blob",
+    "403"
+   ]
+  },
+  "sas_expired": {
+   "name": "SAS token expired or invalid",
+   "cat": "data",
+   "aka": [
+    "sas",
+    "shared access signature",
+    "signed expiry",
+    "AuthenticationFailed",
+    "se=",
+    "blob",
+    "403"
+   ]
+  },
+  "presigned_expired": {
+   "name": "S3 presigned URL expired",
+   "cat": "data",
+   "aka": [
+    "presigned url",
+    "pre-signed",
+    "X-Amz-Expires",
+    "Request has expired",
+    "s3",
+    "403",
+    "link"
+   ]
+  },
+  "shared_key_disabled": {
+   "name": "Storage account key (Shared Key) access disabled",
+   "cat": "data",
+   "aka": [
+    "shared key",
+    "account key",
+    "allowSharedKeyAccess",
+    "KeyBasedAuthenticationNotPermitted",
+    "connection string",
+    "storage account"
+   ]
+  },
+  "blob_archived": {
+   "name": "Blob is in the Archive tier (needs rehydration)",
+   "cat": "data",
+   "aka": [
+    "archive",
+    "rehydrate",
+    "access tier",
+    "BlobArchived",
+    "lifecycle",
+    "blob",
+    "409"
+   ]
+  },
+  "s3_glacier_object": {
+   "name": "S3 object transitioned to Glacier (needs restore)",
+   "cat": "data",
+   "aka": [
+    "glacier",
+    "InvalidObjectState",
+    "restore",
+    "lifecycle",
+    "storage class",
+    "s3",
+    "deep archive"
+   ]
+  },
+  "block_public_access": {
+   "name": "S3 Block Public Access overrides the bucket policy",
+   "cat": "data",
+   "aka": [
+    "block public access",
+    "public",
+    "static website",
+    "s3",
+    "403",
+    "bucket policy"
+   ]
+  },
+  "sql_firewall": {
+   "name": "Azure SQL server firewall doesn't allow the client IP",
+   "cat": "data",
+   "aka": [
+    "azure sql",
+    "sql server",
+    "firewall",
+    "40615",
+    "client ip",
+    "allow azure services",
+    "database"
+   ]
+  },
+  "rds_storage_full": {
+   "name": "RDS instance out of storage",
+   "cat": "data",
+   "aka": [
+    "rds",
+    "database",
+    "storage-full",
+    "FreeStorageSpace",
+    "disk",
+    "storage autoscaling"
+   ]
+  },
+  "vcpu_quota": {
+   "name": "Regional vCPU quota exceeded",
+   "cat": "limits",
+   "aka": [
+    "quota",
+    "vcpu",
+    "cores",
+    "QuotaExceeded",
+    "OperationNotAllowed",
+    "VcpuLimitExceeded",
+    "service quotas",
+    "limit"
+   ]
+  },
+  "sku_unavailable": {
+   "name": "VM size not available in the region / zone",
+   "cat": "limits",
+   "aka": [
+    "SkuNotAvailable",
+    "sku",
+    "vm size",
+    "zone",
+    "region",
+    "restriction",
+    "capacity"
+   ]
+  },
+  "aws_capacity": {
+   "name": "AWS insufficient instance capacity in the AZ",
+   "cat": "limits",
+   "aka": [
+    "InsufficientInstanceCapacity",
+    "capacity",
+    "availability zone",
+    "instance type",
+    "ec2"
+   ]
+  },
+  "api_throttling": {
+   "name": "Control-plane API throttling",
+   "cat": "limits",
+   "aka": [
+    "throttling",
+    "RequestLimitExceeded",
+    "ThrottlingException",
+    "429",
+    "too many requests",
+    "rate exceeded",
+    "backoff",
+    "retry"
+   ]
+  },
+  "lambda_concurrency": {
+   "name": "Lambda concurrency limit reached (throttles)",
+   "cat": "limits",
+   "aka": [
+    "concurrency",
+    "reserved concurrency",
+    "TooManyRequestsException",
+    "throttles",
+    "lambda",
+    "429",
+    "rate exceeded"
+   ]
+  },
+  "dynamodb_throughput": {
+   "name": "DynamoDB provisioned throughput exceeded",
+   "cat": "limits",
+   "aka": [
+    "dynamodb",
+    "ProvisionedThroughputExceededException",
+    "wcu",
+    "rcu",
+    "capacity",
+    "throttling",
+    "hot partition"
+   ]
+  },
+  "cosmos_ru_429": {
+   "name": "Cosmos DB request units exhausted (429)",
+   "cat": "limits",
+   "aka": [
+    "cosmos",
+    "request units",
+    "ru/s",
+    "429",
+    "TooManyRequests",
+    "throttling",
+    "hot partition"
+   ]
+  },
+  "ip_quota": {
+   "name": "Public IP / Elastic IP address limit reached",
+   "cat": "limits",
+   "aka": [
+    "elastic ip",
+    "public ip",
+    "AddressLimitExceeded",
+    "PublicIPCountLimitReached",
+    "quota",
+    "limit"
+   ]
+  },
+  "subnet_full": {
+   "name": "Subnet out of free IP addresses",
+   "cat": "limits",
+   "aka": [
+    "subnet",
+    "ip addresses",
+    "InsufficientFreeAddressesInSubnet",
+    "SubnetIsFull",
+    "cidr",
+    "address space",
+    "exhausted"
+   ]
+  },
+  "azure_policy_deny": {
+   "name": "Azure Policy 'deny' effect blocks the request",
+   "cat": "gov",
+   "aka": [
+    "azure policy",
+    "RequestDisallowedByPolicy",
+    "policy assignment",
+    "allowed locations",
+    "required tags",
+    "initiative",
+    "compliance"
+   ]
+  },
+  "resource_lock": {
+   "name": "Resource lock (ReadOnly / CanNotDelete) blocks the operation",
+   "cat": "gov",
+   "aka": [
+    "lock",
+    "ScopeLocked",
+    "ReadOnly",
+    "CanNotDelete",
+    "delete",
+    "management lock"
+   ]
+  },
+  "orphaned_disks": {
+   "name": "Unattached disks / EBS volumes still billing",
+   "cat": "gov",
+   "aka": [
+    "orphaned",
+    "unattached",
+    "ebs",
+    "managed disk",
+    "volume",
+    "available",
+    "cost"
+   ]
+  },
+  "idle_public_ips": {
+   "name": "Unused public IPs / Elastic IPs still billing",
+   "cat": "gov",
+   "aka": [
+    "public ip",
+    "elastic ip",
+    "unassociated",
+    "idle",
+    "ipv4",
+    "cost"
+   ]
+  },
+  "nat_processing_cost": {
+   "name": "NAT gateway data processing charges (no gateway endpoint)",
+   "cat": "gov",
+   "aka": [
+    "nat gateway",
+    "data processing",
+    "gateway endpoint",
+    "vpc endpoint",
+    "s3",
+    "cost",
+    "NatGateway-Bytes"
+   ]
+  },
+  "data_transfer_cost": {
+   "name": "Cross-region / internet data transfer charges",
+   "cat": "gov",
+   "aka": [
+    "data transfer",
+    "egress",
+    "bandwidth",
+    "cross-region",
+    "inter-az",
+    "cost"
+   ]
+  },
+  "snapshot_sprawl": {
+   "name": "Old snapshots / backups piling up",
+   "cat": "gov",
+   "aka": [
+    "snapshots",
+    "backup",
+    "retention",
+    "ebs snapshot",
+    "disk snapshot",
+    "cost"
+   ]
+  },
+  "log_ingestion_cost": {
+   "name": "Log ingestion spike (verbose / debug logging)",
+   "cat": "gov",
+   "aka": [
+    "log analytics",
+    "cloudwatch logs",
+    "ingestion",
+    "debug",
+    "verbose",
+    "diagnostic settings",
+    "cost"
+   ]
+  },
+  "s3_noncurrent_versions": {
+   "name": "Versioned bucket keeping noncurrent versions",
+   "cat": "gov",
+   "aka": [
+    "versioning",
+    "noncurrent",
+    "lifecycle",
+    "delete markers",
+    "s3",
+    "cost"
+   ]
+  },
+  "retrieval_fees": {
+   "name": "Cold-tier retrieval / early deletion fees",
+   "cat": "gov",
+   "aka": [
+    "retrieval",
+    "early deletion",
+    "cool",
+    "archive",
+    "glacier",
+    "lifecycle",
+    "cost"
+   ]
+  },
+  "reservation_expired": {
+   "name": "Reservation / Savings Plan expired (back to on-demand)",
+   "cat": "gov",
+   "aka": [
+    "reserved instance",
+    "reservation",
+    "savings plan",
+    "on-demand",
+    "commitment",
+    "cost"
+   ]
+  },
+  "nonprod_left_running": {
+   "name": "Non-production resources left running",
+   "cat": "gov",
+   "aka": [
+    "idle",
+    "left running",
+    "dev",
+    "test",
+    "schedule",
+    "oversized",
+    "cost"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "cl-0001",
+   "dx": "orphaned_disks",
+   "from": "Hannah, FinOps",
+   "subj": "EC2-Other spend up 60% with no new servers",
+   "body": "Our EC2 instance hours are flat month over month but the 'EC2-Other' line on the invoice jumped from $2.1k to $3.4k. The CI team says they run the same number of build runners as always. What are we paying for?",
+   "c": {
+    "cost": {
+     "table": {
+      "columns": [
+       "Usage type",
+       "Oct",
+       "Nov"
+      ],
+      "rows": [
+       [
+        "EUW1-EBS:VolumeUsage.gp3",
+        "$1,180",
+        "$2,460"
+       ],
+       [
+        "EUW1-EBS:SnapshotUsage",
+        "$310",
+        "$330"
+       ],
+       [
+        "EUW1-NatGateway-Bytes",
+        "$420",
+        "$410"
+       ]
+      ]
+     },
+     "note": "Cost Explorer, service EC2-Other, grouped by usage type."
+    },
+    "config": "$ aws ec2 describe-volumes --filters Name=status,Values=available --query 'length(Volumes)'\n214\n$ aws ec2 describe-volumes --filters Name=status,Values=available --query 'Volumes[0].[VolumeId,Size,CreateTime,Tags[?Key==`aws:autoscaling:groupName`].Value|[0]]'\n[\"vol-0d1e2f3a4b5c6d7e8\", 200, \"2026-11-02T03:14:00Z\", \"asg-ci-runners\"]",
+    "change": "\"End of October we added a 200 GB cache volume to the CI runner launch template. Runners scale in and out all day.\"",
+    "metrics": "asg-ci-runners: 6-20 instances, same pattern as October.",
+    "activity": "Launch template lt-ci-runners v7: BlockDeviceMappings /dev/sdf Ebs {VolumeSize: 200, VolumeType: gp3, DeleteOnTermination: false}"
+   },
+   "key": [
+    "cost",
+    "config",
+    "activity"
+   ],
+   "why": "The new cache volume was defined with DeleteOnTermination false. Every runner that scales in leaves its 200 GB volume behind in the 'available' state, and those unattached volumes are billed exactly like attached ones.",
+   "lesson": "Storage outlives compute: unattached disks and volumes keep billing. Check DeleteOnTermination (AWS) / disk delete options (Azure) for anything created by automation, and regularly report volumes in the 'available' / 'Unattached' state.",
+   "topics": [
+    "Amazon EBS",
+    "FinOps"
+   ],
+   "near": {
+    "nonprod_left_running": "Instance hours are flat. The growth is in storage, not in running servers."
+   }
+  },
+  {
+   "id": "cl-0002",
+   "dx": "rbac_missing",
+   "from": "Priya, Application support",
+   "subj": "Portal greys out Restart on the prod app server",
+   "body": "I'm on call this week and vm-app02 in prod is hung. The Restart button is greyed out in the portal and the CLI throws a long error. The rest of the team can restart it fine. Can someone sort my access before something actually breaks?",
+   "c": {
+    "error": "(AuthorizationFailed) The client 'priya.n@corp.example' with object id '6c1f2a90-4d3b-4e8a-9b21-0f5e7d3c2a11' does not have authorization to perform action 'Microsoft.Compute/virtualMachines/restart/action' over scope '/subscriptions/1f0e3b6a-2c4d-4e5f-8a9b-0c1d2e3f4a5b/resourceGroups/rg-app-prod/providers/Microsoft.Compute/virtualMachines/vm-app02' or the scope is invalid. If access was recently granted, please refresh your credentials.",
+    "iam": {
+     "table": {
+      "columns": [
+       "Principal",
+       "Role",
+       "Scope"
+      ],
+      "rows": [
+       [
+        "priya.n@corp.example",
+        "Reader",
+        "/subscriptions/1f0e3b6a-... (inherited)"
+       ],
+       [
+        "grp-app-operators",
+        "Virtual Machine Contributor",
+        "/subscriptions/1f0e3b6a-.../resourceGroups/rg-app-prod"
+       ]
+      ]
+     },
+     "note": "az role assignment list --assignee priya.n@corp.example --all --include-groups. Priya is not a member of grp-app-operators."
+    },
+    "change": "\"Priya joined the support team last Monday. Her onboarding request to add her to the operators group is still waiting for approval.\"",
+    "policy": "No resource locks on rg-app-prod or vm-app02. No deny assignments listed for the scope.",
+    "activity": "Microsoft.Compute/virtualMachines/restart/action  Failed  AuthorizationFailed  Caller: priya.n@corp.example  09:12"
+   },
+   "key": [
+    "error",
+    "iam"
+   ],
+   "why": "Priya only has Reader, inherited from the subscription. The role that allows restarts is granted to the operators group, and she was never added to it, so ARM rejects the restart action with AuthorizationFailed.",
+   "lesson": "AuthorizationFailed names the exact action and scope that was refused: list the caller's effective assignments (including group memberships) at that scope. A lock would say ScopeLocked, and a policy would say RequestDisallowedByPolicy.",
+   "topics": [
+    "Azure RBAC",
+    "Entra ID groups"
+   ],
+   "near": {
+    "resource_lock": "A lock returns ScopeLocked. This error is AuthorizationFailed, which is about who the caller is."
+   }
+  },
+  {
+   "id": "cl-0003",
+   "dx": "udr_wrong_hop",
+   "from": "Linux team",
+   "subj": "apt update hangs on every VM in the app spoke since the weekend",
+   "body": "All VMs in snet-app can't reach the Ubuntu mirrors or anything else on the internet. Inside the VNet everything works, including the database in the other subnet. The network team replaced 'the firewall' on Saturday, but they say the new one allows everything the old one did.",
+   "c": {
+    "routes": "$ az network nic show-effective-route-table -g rg-app -n vm-app01-nic -o table\nSource    State    Address Prefix    Next Hop Type     Next Hop IP\nDefault   Active   10.42.0.0/16      VnetLocal\nDefault   Active   10.0.0.0/16       VNetPeering\nUser      Active   0.0.0.0/0         VirtualAppliance  10.0.1.4\nDefault   Invalid  0.0.0.0/0         Internet",
+    "activity": "Saturday 22:10  Delete Azure Firewall fw-hub-01 (private IP 10.0.1.4)  Succeeded\nSaturday 22:45  Create Azure Firewall fw-hub-02  Succeeded\nRoute table rt-spoke-app: last modified 2026-03-14.",
+    "config": "fw-hub-02: ipConfigurations[0].privateIPAddress = 10.0.1.68 (subnet AzureFirewallSubnet 10.0.1.0/26 was recreated as 10.0.1.64/26).",
+    "nsg": "nsg-snet-app outbound: AllowInternetOutBound (65001) in effect; no custom deny rules. NSG flow logs show the packets leaving the NIC as Allowed.",
+    "others": "\"The web spoke has the same problem. The hub's own VMs browse fine.\""
+   },
+   "key": [
+    "routes",
+    "config"
+   ],
+   "why": "The spoke route tables still send 0.0.0.0/0 to the old firewall's private IP 10.0.1.4. The replacement firewall lives at 10.0.1.68, so internet-bound traffic goes to an address that no longer exists and is dropped.",
+   "lesson": "A UDR to a virtual appliance is a hard-coded IP: when the appliance or firewall is replaced, every route table pointing at it must be updated. Effective routes on the NIC show the next hop actually in use; 'Invalid' default routes mean a UDR overrides them.",
+   "topics": [
+    "Azure UDR",
+    "Azure Firewall"
+   ],
+   "near": {
+    "nsg_deny": "Flow logs show the NSG allowing the packets out. Where does the next hop send them?"
+   }
+  },
+  {
+   "id": "cl-0004",
+   "dx": "trust_policy",
+   "from": "Dev, Storefront team",
+   "subj": "GitHub deploy job can't log in to AWS after we added approvals",
+   "body": "We added a 'production' environment with required reviewers to our GitHub Actions workflow. Since then the configure-aws-credentials step fails even after approval. The role and its permissions are exactly the same as last week.",
+   "c": {
+    "error": "Run aws-actions/configure-aws-credentials@v4\nError: Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity",
+    "respol": "Trust policy of role gha-storefront-deploy:\n{ \"Effect\": \"Allow\",\n  \"Principal\": {\"Federated\": \"arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com\"},\n  \"Action\": \"sts:AssumeRoleWithWebIdentity\",\n  \"Condition\": {\"StringEquals\": {\n    \"token.actions.githubusercontent.com:aud\": \"sts.amazonaws.com\",\n    \"token.actions.githubusercontent.com:sub\": \"repo:acme-web/storefront:ref:refs/heads/main\" } } }",
+    "activity": "CloudTrail: eventName AssumeRoleWithWebIdentity, errorCode AccessDenied,\nuserIdentity.type WebIdentityUser,\nprincipalId: ...token.actions.githubusercontent.com:sts.amazonaws.com:repo:acme-web/storefront:environment:production",
+    "iam": "gha-storefront-deploy permissions: ECS deploy and ECR push policies, unchanged since October.",
+    "change": "\"Only the workflow changed: the deploy job now has 'environment: production'.\""
+   },
+   "key": [
+    "respol",
+    "activity"
+   ],
+   "why": "When a GitHub job targets an environment, its OIDC token subject becomes repo:...:environment:production instead of repo:...:ref:refs/heads/main. The role's trust policy only accepts the branch subject, so STS refuses to issue credentials; the role's permission policies never come into play.",
+   "lesson": "Assuming a role is a two-sided check: the trust policy decides who may become the role, the permission policies decide what the role may do. 'Not authorized to perform sts:AssumeRole*' means look at the trust policy and the exact claims (sub/aud) presented.",
+   "topics": [
+    "AWS IAM roles",
+    "OIDC federation"
+   ],
+   "near": {
+    "iam_action_missing": "The job never gets credentials, so the role's permission policies are not evaluated yet."
+   }
+  },
+  {
+   "id": "cl-0005",
+   "dx": "probe_failing",
+   "from": "Uptime monitor",
+   "subj": "www.shop.example returns 502 Bad Gateway for everyone",
+   "body": "External monitors in 5 locations: 502 since 13:47. The release went out at 13:40 and the developers swear the app is up: they can open it directly on the VMs.",
+   "c": {
+    "error": "HTTP/1.1 502 Bad Gateway\nServer: Microsoft-Azure-Application-Gateway/v2",
+    "metrics": "$ az network application-gateway show-backend-health -g rg-shop -n agw-shop --query \"backendAddressPools[0].backendHttpSettingsCollection[0].servers[].{ip:address,health:health,log:healthProbeLog}\"\n[ {\"ip\": \"10.40.2.4\", \"health\": \"Unhealthy\", \"log\": \"Received invalid status code: 404 in the backend server's HTTP response. As per the health probe configuration, 200-399 is the acceptable status code.\"},\n  {\"ip\": \"10.40.2.5\", \"health\": \"Unhealthy\", \"log\": \"(same)\"} ]",
+    "config": "Custom probe 'probe-shop': protocol Http, host 127.0.0.1, path /health, interval 30, unhealthy threshold 3.",
+    "change": "\"13:40 release 4.2: we renamed the health endpoint to /healthz to match the Kubernetes convention. Everything else is the same.\"",
+    "nsg": "nsg-snet-agw: inbound 65200-65535 from GatewayManager allowed, 443 from Internet allowed. nsg-snet-web: 80 from 10.40.1.0/24 (gateway subnet) allowed.",
+    "others": "\"curl http://10.40.2.4/ from the jump box returns 200 with the shop homepage.\""
+   },
+   "key": [
+    "metrics",
+    "change"
+   ],
+   "why": "The release moved the health endpoint to /healthz, but the gateway still probes /health, gets 404 and marks every backend Unhealthy. With no healthy backend, Application Gateway answers clients with 502, even though the app itself responds.",
+   "lesson": "A load balancer's view of health is only as good as its probe: when the site is down but the servers answer directly, check backend health and the probe's path, host and expected status codes. Treat health endpoints as an API contract.",
+   "topics": [
+    "Azure Application Gateway",
+    "Health probes"
+   ],
+   "near": {
+    "nsg_deny": "The gateway reaches the backends and gets an HTTP 404 back, so the traffic is not blocked."
+   }
+  },
+  {
+   "id": "cl-0006",
+   "dx": "kv_rbac_vs_policy",
+   "from": "Sven, Billing team",
+   "subj": "Gave the web app access to the vault yesterday, still Forbidden",
+   "body": "billing-web gets its database password from kv-billing-prod using its managed identity. I added the app to the vault's Access policies with Get and List on secrets, waited a day, restarted the app. Still Forbidden. What am I missing?",
+   "c": {
+    "error": "Azure.RequestFailedException: Caller is not authorized to perform action on resource.\nIf role assignments, deny assignments or role definitions were changed recently, please observe propagation time.\nCaller: appid=7d8e9f0a-...;oid=2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e\nAction: 'Microsoft.KeyVault/vaults/secrets/getSecret/action'\nResource: '/subscriptions/1f0e3b6a-.../resourcegroups/rg-billing/providers/microsoft.keyvault/vaults/kv-billing-prod/secrets/db-password'\nAssignment: (not found)\nDecisionReason: 'DeniedWithNoValidRBAC'\nVault: kv-billing-prod;location=westeurope\nStatus: 403 (Forbidden)\nErrorCode: Forbidden  InnerError: ForbiddenByRbac",
+    "config": "$ az keyvault show -n kv-billing-prod --query \"{rbac:properties.enableRbacAuthorization, policies:length(properties.accessPolicies), publicAccess:properties.publicNetworkAccess}\"\n{ \"rbac\": true, \"policies\": 1, \"publicAccess\": \"Enabled\" }",
+    "iam": "$ az role assignment list --scope <kv-billing-prod id> --assignee 2b3c4d5e-... -o table\n(no results)",
+    "nsg": "kv-billing-prod networking: public access from all networks. No firewall rules.",
+    "change": "\"Last month the platform team migrated all vaults to 'Azure role-based access control'. The old vault used access policies.\""
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "The vault's permission model is Azure RBAC (enableRbacAuthorization true), so access policies are ignored entirely. The identity has no Key Vault Secrets User role assignment, and the error says so: DeniedWithNoValidRBAC / ForbiddenByRbac.",
+   "lesson": "A Key Vault uses either access policies or Azure RBAC, never both: check enableRbacAuthorization before granting anything. ForbiddenByRbac means 'add a role assignment', ForbiddenByPolicy means 'fix the access policy', ForbiddenByFirewall means network.",
+   "topics": [
+    "Azure Key Vault",
+    "Azure RBAC"
+   ],
+   "accept": [
+    "rbac_missing"
+   ],
+   "near": {
+    "mi_not_enabled": "The error names the caller's oid, so the identity exists and is sending tokens.",
+    "kv_firewall": "Public access is enabled and the inner error is ForbiddenByRbac, not ForbiddenByFirewall."
+   }
+  },
+  {
+   "id": "cl-0007",
+   "dx": "no_nat_gateway",
+   "from": "Tom, Payments backend",
+   "subj": "Webhook forwarder Lambda times out ever since we put it in the VPC",
+   "body": "Our forwarder function posts events to a partner's HTTPS API. On Tuesday we attached it to the VPC so it can also read from RDS. Now every invocation hangs and dies at 30 seconds. The database part works fine. Should I just raise the timeout to 5 minutes?",
+   "c": {
+    "error": "2026-12-03T10:41:12.004Z 6f1d... Task timed out after 30.03 seconds",
+    "routes": "Route table rtb-0a1b2c3d4e5f60718 (subnets used by the function: subnet-app-a, subnet-app-b):\nDestination     Target\n10.20.0.0/16    local\n0.0.0.0/0       igw-0f9e8d7c6b5a4f321\n\nNo NAT gateway exists in vpc-0c4d5e6f7a8b9c0d1.",
+    "config": "VpcConfig: SubnetIds [subnet-app-a, subnet-app-b], SecurityGroupIds [sg-0aa11bb22cc33dd44]\nTimeout: 30, MemorySize: 512",
+    "nsg": "sg-0aa11bb22cc33dd44 outbound: All traffic 0.0.0.0/0. NACL: default (allow all).",
+    "metrics": "Duration: flat at 30000 ms (max) since Tuesday 14:00. Errors = Invocations. Before Tuesday, p99 duration was 420 ms.",
+    "change": "\"Only the VPC attachment changed. Same code, same timeout.\""
+   },
+   "key": [
+    "routes",
+    "metrics"
+   ],
+   "why": "A VPC-attached Lambda gets ENIs with private IPs only; it never receives a public IP, so a route to an internet gateway does not give it internet access. Without a NAT gateway route, the outbound HTTPS call never connects and the function hits its timeout.",
+   "lesson": "VPC Lambdas (and other private-IP-only workloads) need a NAT gateway or VPC endpoints for anything outside the VPC. A duration that jumps from milliseconds to exactly the timeout means 'never connected', not 'too slow'.",
+   "topics": [
+    "AWS Lambda",
+    "VPC networking"
+   ],
+   "near": {
+    "lambda_timeout": "It ran in 420 ms before. Raising the timeout just waits longer for a connection that never completes."
+   }
+  },
+  {
+   "id": "cl-0008",
+   "dx": "kms_key_policy",
+   "from": "Lena, Finance reporting",
+   "subj": "Month-end report job can read old exports but not the new ones",
+   "body": "The report Lambda reads CSV exports from the finance-exports bucket. Files up to November work. Every December file fails with Access Denied. The bucket and the role haven't changed. The security team did 'harden' something recently but they say it can't be them.",
+   "c": {
+    "error": "botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the GetObject operation: Access Denied",
+    "config": "$ aws s3api head-object --bucket finance-exports --key 2026/11/ledger.csv\n  \"ServerSideEncryption\": \"AES256\"\n$ aws s3api head-object --bucket finance-exports --key 2026/12/ledger.csv\n  \"ServerSideEncryption\": \"aws:kms\",\n  \"SSEKMSKeyId\": \"arn:aws:kms:eu-west-1:123456789012:key/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\"",
+    "activity": "CloudTrail (kms.amazonaws.com): eventName Decrypt, errorCode AccessDenied,\nerrorMessage \"User: arn:aws:sts::123456789012:assumed-role/report-lambda-role/report-fn is not authorized to perform: kms:Decrypt on resource: arn:aws:kms:eu-west-1:123456789012:key/1a2b3c4d-... because no resource-based policy allows the kms:Decrypt action\"",
+    "iam": "report-lambda-role inline policy: Allow s3:GetObject on arn:aws:s3:::finance-exports/*; Allow kms:Decrypt on arn:aws:kms:eu-west-1:123456789012:key/1a2b3c4d-...",
+    "respol": "Key policy (key 1a2b3c4d-...):\n{ \"Sid\": \"KeyAdmins\", \"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::123456789012:role/sec-kms-admin\"}, \"Action\": \"kms:*\", \"Resource\": \"*\" },\n{ \"Sid\": \"ExportWriter\", \"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::123456789012:role/erp-export-role\"}, \"Action\": [\"kms:Encrypt\", \"kms:GenerateDataKey\"], \"Resource\": \"*\" }\n(No statement for arn:aws:iam::123456789012:root.)",
+    "change": "\"On 1 December security switched the bucket's default encryption to a customer managed KMS key.\""
+   },
+   "key": [
+    "activity",
+    "respol"
+   ],
+   "why": "December objects are encrypted with a customer managed key whose key policy neither names the report role nor delegates to the account root. With KMS, IAM policies only count if the key policy enables them, so the role's kms:Decrypt grant is ignored and S3 surfaces a generic Access Denied.",
+   "lesson": "Access to SSE-KMS objects needs both S3 and KMS permission, and KMS key policies are the primary gate: without the 'enable IAM policies' (account root) statement, nothing in IAM can grant use of the key. When S3 says Access Denied, check the object's encryption and the KMS events in CloudTrail.",
+   "topics": [
+    "AWS KMS",
+    "Amazon S3"
+   ],
+   "near": {
+    "iam_action_missing": "The role's IAM policy does allow kms:Decrypt. Why doesn't KMS honour it?",
+    "bucket_policy_deny": "Older objects in the same bucket read fine. What is different about the new ones?"
+   }
+  },
+  {
+   "id": "cl-0009",
+   "dx": "sg_missing_rule",
+   "from": "Ahmed, Platform team",
+   "subj": "New app fleet can't talk to Postgres, old fleet still can",
+   "body": "We rolled out the v2 launch template for the orders app. The two v2 instances can't connect to the RDS database, connection just times out. The four old instances still connect fine. Same subnets, same credentials.",
+   "c": {
+    "error": "psql: error: connection to server at \"orders-db.c1x2y3z4.eu-west-1.rds.amazonaws.com\" (10.30.12.45), port 5432 failed: Connection timed out\n\tIs the server running on that host and accepting TCP/IP connections?",
+    "nsg": {
+     "table": {
+      "columns": [
+       "Security group",
+       "Direction",
+       "Protocol/Port",
+       "Source"
+      ],
+      "rows": [
+       [
+        "sg-db-orders (RDS)",
+        "Inbound",
+        "TCP 5432",
+        "sg-app-orders"
+       ],
+       [
+        "sg-app-orders (old fleet)",
+        "Outbound",
+        "All",
+        "0.0.0.0/0"
+       ],
+       [
+        "sg-app-orders-v2 (v2 fleet)",
+        "Outbound",
+        "All",
+        "0.0.0.0/0"
+       ]
+      ]
+     },
+     "note": "NACL on the app and DB subnets: default, allow all in both directions."
+    },
+    "config": "Launch template lt-orders v2: SecurityGroupIds [sg-app-orders-v2]. v1 used [sg-app-orders].",
+    "dns": "orders-db.c1x2y3z4.eu-west-1.rds.amazonaws.com resolves to 10.30.12.45 from both fleets.",
+    "metrics": "RDS: DatabaseConnections steady at 38, CPU 12%. No new failed logins."
+   },
+   "key": [
+    "nsg",
+    "config"
+   ],
+   "why": "The database security group only allows 5432 from members of sg-app-orders. The v2 launch template attaches a new group, sg-app-orders-v2, which is not referenced in the DB's inbound rule, so the SYNs are silently dropped and the client times out.",
+   "lesson": "Security groups that reference other security groups are identity-based firewall rules: a new SG on the client side needs a matching inbound rule on the server side. A timeout (not 'connection refused') points to a filter, not to the service.",
+   "topics": [
+    "Security groups",
+    "Amazon RDS"
+   ],
+   "near": {
+    "nacl_deny": "The NACLs are default allow-all, and the old fleet in the same subnets works."
+   }
+  },
+  {
+   "id": "cl-0010",
+   "dx": "blob_archived",
+   "from": "Jorge, Finance",
+   "subj": "Auditors want 2024 invoices, the download link errors out",
+   "body": "Our document portal can show this year's invoices but anything from 2024 gives an error page. The auditors are here until Thursday. Did we lose the files??",
+   "c": {
+    "error": "Status: 409 (This operation is not permitted on an archived blob.)\nErrorCode: BlobArchived",
+    "config": "$ az storage blob show --account-name stinvoicesprod -c invoices -n 2024/03/INV-24-0311.pdf --auth-mode login --query properties\n  \"blobTier\": \"Archive\",\n  \"blobTierInferred\": false,\n  \"rehydrationStatus\": null,\n  \"contentLength\": 184233",
+    "respol": "Lifecycle management rule 'age-out':\n{ \"filters\": {\"blobTypes\": [\"blockBlob\"], \"prefixMatch\": [\"invoices/\"]},\n  \"actions\": {\"baseBlob\": {\"tierToCool\": {\"daysAfterModificationGreaterThan\": 90},\n                            \"tierToArchive\": {\"daysAfterModificationGreaterThan\": 365}}} }",
+    "iam": "The portal's managed identity has Storage Blob Data Reader on stinvoicesprod. 2026 invoices download fine with the same identity.",
+    "metrics": "Blob count and capacity unchanged month over month: nothing was deleted."
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "A lifecycle rule moved invoices older than a year to the Archive tier. Archived blobs are offline: reads fail with 409 BlobArchived until the blob is rehydrated to Hot or Cool, which takes hours.",
+   "lesson": "Archive tier is cheap because it is offline: plan rehydration time (up to 15 hours at standard priority) before anyone needs the data. A 409 BlobArchived is not an access problem and not data loss.",
+   "topics": [
+    "Azure Blob Storage",
+    "Lifecycle management"
+   ],
+   "near": {
+    "sas_expired": "Recent invoices download with the same identity. The error is a 409 about the blob's tier, not a 403."
+   }
+  },
+  {
+   "id": "cl-0011",
+   "dx": "vcpu_quota",
+   "from": "Autoscale alert, vmss-render-weu",
+   "subj": "Render farm scale set stuck at 12 instances during the Friday peak",
+   "body": "Autoscale tried to go from 12 to 14 instances at 16:05 and again at 16:20. Both scale actions failed, queue depth is climbing and the studio is asking why render jobs wait 2 hours.",
+   "c": {
+    "activity": "Microsoft.Compute/virtualMachineScaleSets/write  Failed  16:05\n(OperationNotAllowed) Operation could not be completed as it results in exceeding approved standardDDSv5Family Cores quota. Additional details - Deployment Model: Resource Manager, Location: westeurope, Current Limit: 100, Current Usage: 96, Additional Required: 16, (Minimum) New Limit Required: 112.",
+    "quota": "$ az vm list-usage --location westeurope -o table\nName                                 CurrentValue    Limit\nTotal Regional vCPUs                 128             350\nStandard DDSv5 Family vCPUs          96              100\nStandard Dv5 Family vCPUs            32              200",
+    "config": "vmss-render-weu: sku Standard_D8ds_v5, capacity 12, zones [1,2,3]. az vm list-skus -l westeurope --size Standard_D8ds_v5: Restrictions: None.",
+    "health": "Service Health: no Compute incidents in West Europe.",
+    "change": "\"The dev team spun up four D8ds_v5 build VMs in the same subscription on Wednesday.\""
+   },
+   "key": [
+    "activity",
+    "quota"
+   ],
+   "why": "The DDSv5 family quota in West Europe is 100 vCPUs. 12 render nodes (96 vCPUs) plus the scale request (2 x 8 = 16) would need 112. Since the dev VMs moved usage around the family limit, the scale set can no longer grow, even though the regional total still has room.",
+   "lesson": "Azure enforces vCPU quota per VM family per region as well as a regional total: check both lines of az vm list-usage. 'Results in exceeding approved ... Cores quota' is quota (request an increase), not capacity or SKU availability.",
+   "topics": [
+    "Azure quotas",
+    "VM Scale Sets"
+   ],
+   "near": {
+    "sku_unavailable": "The SKU shows no restrictions in the region. The error is about the approved cores quota."
+   }
+  },
+  {
+   "id": "cl-0012",
+   "dx": "sp_secret_expired",
+   "from": "Release pipeline (Azure DevOps)",
+   "subj": "Nightly infra deploy red: AzureCLI task fails at login",
+   "body": "Stage 'Deploy-Prod' fails in the first step, before Bicep runs. Nobody touched the pipeline YAML for a month. Three other pipelines that use the same service connection also went red today.",
+   "c": {
+    "error": "ERROR: AADSTS7000222: The provided client secret keys for app 'b3c1d2e4-5f6a-4b7c-8d9e-0f1a2b3c4d5e' are expired. Visit the Azure portal to create new keys for your app: https://aka.ms/NewClientSecret, or consider using certificate credentials for added security: https://aka.ms/certCreds.",
+    "config": "$ az ad app credential list --id b3c1d2e4-5f6a-4b7c-8d9e-0f1a2b3c4d5e -o table\nDisplayName       StartDateTime          EndDateTime\nado-sc-prod       2025-12-04T08:10:00Z   2026-12-04T08:10:00Z",
+    "iam": "Service principal 'sp-ado-infra-prod' has Contributor on the subscription. Unchanged since 2025.",
+    "activity": "No operations from sp-ado-infra-prod since 2026-12-03 22:00 (the last successful nightly run).",
+    "others": "\"Every pipeline using the 'azure-prod' service connection fails the same way. Pipelines with other connections are fine.\""
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "The service connection authenticates with a client secret that expired on 4 December. Entra ID refuses to issue a token, so the pipeline never reaches Azure Resource Manager; that is why the Activity Log shows nothing and the role assignment is irrelevant.",
+   "lesson": "AADSTS errors happen at sign-in, before any RBAC check: no token, no Activity Log entry. Track secret expiry dates (or use workload identity federation / managed identity so there is no secret to expire).",
+   "topics": [
+    "Entra ID",
+    "Azure DevOps"
+   ],
+   "near": {
+    "rbac_missing": "Its Contributor assignment is unchanged. The failure happens before any Azure resource is touched."
+   }
+  },
+  {
+   "id": "cl-0013",
+   "dx": "pe_zone_not_linked",
+   "from": "Orders API (App Insights alert)",
+   "subj": "orders-api: every blob upload returns 403 since the move to the new spoke",
+   "body": "Dependency failures 100% for stordersprod.blob.core.windows.net from orders-api. The same code in the old VNet worked. Storage team says 'public network access is disabled on purpose, use the private endpoint'. We thought we were.",
+   "c": {
+    "error": "Status: 403 (This request is not authorized to perform this operation.)\nErrorCode: AuthorizationFailure",
+    "dns": "From vm-orders01 (vnet-spoke-orders):\n$ nslookup stordersprod.blob.core.windows.net\nName:    blob.ams23prdstr05a.store.core.windows.net\nAddress: 203.0.113.40\nAliases: stordersprod.blob.core.windows.net\n         stordersprod.privatelink.blob.core.windows.net\n\nFrom vm-jump01 (vnet-hub):\nAddress: 10.10.4.5   (stordersprod.privatelink.blob.core.windows.net)",
+    "config": "$ az network private-dns link vnet list -g rg-dns -z privatelink.blob.core.windows.net -o table\nName            VirtualNetwork  RegistrationEnabled  ProvisioningState\nlink-vnet-hub   vnet-hub        False                Succeeded\nlink-vnet-old   vnet-spoke-old  False                Succeeded",
+    "iam": "orders-api managed identity has Storage Blob Data Contributor on stordersprod.",
+    "nsg": "nsg-snet-orders: outbound to VirtualNetwork and Storage allowed. Private endpoint pe-stordersprod (10.10.4.5) is Approved.",
+    "change": "\"Wednesday we redeployed orders-api into the new vnet-spoke-orders. Peering to the hub is up.\""
+   },
+   "key": [
+    "dns",
+    "config"
+   ],
+   "why": "The privatelink.blob.core.windows.net zone is linked to the hub and the old spoke, but not to the new spoke. From the new VNet the name follows the public CNAME chain to the public IP, and the storage account (public access disabled) rejects it with AuthorizationFailure.",
+   "lesson": "With private endpoints, always resolve the name from the client's own VNet: a public IP means the private DNS zone is not reaching that VNet (no VNet link, or no forwarding). The 403 is the symptom; DNS is the cause.",
+   "topics": [
+    "Azure Private Link",
+    "Private DNS"
+   ],
+   "near": {
+    "storage_firewall": "The storage network rules are doing their job. Ask why the request arrives via the public endpoint at all."
+   }
+  },
+  {
+   "id": "cl-0014",
+   "dx": "api_throttling",
+   "from": "CI bot",
+   "subj": "terraform plan fails randomly on the shared AWS account",
+   "body": "Plans for the network stack fail about half the time with a long error about attempts, then pass on re-run. Started Monday. Nothing in our Terraform changed.",
+   "c": {
+    "error": "Error: reading EC2 Instances: operation error EC2: DescribeInstances, exceeded maximum number of attempts, 25, https response error StatusCode: 503, RequestID: 7e1f..., api error RequestLimitExceeded: Request limit exceeded.",
+    "activity": {
+     "table": {
+      "columns": [
+       "Caller (userIdentity.arn)",
+       "eventName",
+       "Calls (last 1 h)",
+       "errorCode share"
+      ],
+      "rows": [
+       [
+        "assumed-role/inventory-collector-role/inventory-fn",
+        "DescribeInstances",
+        "41,280",
+        "22% RequestLimitExceeded"
+       ],
+       [
+        "assumed-role/inventory-collector-role/inventory-fn",
+        "DescribeVolumes",
+        "39,960",
+        "19% RequestLimitExceeded"
+       ],
+       [
+        "assumed-role/ci-terraform/gha-run",
+        "DescribeInstances",
+        "312",
+        "48% RequestLimitExceeded"
+       ]
+      ]
+     },
+     "note": "CloudTrail Lake query, eu-west-1, all EC2 API calls in the account."
+    },
+    "change": "\"Ops shipped a new inventory function on Monday. It polls every instance and volume every 10 seconds.\"",
+    "health": "AWS Health: no EC2 API issues in eu-west-1.",
+    "quota": "Service Quotas: On-Demand Standard vCPUs 312 / 1,152. No quota at its limit."
+   },
+   "key": [
+    "error",
+    "activity"
+   ],
+   "why": "EC2 API calls are rate-limited per account and region. The new inventory function makes tens of thousands of Describe calls an hour, draining the shared token bucket, so Terraform's calls get RequestLimitExceeded until its retries run out.",
+   "lesson": "API throttling is shared across every caller in the account and region: find the noisy caller in CloudTrail rather than tuning the victim's retries. Prefer events (EventBridge) or less frequent, paginated, filtered calls over tight polling loops.",
+   "topics": [
+    "AWS API limits",
+    "CloudTrail"
+   ],
+   "near": {
+    "vcpu_quota": "No resource quota is near its limit. The error is about the rate of API requests."
+   }
+  },
+  {
+   "id": "cl-0015",
+   "dx": "scp_deny",
+   "from": "Maria, Data engineering",
+   "subj": "Admin role but can't start a single EC2 instance in Sydney",
+   "body": "We need a GPU box close to the Australian partner's data. I'm literally AdministratorAccess in the data account, launches work fine in Ireland, but ap-southeast-2 says I'm not authorized. Is the region broken?",
+   "c": {
+    "error": "An error occurred (UnauthorizedOperation) when calling the RunInstances operation: You are not authorized to perform this operation. User: arn:aws:sts::123456789012:assumed-role/DataEngAdmin/maria is not authorized to perform: ec2:RunInstances on resource: arn:aws:ec2:ap-southeast-2:123456789012:instance/* with an explicit deny in a service control policy. Encoded authorization failure message: 4kZx...(truncated)",
+    "iam": "Role DataEngAdmin: attached policy arn:aws:iam::aws:policy/AdministratorAccess. No permissions boundary set.",
+    "policy": "SCP 'deny-unapproved-regions' attached to OU Workloads:\n{\n  \"Effect\": \"Deny\",\n  \"NotAction\": [\"iam:*\", \"organizations:*\", \"sts:*\", \"support:*\"],\n  \"Resource\": \"*\",\n  \"Condition\": {\"StringNotEquals\": {\"aws:RequestedRegion\": [\"eu-west-1\", \"eu-central-1\"]}}\n}",
+    "health": "AWS Health: no open issues for EC2 in ap-southeast-2.",
+    "activity": "CloudTrail ap-southeast-2: eventName RunInstances, errorCode Client.UnauthorizedOperation, userIdentity arn:aws:sts::123456789012:assumed-role/DataEngAdmin/maria"
+   },
+   "key": [
+    "error",
+    "policy"
+   ],
+   "why": "The organization's SCP denies everything outside the two approved regions. An explicit deny in an SCP beats any Allow in the account, including AdministratorAccess. The error text even says 'explicit deny in a service control policy'.",
+   "lesson": "Read the tail of AWS AccessDenied messages: 'explicit deny in a service control policy', 'permissions boundary', 'resource-based policy' or 'no identity-based policy allows' each point to a different layer. Admin inside an account never overrides an SCP.",
+   "topics": [
+    "AWS Organizations",
+    "IAM policy evaluation"
+   ],
+   "near": {
+    "iam_action_missing": "Her identity policy is AdministratorAccess. Look at which layer the error says denied it."
+   }
+  }
+ ]
+}
