@@ -1,0 +1,533 @@
+{
+  "pack": "aplus",
+  "new_diagnoses": {
+    "apc_charge_limit": {
+      "name": "Battery charge limit enabled",
+      "cat": "mob",
+      "aka": [
+        "charging",
+        "charge limit",
+        "80%",
+        "optimized charging",
+        "battery protection"
+      ]
+    },
+    "apc_power_adapter": {
+      "name": "Failed or underpowered charger / AC adapter",
+      "cat": "hw",
+      "aka": [
+        "charger",
+        "charging",
+        "ac adapter",
+        "power brick",
+        "wattage"
+      ]
+    },
+    "apc_coil_whine": {
+      "name": "Coil whine (electrical noise)",
+      "cat": "hw",
+      "aka": [
+        "noise",
+        "whine",
+        "buzz",
+        "high-pitched",
+        "squeal"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "dx": "cmos_battery",
+      "from": "Rita, Accounts Payable",
+      "subj": "Teams and Outlook won't sign in on Monday mornings",
+      "body": "Every Monday my PC says something about 'Time-of-day not set' when it starts, then Teams and Outlook refuse to sign me in and Chrome says my connection is not private. By lunch it's usually OK again.",
+      "c": {
+        "post": "Dell logo, then: 'Alert! Time-of-day not set - please run SETUP program.' Press F1 to continue, F2 to enter setup.",
+        "bios": "System date shows 01/01/2016, time 00:03. All other settings look like factory defaults.",
+        "symptom": "\"Chrome shows NET::ERR_CERT_DATE_INVALID and 'Your clock is behind'. Later in the day it fixes itself.\"",
+        "change": "\"Facilities started switching off the power strips on Friday evenings to save energy.\"",
+        "ipconfig": "IPv4 10.20.4.77/24, gateway 10.20.4.1, DNS 10.20.0.10. Gateway and internet ping fine.",
+        "multimeter": "Coin cell on the motherboard reads 2.1 V (a healthy CR2032 is about 3 V)."
+      },
+      "key": [
+        "post",
+        "multimeter"
+      ],
+      "why": "With mains power removed over the weekend, the weak coin cell can't keep the real-time clock running, so the PC starts with a date years in the past. Certificates look 'not yet valid' and cloud sign-ins fail until Windows time sync corrects the clock later.",
+      "lesson": "Date reset only after the PC has been fully unplugged points at the CMOS/RTC battery. A wrong clock breaks TLS and sign-in, so check the date before chasing network or account problems.",
+      "topics": [
+        "Hardware",
+        "Operational Procedures"
+      ],
+      "near": {
+        "ntp_broken": "Time sync does eventually fix the clock here. Why is the clock wrong in the first place, and only after the weekend?"
+      }
+    },
+    {
+      "dx": "cmos_battery",
+      "from": "Jayden (personal gaming PC, walk-in)",
+      "subj": "My overclock keeps disappearing",
+      "body": "I set up my XMP profile and custom fan curves and it's all great, then a few days later the PC is slow in games again and the fans are loud. I've redone the settings like four times. Is my motherboard dying?",
+      "c": {
+        "symptom": "\"It only happens after I flip the switch on the back of the PSU when I go away for a few days. Restarts never lose the settings.\"",
+        "bios": "Memory frequency: Auto (DDR4-2133). XMP: Disabled. Fan profile: Standard. Date/time 1 Jan, wrong year.",
+        "post": "Board shows 'The system has been reset to default settings. Press F1 to run setup.'",
+        "swap": "Fitted a new CR2032 and re-applied XMP. Left the PSU switched off overnight: settings and clock survived.",
+        "multimeter": "Old coin cell: 1.7 V. PSU tester: +3.3 V, +5 V, +12 V all within tolerance.",
+        "taskmgr": "Memory speed: 2133 MHz (the kit is rated 3200 MHz)."
+      },
+      "key": [
+        "symptom",
+        "swap"
+      ],
+      "why": "The board's settings are stored in memory kept alive by the coin cell when the PSU is off. The cell is flat, so every time the PSU is switched off the XMP profile and fan curves fall back to defaults.",
+      "lesson": "Settings that are lost only after a full power-off (not after a restart) mean the CMOS battery. Replace it before suspecting the board or the RAM kit.",
+      "topics": [
+        "Hardware"
+      ],
+      "near": {
+        "ram_seated": "All of the RAM is detected and stable. It is only running at default speed. Why would the profile be forgotten?"
+      }
+    },
+    {
+      "dx": "front_panel",
+      "from": "Paulo, Warehouse office",
+      "subj": "PC dead after the desk move",
+      "body": "IT moved my desk over the weekend and now my computer won't turn on at all. I press the power and nothing, no lights, no fans. The monitor comes on though.",
+      "c": {
+        "multimeter": "PSU tester: +3.3 V, +5 V, +12 V all within tolerance. Outlet tested good.",
+        "visual": "Green standby LED on the motherboard is lit. The front-panel connector block has been pulled off the header pins at the bottom edge of the board (the case was dragged by its front cables).",
+        "post": "Pressing the case switch does nothing. Briefly shorting the two PWR_SW header pins with a screwdriver: fans spin, one beep, boots to Windows.",
+        "change": "\"They carried it by the front I think, the cables were all tangled at the back.\"",
+        "swap": "Tried a known-good power cable: no change."
+      },
+      "key": [
+        "visual",
+        "post"
+      ],
+      "why": "Power reaches the board (standby LED on, PSU tests good), but the case's switch wiring is no longer connected to the board's front-panel header. Jumping the header pins starts the PC, which proves the board and PSU are fine.",
+      "lesson": "Dead PC with a lit standby LED: test the power switch path by shorting the PWR_SW pins. If it starts, the problem is the button or its header cable, not the PSU or board.",
+      "topics": [
+        "Hardware"
+      ],
+      "near": {
+        "psu_failed": "The PSU tests within tolerance and the board's standby LED is lit. What happens when you bypass the case switch?"
+      }
+    },
+    {
+      "dx": "front_panel",
+      "from": "Megan, Marketing (home build)",
+      "subj": "First build: lights on the board but it won't start",
+      "body": "Built my own PC from parts this weekend. The RGB on the board lights up when I turn on the PSU switch, but nothing happens when I press the power on the case. I've checked the 24-pin and 8-pin twice.",
+      "c": {
+        "visual": "Case leads labelled 'POWER SW' are fitted on the RESET pins of the front-panel header; 'RESET SW' is on PWR. Both connectors are pushed fully on.",
+        "multimeter": "PSU tester: all rails within tolerance.",
+        "post": "Pressing the case reset button starts the PC. Fans spin, BIOS logo appears.",
+        "bios": "CPU, both DIMMs and NVMe drive detected. Temperatures normal.",
+        "change": "\"I followed a video, but my board's diagram was a bit hard to read.\""
+      },
+      "key": [
+        "visual",
+        "post"
+      ],
+      "why": "The power and reset switch leads were swapped on the front-panel header, so the button labelled power only sends a reset signal, which does nothing to a PC that is off.",
+      "lesson": "On a new build that shows standby power but won't start, check the front-panel header against the motherboard manual: switch leads on the wrong pins are a common beginner mistake.",
+      "topics": [
+        "Hardware",
+        "Operational Procedures"
+      ],
+      "near": {
+        "motherboard": "The board starts and POSTs fine from the reset button. Look at how the case switches are wired."
+      }
+    },
+    {
+      "dx": "optical_drive",
+      "from": "Harold, Payroll",
+      "subj": "I think my hard drive is about to die",
+      "body": "Every so often my computer makes a whirring and clicking sound that lasts a few seconds. My son says clicking means the hard drive is failing. I'm worried about losing the payroll files.",
+      "c": {
+        "symptom": "\"It happens when I open the Save window in Excel, and sometimes when I start up.\"",
+        "visual": "Activity LED on the DVD tray blinks in time with the sound. A scratched install disc for an old payroll add-on is in the tray.",
+        "eventvwr": "No disk, Ntfs or controller errors in the System log.",
+        "taskmgr": "Disk 0 (SSD): 1% active. SMART status reported as healthy by the vendor tool.",
+        "swap": "Ejected the disc and removed it: the sound no longer happens when opening Save dialogs."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "Windows and applications query the optical drive when dialogs list drives, so the DVD drive spins up the disc that was left inside. The system drive is an SSD with no errors and can't click anyway.",
+      "lesson": "Before declaring a drive dead, find which device makes the noise: match the sound to activity LEDs, check SMART and Event Viewer. A disc left in the tray causes periodic spin-up noise.",
+      "topics": [
+        "Hardware"
+      ],
+      "near": {
+        "failing_drive": "The system drive is an SSD with clean SMART and no disk errors. What else in the PC spins?"
+      }
+    },
+    {
+      "dx": "optical_drive",
+      "from": "Ana, Training room laptop",
+      "subj": "Laptop freezes for a few seconds whenever I open File Explorer",
+      "body": "When I click File Explorer or This PC the trainer laptop hangs for about five seconds and there's a sound from inside like something whirring. Then it's fine until next time. Bit embarrassing in front of a class.",
+      "c": {
+        "taskmgr": "CPU 4%, memory 38%. During the pause, nothing spikes. Disk 0 idle.",
+        "visual": "Slim tray on the right side: a training DVD from last month's course is still inside.",
+        "devmgr": "DVD-RW drive and NVMe disk both 'This device is working properly'.",
+        "others": "\"The other trainer laptops don't do it.\"",
+        "swap": "With the disc removed, This PC opens instantly and silently."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "Explorer waits for the optical drive to spin up and read the disc before it can show the drive list. The pause and the sound both come from the forgotten DVD.",
+      "lesson": "A short hang plus a spin-up sound when browsing drives usually means Explorer is waiting on removable or optical media. Eject media before blaming the OS or the storage.",
+      "topics": [
+        "Hardware",
+        "Software Troubleshooting"
+      ]
+    },
+    {
+      "dx": "ram_seated",
+      "from": "Joel, Field Engineering",
+      "subj": "Laptop blue screens since my bag fell in the van",
+      "body": "Since my laptop bag slid onto the floor of the van on Tuesday the laptop has crashed to a blue screen maybe five times. Different programs each time. It never did this before.",
+      "c": {
+        "eventvwr": "BugCheck 0x0000001A (MEMORY_MANAGEMENT) three times, 0x00000050 (PAGE_FAULT_IN_NONPAGED_AREA) twice. Different processes each time.",
+        "safemode": "Crashed once in Safe Mode too.",
+        "change": "\"No updates or new software. Just the fall.\"",
+        "visual": "Bottom panel removed: the SO-DIMM in the lower slot is lifted at one end and only one retaining clip is engaged.",
+        "swap": "Reseated the module until both clips snapped in. Windows Memory Diagnostic now passes; no crashes in two days.",
+        "av": "Full scan complete: no threats found."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "The jolt partly unseated a memory module. Bad contact gives random memory errors, so crashes appear in different code with memory-related stop codes, even in Safe Mode.",
+      "lesson": "Random BSODs with varying stop codes (especially MEMORY_MANAGEMENT) that persist in Safe Mode point at hardware, usually memory. Reseat and test with Windows Memory Diagnostic or MemTest86.",
+      "topics": [
+        "Hardware"
+      ],
+      "near": {
+        "bad_driver": "A driver crash usually names the same driver each time and stops in Safe Mode. Here it crashes in Safe Mode with different processes."
+      }
+    },
+    {
+      "dx": "charging_port",
+      "from": "Lena, Site supervisor",
+      "subj": "Work phone only charges if I hold the cable at an angle",
+      "body": "My work phone barely charges anymore. If I wiggle the cable and hold it at a certain angle it shows the lightning bolt, then I let go and it stops. Tried two different chargers.",
+      "c": {
+        "visual": "With a torch, the phone's socket is packed with compressed pocket lint. The plug only goes in about two-thirds of the way.",
+        "swap": "Known-good cable and charger: same behaviour. After carefully picking out the lint with a non-conductive plastic pick, the plug clicks in fully and charging is solid.",
+        "symptom": "\"I keep it in my work trousers pocket all day.\"",
+        "msinfo": "Settings > Battery: health 92%, 'Normal peak capacity'."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "Lint built up in the socket so the plug can't seat fully and the contacts only touch at an angle. The battery itself is healthy.",
+      "lesson": "Intermittent charging that depends on cable angle: inspect the device's socket with a light. Clean lint out with a non-metal tool, power off, before replacing cables, chargers or batteries.",
+      "topics": [
+        "Mobile Devices"
+      ],
+      "near": {
+        "battery_worn": "Battery health is 92%. The problem is getting power into the phone at all, depending on the cable angle."
+      }
+    },
+    {
+      "dx": "charging_port",
+      "from": "Victor, Estate agent",
+      "subj": "Tablet only charges on the stand thing",
+      "body": "My tablet will charge on the wireless pad my wife bought, but when I plug in the cable from the box nothing happens. I need it charged faster than the pad does it.",
+      "c": {
+        "swap": "Known-good cable and charger from stock: still no charging when plugged in. The same cable charges another tablet fine.",
+        "visual": "The centre tongue of the tablet's USB-C socket is bent to one side and one contact looks scorched.",
+        "symptom": "\"It's been a bit loose for a while. My grandson trips over the cable sometimes.\"",
+        "msinfo": "Settings > Battery: wireless charging shows 'Charging' at a slow rate. Battery health normal."
+      },
+      "key": [
+        "swap",
+        "visual"
+      ],
+      "why": "The battery and charging circuit work (wireless charging is fine) and the cable works on another device, so the fault is the device's wired socket, which is physically damaged.",
+      "lesson": "Isolate charging faults step by step: known-good cable and charger, then a different power path (wireless) if available. If only the wired path fails, the socket is the culprit.",
+      "topics": [
+        "Mobile Devices"
+      ],
+      "near": {
+        "apc_power_adapter": "A known-good charger and cable didn't help, and the same cable works on another tablet."
+      }
+    },
+    {
+      "dx": "swollen_battery",
+      "from": "Imogen, HR",
+      "subj": "Touchpad won't click any more",
+      "body": "The touchpad on my laptop has gone really stiff. It barely clicks and the cursor jumps around sometimes. Also the laptop doesn't sit flat on the desk now, it spins if you push the corner.",
+      "c": {
+        "visual": "Touchpad is pushed up slightly above the palm rest. The bottom cover bulges in the middle and the laptop rocks on the desk.",
+        "devmgr": "HID-compliant touch pad: 'This device is working properly'. Driver unchanged for a year.",
+        "symptom": "\"It's always plugged in on my docking station, I never unplug it.\"",
+        "msinfo": "powercfg /batteryreport: Design capacity 56,000 mWh, Full charge capacity 39,200 mWh."
+      },
+      "key": [
+        "visual"
+      ],
+      "why": "The lithium-ion battery under the touchpad has swollen and is pressing the pad up from below, which jams the click mechanism and causes erratic tracking. It is a fire risk.",
+      "lesson": "A raised touchpad, bulging case or a laptop that no longer sits flat means a swollen battery. Power down, stop charging, don't press on it, and replace it. Dispose of it per hazardous-waste rules.",
+      "topics": [
+        "Mobile Devices",
+        "Operational Procedures"
+      ],
+      "near": {
+        "battery_worn": "Lower capacity is expected on an old battery, but look at what is happening to the case and touchpad."
+      }
+    },
+    {
+      "dx": "dup_ip",
+      "from": "Front desk, Lakeside Dental",
+      "subj": "Printer keeps vanishing and so does Kim's PC",
+      "body": "Our receipt printer disappears from the network a few times a day, and at the same times Kim's computer loses the internet for a minute. Restarting the printer fixes it for a while.",
+      "c": {
+        "eventvwr": "Kim's PC, System log, source Tcpip, Event ID 4199: 'The system detected an address conflict for IP address 192.168.1.50 with the system having network hardware address 00-1B-A9-3C-55-10.'",
+        "ipconfig": "Kim's PC: IPv4 192.168.1.50/24 from DHCP, gateway 192.168.1.1. Ping gateway: intermittent 'Request timed out'.",
+        "change": "\"Our nephew set up the new printer last month. He gave it a fixed address so it wouldn't move.\"",
+        "others": "\"Everyone else is fine.\"",
+        "visual": "Printer config page: IPv4 192.168.1.50 (manual). Router DHCP range 192.168.1.20-192.168.1.200."
+      },
+      "key": [
+        "eventvwr",
+        "visual"
+      ],
+      "why": "The printer was given a static address inside the router's DHCP pool. The router later handed the same address to Kim's PC, so the two devices fight over 192.168.1.50.",
+      "lesson": "Static addresses must sit outside the DHCP scope (or use a DHCP reservation). Two devices dropping off at the same moment, plus Tcpip event 4199, points at an IP conflict.",
+      "topics": [
+        "Networking"
+      ],
+      "near": {
+        "wifi_interference": "Both a wired printer and a PC drop at the same moments. Check the event log for what Windows detected."
+      }
+    },
+    {
+      "dx": "dup_ip",
+      "from": "Tom, Sales (desk 14)",
+      "subj": "No network on my desk after I came back from holiday",
+      "body": "My PC was off for two weeks while I was away. Now it says 'No internet' and I can't get to anything. The cable is plugged in and the lights on the back are flashing.",
+      "c": {
+        "ipconfig": "IPv4 Address . . . : 192.168.10.37(Duplicate)\nAutoconfiguration IPv4 Address . . . : 169.254.88.12(Preferred)\nSubnet Mask . . . : 255.255.0.0\nDefault Gateway . . . : (blank)",
+        "msinfo": "Adapter set manually: IP 192.168.10.37, gateway 192.168.10.1 (static).",
+        "others": "\"There's a new guy on desk 9. His PC was set up last week.\"",
+        "visual": "Link LED lit, activity LED flashing. Switch port up at 1 Gbps.",
+        "change": "\"Nothing on my side. My PC has always had a fixed address because of the old label printer.\""
+      },
+      "key": [
+        "ipconfig",
+        "others"
+      ],
+      "why": "Tom's PC uses a static address. While it was off, the new PC on desk 9 received 192.168.10.37 from DHCP. When Tom's PC started, Windows detected the address in use, marked it '(Duplicate)' and fell back to an APIPA address.",
+      "lesson": "'(Duplicate)' in ipconfig with a 169.254 fallback means someone else already has that address. Find the other device (arp -a, DHCP leases) and move static devices outside the DHCP range.",
+      "topics": [
+        "Networking"
+      ],
+      "near": {
+        "dhcp_unavail": "The 169.254 address is a fallback. Look at what ipconfig says about the configured address first."
+      }
+    },
+    {
+      "dx": "bad_driver",
+      "from": "Chloe, Video Marketing",
+      "subj": "Screens go black for a second and come back",
+      "body": "Since Thursday my two monitors go black for a couple of seconds, then come back, a few times an hour. Premiere sometimes crashes when it happens.",
+      "c": {
+        "eventvwr": "System log, source Display, Event ID 4101 (many): 'Display driver nvlddmkm stopped responding and has successfully recovered.' First one Thursday 09:41.",
+        "change": "\"Windows did some updates Thursday morning.\" Update history: graphics driver update installed Thursday 09:12.",
+        "devmgr": "Graphics adapter: driver date 3 days ago, provider via Windows Update. 'Roll Back Driver' available.",
+        "visual": "DisplayPort cables seated. GPU fans spinning, temperature 52 °C under load.",
+        "swap": "Rolled back to the previous driver: no blackouts in two days."
+      },
+      "key": [
+        "eventvwr",
+        "devmgr"
+      ],
+      "why": "A new graphics driver from Windows Update is unstable. Windows' timeout detection and recovery (TDR) resets the driver, which shows as the screens blanking, and logs Event 4101.",
+      "lesson": "Display blanks and recovers plus Event 4101 = graphics driver timeout. Line up the first error with update history, roll back the driver, then install a known-good version from the GPU vendor.",
+      "topics": [
+        "Operating Systems",
+        "Software Troubleshooting"
+      ],
+      "near": {
+        "gpu_failed": "Temperatures are normal and rolling back the driver fixed it. What changed on Thursday?"
+      }
+    },
+    {
+      "dx": "os_arch",
+      "from": "Ben, Office manager",
+      "subj": "Paid for a 16 GB upgrade, Windows says 3.46 usable",
+      "body": "We upgraded the old reception PC from 4 GB to 16 GB so it would stop being so slow. It's still slow and Settings says '16.0 GB (3.46 GB usable)'. Did the shop sell us dud parts?",
+      "c": {
+        "bios": "Total memory: 16384 MB. Both DIMMs detected, running at 2666 MHz.",
+        "msinfo": "OS: Windows 10 Pro, System type: 32-bit operating system, x64-based processor. Installed RAM 16.0 GB (3.46 GB usable).",
+        "post": "Single short beep, normal boot. Memory test in firmware passes.",
+        "taskmgr": "Memory 3.4 GB, 88% in use."
+      },
+      "key": [
+        "bios",
+        "msinfo"
+      ],
+      "why": "The firmware sees all 16 GB and the modules test fine, but the PC runs 32-bit Windows, which can only address about 4 GB. The CPU is 64-bit capable, so a clean install of 64-bit Windows will use all the memory.",
+      "lesson": "A 32-bit OS can use at most about 4 GB of RAM, whatever is installed. If firmware sees more than Windows can use, check 'System type'. Going from 32-bit to 64-bit needs a clean install.",
+      "topics": [
+        "Operating Systems",
+        "Hardware"
+      ],
+      "near": {
+        "ram_seated": "The firmware detects and tests the full 16 GB. Look at how much the OS can address."
+      }
+    },
+    {
+      "dx": "drum_damaged",
+      "from": "Nadia, Legal secretary",
+      "subj": "Little black dots down every page",
+      "body": "Our laser printer has started putting small black dots in a line down the left side of every page, evenly spaced. Contracts look awful. We already put a brand new toner in and it didn't help.",
+      "c": {
+        "symptom": "\"Started after I pulled out a jammed page with a paper clip still on it.\"",
+        "visual": "With the drum unit out and kept out of bright light, there is a small scratch on the green photosensitive drum surface, about 2 cm from the left edge.",
+        "swap": "Measured the dot spacing: 94 mm, which matches the drum circumference listed in the service manual's repeating-defect table. Fuser roller spacing in the same table is different.",
+        "change": "\"New toner went in last week, same dots before and after.\""
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "The paper clip scratched the photosensitive drum. Every turn of the drum puts toner on the damaged spot, so a dot repeats at the drum's circumference down the page. New toner can't fix it.",
+      "lesson": "Repeating defects on laser prints: measure the spacing and compare with the printer's repeating-defect ruler to find which roller is responsible. Never pull jams with metal objects.",
+      "topics": [
+        "Printers"
+      ],
+      "near": {
+        "toner_low": "A new toner made no difference, and the dots repeat at a fixed interval. Which part turns once per interval?"
+      }
+    },
+    {
+      "dx": "ink_empty",
+      "from": "Gary, Parish office",
+      "subj": "Printer prints blank pages after the summer",
+      "body": "Nobody used the little office printer over the summer. Now it feeds the paper, makes all the right noises and the page comes out completely blank. The computer says the job printed.",
+      "c": {
+        "visual": "Inkjet with two print-and-head cartridges (black and tri-colour). Head nozzles on the black one have a crust of dried ink.",
+        "symptom": "\"The printer screen says black is 'estimated low' but it was like that before the holidays too.\"",
+        "swap": "Fitted a new black cartridge (with the integrated head) and ran the alignment: text prints perfectly.",
+        "devmgr": "Print queue empty, driver OK, job status 'Printed'.",
+        "ipconfig": "PC and printer on 192.168.0.x, printer pings fine."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "The black cartridge was already almost empty and the remaining ink dried out in its built-in head over months of no use, so nothing reaches the paper. A replacement brings a new head and fresh ink.",
+      "lesson": "Blank inkjet pages with a queue that reports success usually mean no ink is leaving the head: empty or dried ink. Run a nozzle check, replace the ink, and print a page weekly to keep heads wet.",
+      "topics": [
+        "Printers"
+      ],
+      "near": {
+        "bad_driver": "The job leaves the PC and the paper feeds. The problem is on the printer side."
+      }
+    },
+    {
+      "dx": "toner_low",
+      "from": "Arjun, Accounts",
+      "subj": "Laser prints getting paler every week",
+      "body": "Invoices from the department laser printer are getting lighter and lighter. At first it was fine, now some numbers are hard to read in the middle of the page. The edges look a bit better.",
+      "c": {
+        "visual": "Supplies status page: black supply 3%. Front panel has shown a 'Low' warning for two weeks.",
+        "swap": "Removed the toner and rocked it side to side five or six times: the next pages are noticeably darker for a while.",
+        "change": "\"We didn't order a spare, the warning said there were still pages left.\"",
+        "symptom": "\"It's all of the page getting lighter, not lines or marks.\"",
+        "bios": "Printer menu: print density at default (3). Paper type Plain."
+      },
+      "key": [
+        "visual",
+        "swap"
+      ],
+      "why": "The toner supply is nearly exhausted, so less toner is developed onto the page. Shaking redistributes the last of it, which is why print briefly darkens.",
+      "lesson": "Gradually lighter laser output across the page that improves briefly after rocking the toner = low toner. Keep a spare when the low warning appears.",
+      "topics": [
+        "Printers"
+      ],
+      "near": {
+        "drum_damaged": "A drum problem leaves marks or patterns. Here the whole page is gradually getting lighter."
+      }
+    },
+    {
+      "dx": "rdp_exposed",
+      "from": "Owner, Brightline Joinery",
+      "subj": "Office PC fan roaring all day and the router lights never stop",
+      "body": "The PC in the office that I use from home has its fan going flat out all the time, even when nobody is in. The router lights flicker non-stop. Is it a virus?",
+      "c": {
+        "eventvwr": {
+          "table": {
+            "columns": [
+              "Time",
+              "Event ID",
+              "Account",
+              "Source Network Address"
+            ],
+            "rows": [
+              [
+                "02:14:07",
+                "4625",
+                "ADMINISTRATOR",
+                "203.0.113.45"
+              ],
+              [
+                "02:14:07",
+                "4625",
+                "ADMIN",
+                "203.0.113.45"
+              ],
+              [
+                "02:14:08",
+                "4625",
+                "SCANNER",
+                "198.51.100.23"
+              ],
+              [
+                "02:14:08",
+                "4625",
+                "RECEPTION",
+                "203.0.113.45"
+              ],
+              [
+                "02:14:09",
+                "4625",
+                "USER1",
+                "198.51.100.23"
+              ]
+            ]
+          },
+          "note": "Security log: about 40,000 'An account failed to log on' events in the last 24 hours, all from outside addresses."
+        },
+        "visual": "Router admin page, Port Forwarding: external TCP 3389 → 192.168.1.20:3389 (this PC). Added two years ago.",
+        "taskmgr": "lsass.exe and svchost.exe (TermService) busy; CPU 60%.",
+        "av": "Full scan complete: no threats found.",
+        "symptom": "\"I connect to it from my house with the Microsoft remote thing so I can do the invoices.\""
+      },
+      "key": [
+        "eventvwr",
+        "visual"
+      ],
+      "why": "The PC's remote-access service is published straight to the internet through a router port forward. Automated scanners are trying passwords around the clock, which loads the PC and the link. Nothing is installed on it yet, but one weak password away from a breach.",
+      "lesson": "Never forward TCP 3389 to the internet. Use a VPN or a remote-access gateway, enable NLA and account lockout, and check Security event 4625 for password-guessing from outside addresses.",
+      "topics": [
+        "Security",
+        "Networking"
+      ],
+      "near": {
+        "rat": "The scan is clean and nothing unknown is installed. Who is knocking, and how are they reaching this PC from outside?"
+      }
+    }
+  ]
+}

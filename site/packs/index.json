@@ -11,7 +11,7 @@
   "title": "A+ Style: Bench Tech",
   "blurb": "Entry-level hardware, OS, mobile, security and printer troubleshooting in the style of CompTIA A+ scenarios.",
   "file": "aplus.json",
-  "cases": 193
+  "cases": 211
  },
  {
   "id": "linux",
