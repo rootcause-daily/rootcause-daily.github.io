@@ -19,7 +19,7 @@ uncommitted, so every commit is playable with `npm run dev`.
 6. [done] Cloud (15)
 
 ## Round 2: deepen, thinnest packs first (one helper at a time, ~30-40 tickets per turn)
-- [done] Linux D/A/C turn 1 → Linux 219
+- [done] Linux: all four writers complete → 365 (a full year)
 - [done] Windows Server, SOC, Virtualization, Kubernetes, Cloud → 45 each
 - Round 3 (now): the six 45-ticket packs +30 each → ~75: Networkle, Windows Server, SOC, Virtualization, Kubernetes, Cloud
 - Then: core packs (Linux D/A/C, Helpdesk A/B, A+ B/C) and new packs alternating, until each reaches 365

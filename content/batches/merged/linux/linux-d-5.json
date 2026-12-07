@@ -1,0 +1,234 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {
+  "lxd_mem_leak": {
+   "name": "Application memory leak",
+   "cat": "proc",
+   "aka": [
+    "memory leak",
+    "leak",
+    "rss",
+    "memory",
+    "growing memory"
+   ]
+  },
+  "lxd_initramfs": {
+   "name": "Initramfs missing storage drivers (dracut shell)",
+   "cat": "boot",
+   "aka": [
+    "initramfs",
+    "dracut",
+    "initrd",
+    "kernel",
+    "update",
+    "emergency shell"
+   ]
+  },
+  "lxd_kmod_missing": {
+   "name": "Kernel module not built for the new kernel",
+   "cat": "boot",
+   "aka": [
+    "kernel",
+    "module",
+    "dkms",
+    "modprobe",
+    "driver",
+    "update"
+   ]
+  },
+  "lxd_selinux_bool": {
+   "name": "SELinux boolean not enabled",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "setsebool",
+    "getsebool",
+    "boolean",
+    "avc"
+   ]
+  },
+  "lxd_selinux_port": {
+   "name": "SELinux port type not allowed",
+   "cat": "perm",
+   "aka": [
+    "selinux",
+    "semanage port",
+    "port",
+    "avc",
+    "bind"
+   ]
+  },
+  "lxd_journal_size": {
+   "name": "systemd journal not size-capped",
+   "cat": "fs",
+   "aka": [
+    "journald",
+    "journal",
+    "/var/log",
+    "logs",
+    "disk space",
+    "systemmaxuse"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "dx": "kernel_panic",
+   "subj": "Store edge box reboots every evening since the patch",
+   "body": "The in-store edge server at shop 114 has restarted itself around 19:00 every day since Tuesday's patch push. It's headless and nobody is on site after closing. The other stores with the same model are fine, as far as we know.",
+   "c": {
+    "journal": "rsyslog on logs01 (netconsole from edge-114, UDP 6666):\nDec 05 19:02:41 edge-114 [ 31712.551203] BUG: kernel NULL pointer dereference, address: 0000000000000008\nDec 05 19:02:41 edge-114 [ 31712.551390] CPU: 2 PID: 0 Comm: swapper/2 Not tainted 6.1.0-28-amd64 #1  Debian 6.1.119-1\nDec 05 19:02:41 edge-114 [ 31712.553660] Kernel panic - not syncing: Fatal exception in interrupt",
+    "history": "apt history: Tuesday linux-image-6.1.0-28-amd64 installed (previous 6.1.0-27). /proc/sys/kernel/panic = 20.",
+    "others": "\"Checked again: the stores that haven't rebooted since Tuesday are still on 6.1.0-27. The two others that rebooted into -28 show the same pattern.\"",
+    "change": "\"19:00 is when the nightly stock sync starts and network traffic peaks.\"",
+    "dmesg": "Local journal on edge-114 ends abruptly before each reboot; no OOM or thermal messages."
+   },
+   "key": [
+    "journal",
+    "history"
+   ],
+   "why": "The new kernel crashes in interrupt context under the heavy evening traffic, and kernel.panic=20 reboots the box 20 seconds later. The local journal can't record the panic, but netconsole sent the last kernel messages to the log server. Only stores that booted the new kernel are affected.",
+   "lesson": "For headless boxes, netconsole (or a serial console) is how kernel panic messages survive. If crashes start after a kernel update and only hosts on the new kernel are affected, roll back and pin the old kernel before you chase the workload.",
+   "topics": [
+    "Kernel",
+    "Troubleshooting"
+   ],
+   "near": {
+    "lxd_kmod_missing": "Every module loaded and the box ran fine all day. The kernel itself crashes under load."
+   },
+   "from": "Retail IT"
+  },
+  {
+   "dx": "kernel_panic",
+   "subj": "ALERT: instance status check failed for batch-07",
+   "body": "batch-07 failed its instance status check after the scheduled patch reboot at 03:00. System status check (the host) is OK. No response on SSH or the agent.",
+   "c": {
+    "dmesg": "Cloud serial console log (last lines):\n[    4.981120] Oops: general protection fault, probably for non-canonical address 0xdead000000000100: 0000 [#1] PREEMPT SMP NOPTI\n[    4.981402] CPU: 0 PID: 211 Comm: systemd-udevd Not tainted 5.14.0-503.15.1.el9_5.x86_64 #1\n[    4.983905] Kernel panic - not syncing: Fatal exception\n[    4.984210] Rebooting in 30 seconds..",
+    "history": "From the serial console GRUB menu, the previous kernel 5.14.0-503.11.1 boots normally. dnf history: kernel 503.15.1 installed at 02:50.",
+    "perms": "ls /boot: initramfs and vmlinuz present for both kernels.",
+    "others": "\"Two other instances of the same type in the same batch pool show the same thing. A different instance family took the same kernel fine.\"",
+    "ip": "Security groups and routes unchanged; the instance never gets far enough to configure networking."
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The new kernel crashes during early boot on this instance type, so the guest never comes up and the instance check fails while the host check is fine. The initramfs is present and the previous kernel boots, so it isn't a broken install or a network problem.",
+   "lesson": "A failed instance (guest) check with a healthy system (host) check means the OS didn't boot. Read the serial console log, boot the previous kernel through the serial console or by attaching the volume to a rescue instance, and set it as default.",
+   "topics": [
+    "Boot",
+    "Cloud"
+   ],
+   "near": {
+    "lxb_upstream_fw": "The instance never reaches the point of having a network. Look at the boot log."
+   },
+   "from": "Cloud monitoring"
+  },
+  {
+   "dx": "selinux_context",
+   "subj": "New zone won't load on ns3, other zones fine",
+   "body": "I created the corp.example.net zone file in my home directory, tested it with named-checkzone, then moved it into /var/named and added it to named.conf. rndc reload says the zone failed to load. The file is owned by named and 640.",
+   "c": {
+    "journal": "named[1120]: zone corp.example.net/IN: loading from master file corp.example.net.zone failed: permission denied\nnamed[1120]: zone corp.example.net/IN: not loaded due to errors.",
+    "selinux": "ausearch -m AVC -c named -ts recent\ntype=AVC msg=audit(1765031902.551:612): avc:  denied  { read } for  pid=1120 comm=\"isc-net-0000\" name=\"corp.example.net.zone\" dev=\"dm-0\" ino=402653 scontext=system_u:system_r:named_t:s0 tcontext=unconfined_u:object_r:user_home_t:s0 tclass=file permissive=0",
+    "perms": "ls -lZ /var/named/corp.example.net.zone\n-rw-r-----. 1 root named unconfined_u:object_r:user_home_t:s0 1203 Dec  6 14:02 /var/named/corp.example.net.zone\n(other zones: system_u:object_r:named_zone_t:s0)",
+    "history": "named-checkzone corp.example.net /var/named/corp.example.net.zone → OK (run as root).",
+    "change": "\"Created in ~ and moved with mv.\""
+   },
+   "key": [
+    "selinux",
+    "perms"
+   ],
+   "why": "mv kept the zone file's home-directory type user_home_t, and named_t may only read zone types such as named_zone_t. Root's named-checkzone passes because root's unconfined shell isn't restricted. The group and mode are correct.",
+   "lesson": "Files moved with mv keep their old SELinux type; 'restorecon -v <file>' gives them the right one for the new path. When a daemon says 'permission denied' on a file with correct Unix permissions, compare 'ls -Z' with its working neighbours.",
+   "topics": [
+    "SELinux",
+    "DNS"
+   ],
+   "near": {
+    "wrong_owner": "root:named 640 is exactly what the other zones use."
+   },
+   "from": "DNS admin"
+  },
+  {
+   "dx": "selinux_context",
+   "subj": "nginx refuses to start after moving logs to the big disk",
+   "body": "/var/log was filling up, so I mounted a new disk at /logs and changed nginx's access_log and error_log to /logs/nginx. Made the folder, chowned it to nginx. Now nginx won't start on web12 (RHEL 9).",
+   "c": {
+    "systemctl": "● nginx.service - The nginx HTTP and reverse proxy server\n     Active: failed (Result: exit-code) since Sun 2026-12-06 15:40:12 UTC; 30s ago\n    Process: 4811 ExecStartPre=/usr/sbin/nginx -t (code=exited, status=1/FAILURE)",
+    "journal": "nginx[4811]: nginx: [emerg] open() \"/logs/nginx/error.log\" failed (13: Permission denied)\nnginx[4811]: nginx: configuration file /etc/nginx/nginx.conf test failed",
+    "selinux": "ausearch -m AVC -c nginx -ts recent\ntype=AVC msg=audit(1765035612.031:880): avc:  denied  { write } for  pid=4811 comm=\"nginx\" name=\"nginx\" dev=\"sdc1\" ino=12 scontext=system_u:system_r:httpd_t:s0 tcontext=unconfined_u:object_r:default_t:s0 tclass=dir permissive=0",
+    "perms": "namei -l /logs/nginx → / 555 root, logs 755 root, nginx 755 nginx:nginx. ls -Zd /logs/nginx → default_t",
+    "df": "/dev/sdc1 200G 1% /logs"
+   },
+   "key": [
+    "selinux",
+    "journal"
+   ],
+   "why": "The new /logs tree has no file-context rule, so it's default_t, and nginx (running as httpd_t) may only write log types like httpd_log_t. The Unix modes and ownership allow it; the AVC shows SELinux blocking the write, so 'nginx -t' fails and the service won't start.",
+   "lesson": "New paths for logs or data need a matching type: 'semanage fcontext -a -t httpd_log_t \"/logs/nginx(/.*)?\"' + 'restorecon -Rv /logs/nginx'. Permission denied at start-up with correct modes → check the audit log.",
+   "topics": [
+    "SELinux",
+    "nginx"
+   ],
+   "near": {
+    "dir_traverse": "Every directory on the path is 755. Look beyond the Unix modes."
+   },
+   "from": "Web ops"
+  },
+  {
+   "dx": "iface_down",
+   "subj": "Print server at the Lyon branch unreachable since someone plugged in a switch",
+   "body": "Since this morning nobody in Lyon can print. A colleague connected a small desk switch near the print server yesterday evening to add a second printer. The print server is powered on and the screen shows the login prompt.",
+   "c": {
+    "ip": "Console on prt-lyon01:\nip -br link\nlo      UNKNOWN  <LOOPBACK,UP,LOWER_UP>\neno1    DOWN     <NO-CARRIER,BROADCAST,MULTICAST,UP>",
+    "dmesg": "[Sun Dec  6 18:47:03 2026] e1000e 0000:00:1f.6 eno1: NIC Link is Down",
+    "others": "\"Network team: access switch port Gi1/0/14 is err-disabled (port-security violation) since 18:47 yesterday, after a second MAC appeared on it.\"",
+    "systemctl": "cups.service: active (running); the print queues are fine locally.",
+    "fw": "firewalld allows ipp and mdns; no change."
+   },
+   "key": [
+    "ip",
+    "others"
+   ],
+   "why": "The desk switch put a second MAC address on a port with port security, so the access switch shut the port (err-disabled). The server's NIC lost carrier at that moment and has been link-down since. CUPS and the firewall are fine; nothing can reach the server.",
+   "lesson": "NO-CARRIER on the server side means look at the other end of the cable: switch port state, err-disabled, port security. Unmanaged desk switches on secured ports are a classic trigger.",
+   "topics": [
+    "Networking",
+    "Switching"
+   ],
+   "near": {
+    "svc_not_running": "CUPS is running. The server has no network link at all."
+   },
+   "from": "Branch IT coordinator"
+  },
+  {
+   "dx": "iface_down",
+   "subj": "Restored VM lost its second network after first boot",
+   "body": "We restored app-ub07 from a VM backup onto a new host. It booted and the main network works via DHCP, but the replication network on the second card is dead. Before the restore both worked.",
+   "c": {
+    "ip": "ip -br addr\nlo      UNKNOWN 127.0.0.1/8 ::1/128\nens3    UP      10.60.0.77/24\nens4    DOWN",
+    "history": "ls -l /etc/netplan/\n-rw------- 1 root root 412 Dec  6 09:02 50-cloud-init.yaml (only ens3, dhcp4: true)\n/var/lib/cloud/instances/: old and new instance-id directories, the new one created at 09:02\n/etc/netplan/50-cloud-init.yaml.bak-2025 contained ens4 with 192.168.90.77/24",
+    "journal": "cloud-init[612]: ... new instance id detected; running per-instance modules and regenerating network configuration",
+    "change": "\"Someone had hand-edited 50-cloud-init.yaml for ens4 last year.\"",
+    "fw": "ufw inactive."
+   },
+   "key": [
+    "ip",
+    "history",
+    "journal"
+   ],
+   "why": "On the new host the VM got a new instance ID, so cloud-init ran its first-boot steps again and rewrote 50-cloud-init.yaml from the datasource, which only knows about ens3. The hand edit for ens4 was lost, so ens4 stays down with no address.",
+   "lesson": "Don't hand-edit 50-cloud-init.yaml: put extra interfaces in a separate netplan file, or disable cloud-init's network config (network: {config: disabled}). After restores and clones, compare 'ip -br link' with what you expect.",
+   "topics": [
+    "Networking",
+    "Netplan",
+    "cloud-init"
+   ],
+   "near": {
+    "static_ip_wrong": "There's no wrong address on ens4; it has no configuration at all now."
+   },
+   "from": "Ubuntu server admin"
+  }
+ ]
+}

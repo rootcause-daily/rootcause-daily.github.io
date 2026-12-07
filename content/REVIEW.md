@@ -303,3 +303,8 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - pkill case: SIGTERM'd main process treated as clean stop ("inactive (dead)", no restart); "code=killed, signal=TERM".
 - From memory: SAS smartctl "Elements in grown defect list" / "Total uncorrected errors"; ext4_mb_generate_buddy line 1218.
 - wget "failed: Connection timed out." from memory.
+
+## Linux (linux-d, final file: 6 tickets)
+- cloud-init: new instance ID rebuilding 50-cloud-init.yaml (fairly sure); journal line paraphrased.
+- BIND AVC comm="isc-net-0000" (thread name varies; "named" also plausible).
+- Panic traces invented; netconsole UDP 6666 / received format illustrative. Switch err-disabled details invented but typical.
