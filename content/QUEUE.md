@@ -18,7 +18,7 @@ uncommitted, so every commit is playable with `npm run dev`.
 5. [done] Kubernetes (15)
 6. [done] Cloud (15)
 
-## Round 2: deepen (one helper at a time, ~1-2 batches each, rotate packs)
-- Linux D, A, C (unblocks Linux B's 87 pending tickets)
-- Helpdesk B, A; A+ C, B
-- New packs: rotate writers, ~40 tickets per turn, until each reaches 365
+## Round 2: deepen, thinnest packs first (one helper at a time, ~30-40 tickets per turn)
+- [done] Linux D/A/C turn 1 → Linux 219 (all pending linux-b merged)
+- New packs to ~45 each: Windows Server, SOC, Virtualization, Kubernetes, Cloud (founders, batch 2-3)
+- Then rotate: Linux (D, A, C turn 2), Helpdesk B/A, A+ C/B, new packs, until each reaches 365
