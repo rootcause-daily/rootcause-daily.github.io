@@ -1,5 +1,7 @@
 # Root Cause
 
+**Play: https://rootcause-daily.github.io/** · code: https://github.com/rootcause-daily/rootcause-daily.github.io
+
 A daily IT troubleshooting puzzle, in the spirit of Doctordle. A ticket lands in your queue: spend
 **clues** on troubleshooting steps (ask the user, ping, check logs, look up the account...) and then
 name the **root cause**. Five guesses: 🟩 correct, 🟨 right category, ⬛ wrong category.

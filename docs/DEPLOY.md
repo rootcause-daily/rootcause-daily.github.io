@@ -17,15 +17,16 @@ Free for public repos; there is nothing that can bill you.
 
 ```bash
 cd ~/ticketdle
-gh auth login                      # once
+gh auth login                      # once, as krichards64 (owner of the rootcause-daily org)
 gh auth setup-git                  # once: lets plain `git push` use your gh login
-gh repo create root-cause --public --source . --push
-gh api -X POST "repos/$(gh api user -q .login)/root-cause/pages" -f build_type=workflow
+gh repo create rootcause-daily/rootcause-daily.github.io --public --source . --remote origin --push
+gh api -X POST "repos/rootcause-daily/rootcause-daily.github.io/pages" -f build_type=workflow
 gh workflow run pipeline.yml --ref main && gh run watch
 ```
 
-The site appears at `https://<your-username>.github.io/root-cause/`. After that, every push to
-`main` that passes the tests is live a few minutes later. Custom domain: repo → Settings → Pages.
+Because the repo is named `rootcause-daily.github.io`, the site is served at the root:
+**https://rootcause-daily.github.io/**. After that, every push to `main` that passes the tests is live a few minutes later.
+Custom domain: see "Custom domain" below.
 
 Pages can't send custom HTTP headers, so the Content-Security-Policy is also in `site/index.html`
 as a `<meta>` tag (validate.py keeps the two in sync). The anti-framing header is the only thing
@@ -122,3 +123,13 @@ a `backend "azurerm"` block with key `bootstrap.tfstate` and running `terraform 
 | Both Terraform configs pass `fmt`, `init` with locked providers and `validate` (azurerm 4.81, azuread 3.10, github 6.13) | PASS |
 | Guard rails: Free by default, Standard refused without opt-in, region check, only `main`/PR can sign in, scoped roles, keyless state, budget alerts | PASS (8 `terraform test` runs, mocked providers) |
 | A real `terraform apply` and first deploy | NOT RUN: needs your subscription (step 3 above) |
+
+## Custom domain (optional, only the domain costs money)
+
+1. Buy a domain (Cloudflare Registrar, Porkbun or Namecheap; check the renewal price).
+2. DNS at the registrar: `A @` → 185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153;
+   `AAAA @` → 2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153, 2606:50c0:8003::153;
+   `CNAME www` → rootcause-daily.github.io
+3. `gh api -X PUT "repos/rootcause-daily/rootcause-daily.github.io/pages" -f cname=yourdomain.com`, then tick **Enforce HTTPS** once the certificate is issued.
+4. Verify the domain for the org (org Settings → Pages → Add a domain) to prevent takeovers.
+5. Update `<meta name="app:share-url">` in `site/index.html` to the new address.
