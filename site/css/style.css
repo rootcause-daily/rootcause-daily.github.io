@@ -181,3 +181,6 @@ dialog h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var
 .days a.day.today{border:2px solid var(--accent);padding:5px 7px}
 .days a.day.upcoming{opacity:.6;border-style:dashed}
 .days a.day[aria-current="true"]{outline:2px solid var(--accent);outline-offset:1px}
+
+.footlink{color:var(--muted);font-size:12px;margin-left:6px}
+.footlink:hover{color:var(--accent)}
