@@ -1,0 +1,395 @@
+{
+ "pack": "kubernetes",
+ "new_diagnoses": {},
+ "cases": [
+  {
+   "dx": "missing_secret_key",
+   "from": "Lucia, payments developer",
+   "subj": "payments-worker won't start after last night's credential rotation",
+   "body": "The new sync job rotated our database credentials overnight. Old payments-worker pods are still running, but any pod that gets recreated never starts. No logs at all from the new ones.",
+   "c": {
+    "pods": "NAME                              READY   STATUS                       RESTARTS   AGE   IP            NODE\npayments-worker-7b9c6d5f8-4ndq2   0/1     CreateContainerConfigError   0          22m   10.244.3.51   k8s-w03\npayments-worker-7b9c6d5f8-hz8lw   1/1     Running                      0          9d    10.244.1.77   k8s-w01",
+    "describe": "State:          Waiting\n  Reason:       CreateContainerConfigError\nEvents:\n  Type      Reason   Age                   From      Message\n  ----      ------   ----                   ----      -------\n  Warning   Failed   90s (x104 over 22m)   kubelet   Error: couldn't find key DB_PASSWORD in Secret payments/db-credentials",
+    "logs": "Error from server (BadRequest): container \"worker\" in pod \"payments-worker-7b9c6d5f8-4ndq2\" is waiting to start: CreateContainerConfigError",
+    "spec": "env:\n- name: DB_PASSWORD\n  valueFrom: {secretKeyRef: {name: db-credentials, key: DB_PASSWORD}}\n\n$ kubectl get secret db-credentials -n payments -o json | jq '.data | keys'\n[\"password\", \"username\"]",
+    "rollout": "No new revision of payments-worker for 9 days.",
+    "change": "\"The sync job is new. It writes the secret from the vault entry, which uses lowercase field names, I think.\""
+   },
+   "key": [
+    "describe",
+    "spec"
+   ],
+   "why": "The rotation job rewrote the Secret with keys 'username' and 'password', but the Deployment references key DB_PASSWORD. Running pods keep the env vars they started with; any new pod fails before the container is created with CreateContainerConfigError, so there are no app logs.",
+   "lesson": "CreateContainerConfigError means kubelet couldn't build the container's config: a missing ConfigMap, Secret or key it references. The event names exactly which one; compare it with 'kubectl get secret -o json | jq .data|keys'.",
+   "topics": [
+    "Secrets",
+    "Configuration"
+   ],
+   "near": {
+    "app_crash_bug": "The container never got as far as running any code. Read the Failed event."
+   }
+  },
+  {
+   "dx": "missing_configmap",
+   "from": "Ines, search team",
+   "subj": "Search UI didn't come back after node maintenance",
+   "body": "Yesterday I tidied the namespace by uninstalling the old search-legacy Helm release we stopped using. Today, after the nodes were patched and pods moved around, search-ui is down on all replicas.",
+   "c": {
+    "pods": "NAME                        READY   STATUS                       RESTARTS   AGE   IP            NODE\nsearch-ui-5d8c7f9b6-2kvzt   0/1     CreateContainerConfigError   0          47m   10.244.2.19   k8s-w02\nsearch-ui-5d8c7f9b6-p7wqx   0/1     CreateContainerConfigError   0          45m   10.244.5.33   k8s-w05",
+    "describe": "Events:\n  Type      Reason   Age                  From      Message\n  ----      ------   ----                  ----      -------\n  Warning   Failed   2m (x214 over 47m)   kubelet   Error: configmap \"search-feature-flags\" not found",
+    "spec": "envFrom:\n- configMapRef: {name: search-feature-flags}\n- secretRef: {name: search-ui-env}",
+    "change": "\"helm get manifest search-legacy (from my terminal history) shows it shipped a ConfigMap called search-feature-flags. I thought it only belonged to the old app.\"",
+    "node": "All nodes Ready after patching; no pressure conditions.",
+    "events": "LAST SEEN   TYPE     REASON         OBJECT         MESSAGE\n48m         Normal   NodeNotReady   node/k8s-w02   Node k8s-w02 status is now: NodeNotReady\n46m         Normal   NodeReady      node/k8s-w02   Node k8s-w02 status is now: NodeReady"
+   },
+   "key": [
+    "describe",
+    "change"
+   ],
+   "why": "search-ui loads its environment from a ConfigMap that was owned by the old Helm release, so uninstalling that release deleted it. Running pods kept their env, but when maintenance recreated them kubelet couldn't find the ConfigMap. The node patching only triggered the restart; it isn't the cause.",
+   "lesson": "Helm deletes every object a release owns when you uninstall it, even if another app uses it. Shared config belongs to a release (or namespace setup) of its own. 'configmap ... not found' in pod events = the referenced object is gone or in another namespace.",
+   "topics": [
+    "ConfigMaps",
+    "Helm"
+   ],
+   "near": {
+    "container_runtime_down": "The nodes are Ready again and other pods start fine. What does the Failed event say?"
+   }
+  },
+  {
+   "dx": "bad_config_value",
+   "from": "Femi, SRE",
+   "subj": "rate-limiter crash loops on the new nodes?",
+   "body": "We only bumped the rate-limiter timeout to give the partner API more time, then did a rollout restart to pick it up. Now every pod crash loops. Coincidentally the new node pool came online today, so I suspect the nodes.",
+   "c": {
+    "pods": "NAME                           READY   STATUS             RESTARTS      AGE   IP            NODE\nrate-limiter-6f4b8c7d9-8xkzr   0/1     CrashLoopBackOff   5 (60s ago)   5m    10.244.8.12   k8s-w08\nrate-limiter-6f4b8c7d9-qp2hm   0/1     CrashLoopBackOff   5 (70s ago)   5m    10.244.2.40   k8s-w02",
+    "prev": "2026/12/03 09:41:07 loading config from environment\npanic: invalid READ_TIMEOUT: time: missing unit in duration \"30\"\n\ngoroutine 1 [running]:\nmain.mustDuration(...)",
+    "rollout": "REVISION 22: kubectl.kubernetes.io/restartedAt annotation only. Image unchanged (rate-limiter:4.1.3).\n\nConfigMap rate-limiter-config (from Git diff):\n-  READ_TIMEOUT: \"10s\"\n+  READ_TIMEOUT: \"30\"",
+    "node": "k8s-w08 (new) and k8s-w02 (old) both Ready, no pressure. Crashing pods are on both old and new nodes.",
+    "describe": "Last State: Terminated, Reason: Error, Exit Code: 2"
+   },
+   "key": [
+    "prev",
+    "rollout"
+   ],
+   "why": "The ConfigMap value changed from '10s' to '30'. Go's time.ParseDuration needs a unit, so the app panics while reading its config. The crashes happen on old and new nodes alike, and the image didn't change: the bad value is the only difference.",
+   "lesson": "When a restart after a config edit breaks things, diff the config first. Durations, sizes and booleans are classic traps ('30' vs '30s', '512M' vs '512Mi'). Validate config in CI and log the offending key at startup.",
+   "topics": [
+    "Configuration",
+    "ConfigMaps"
+   ],
+   "near": {
+    "app_crash_bug": "The code is the same build that ran fine yesterday. What input changed?"
+   }
+  },
+  {
+   "dx": "readiness_misconfig",
+   "from": "Oskar, developer",
+   "subj": "Inventory pods are Running but nothing gets traffic",
+   "body": "After upgrading inventory to the new framework version, the pods show Running with zero restarts, yet the shop says inventory is unavailable. Labels haven't changed, I compared them twice.",
+   "c": {
+    "pods": "NAME                        READY   STATUS    RESTARTS   AGE   IP            NODE\ninventory-79d6c8b5f-6jrkm   0/1     Running   0          16m   10.244.1.22   k8s-w01\ninventory-79d6c8b5f-wn4tz   0/1     Running   0          16m   10.244.3.9    k8s-w03",
+    "describe": "Readiness:  http-get http://:8080/healthz delay=5s timeout=1s period=5s #success=1 #failure=3\nConditions: Ready False, ContainersReady False\nEvents:\n  Type      Reason      Age                   From      Message\n  ----      ------      ----                   ----      -------\n  Warning   Unhealthy   10s (x190 over 16m)   kubelet   Readiness probe failed: HTTP probe failed with statuscode: 404",
+    "logs": "INFO  Health endpoints exposed at /health/live and /health/ready\nINFO  Listening on :8080\nWARN  404 GET /healthz (kube-probe/1.30)",
+    "svc": "kubectl describe endpoints inventory\nSubsets:\n  Addresses:          <none>\n  NotReadyAddresses:  10.244.1.22,10.244.3.9\n  Ports: http 8080 TCP",
+    "change": "\"The framework upgrade moved the health endpoints, but our probe config is in the shared chart and nobody updated it.\""
+   },
+   "key": [
+    "describe",
+    "logs"
+   ],
+   "why": "The readiness probe still calls /healthz, which the new framework version no longer serves, so every probe gets 404 and the pods never become Ready. The Service selector does match (the pods appear under NotReadyAddresses), but only Ready pods receive traffic.",
+   "lesson": "Running 0/1 with no restarts = readiness failing. Unready pods are listed as NotReadyAddresses and get no traffic. Point the probe at an endpoint the app really serves, and test probes after framework upgrades.",
+   "topics": [
+    "Probes",
+    "Services"
+   ],
+   "near": {
+    "svc_selector_mismatch": "The pod IPs are listed in the Endpoints object, so the selector matches. Why are they under NotReady?"
+   }
+  },
+  {
+   "dx": "svc_targetport_wrong",
+   "from": "Zara, developer",
+   "subj": "Moved our app to the new base image, now the Service refuses connections",
+   "body": "We rebuilt the docs-api container on the company's new Node base image. Pods are healthy and Ready, the endpoints list has both pod IPs, but anything calling the Service gets 'connection refused'.",
+   "c": {
+    "svc": "NAME       TYPE        CLUSTER-IP    PORT(S)\ndocs-api   ClusterIP   10.96.12.80   80/TCP\nTargetPort: 8080/TCP\nEndpoints:  10.244.2.61:8080,10.244.4.18:8080",
+    "spec": "containers:\n- name: docs-api\n  ports: [{containerPort: 3000, name: http}]\n  readinessProbe: {httpGet: {path: /ready, port: 3000}}",
+    "dns": "$ curl -s -o /dev/null -w '%{http_code}' http://docs-api.docs/\ncurl: (7) Failed to connect to docs-api.docs port 80 after 2 ms: Couldn't connect to server\n$ curl -s -o /dev/null -w '%{http_code}' http://10.244.2.61:3000/ready\n200",
+    "describe": "Ready: True, Restart Count: 0.",
+    "netpol": "No NetworkPolicy in namespace docs."
+   },
+   "key": [
+    "svc",
+    "spec",
+    "dns"
+   ],
+   "why": "The new base image's start script serves on port 3000, and the readiness probe was updated to match, but the Service still forwards to targetPort 8080. kube-proxy sends traffic to podIP:8080 where nothing listens, so the connection is refused straight away even though endpoints exist.",
+   "lesson": "Endpoints present but connections refused → check the Service targetPort against the port the container actually listens on. Using a named port (targetPort: http) keeps them in sync.",
+   "topics": [
+    "Services",
+    "Networking"
+   ],
+   "near": {
+    "svc_selector_mismatch": "The endpoints list has both pod IPs, so the selector works. Look at the port numbers."
+   }
+  },
+  {
+   "dx": "netpol_default_deny",
+   "from": "Nadia, reporting team",
+   "subj": "Reports frontend times out talking to reports-api since Monday",
+   "body": "The reports dashboard spins until it times out. reports-api pods look perfectly healthy and if I exec into one, curl localhost works. Did something change in the network at the weekend?",
+   "c": {
+    "netpol": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata: {name: default-deny-ingress, namespace: reports, labels: {owner: secops}}\nspec:\n  podSelector: {}\n  policyTypes: [Ingress]\n(created 2026-11-29; no other policy in namespace reports)",
+    "dns": "From reports-frontend pod:\n$ nslookup reports-api.reports → 10.96.88.14 (fast)\n$ curl -m 5 http://reports-api.reports:8000/health\ncurl: (28) Connection timed out after 5001 milliseconds",
+    "svc": "reports-api endpoints: 10.244.3.27:8000, 10.244.6.44:8000 (both ready)",
+    "describe": "reports-api pods: Ready True, Restart Count 0.",
+    "change": "\"We didn't deploy anything. Security had a hardening project over the weekend I think.\""
+   },
+   "key": [
+    "netpol",
+    "dns"
+   ],
+   "why": "Security added a default-deny ingress policy to the namespace without an allow rule for the frontend. Packets to the API pods are now silently dropped by the CNI, which shows up as a timeout rather than 'connection refused'. DNS, endpoints and the pods themselves are all fine.",
+   "lesson": "Timeouts (not refusals) between pods with healthy endpoints → check NetworkPolicies. An empty podSelector with policyTypes Ingress denies all inbound traffic until explicit allow policies are added.",
+   "topics": [
+    "NetworkPolicy",
+    "Networking"
+   ],
+   "near": {
+    "svc_targetport_wrong": "A wrong port is refused instantly. This traffic disappears without any answer."
+   }
+  },
+  {
+   "dx": "netpol_egress_dns",
+   "from": "Bea, data engineer",
+   "subj": "ETL jobs: 'could not translate host name' for the database",
+   "body": "All our ETL CronJobs fail since this morning with 'could not translate host name pg-main.data.svc.cluster.local'. Other teams say their apps are fine. Is the database down?",
+   "c": {
+    "logs": "psycopg2.OperationalError: could not translate host name \"pg-main.data.svc.cluster.local\" to address: Temporary failure in name resolution",
+    "dns": "Debug pod in namespace etl:\n$ nslookup pg-main.data.svc.cluster.local\n;; connection timed out; no servers could be reached\nDebug pod in namespace default:\n$ nslookup pg-main.data.svc.cluster.local → 10.96.140.7 (2 ms)",
+    "netpol": "kind: NetworkPolicy\nmetadata: {name: etl-egress, namespace: etl}\nspec:\n  podSelector: {}\n  policyTypes: [Egress]\n  egress:\n  - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: data}}}]\n    ports: [{port: 5432, protocol: TCP}]",
+    "pods": "kubectl -n kube-system get pods -l k8s-app=kube-dns → coredns-7db6d8ff4d-5lqxv 1/1 Running 0, coredns-7db6d8ff4d-gm8pk 1/1 Running 0",
+    "svc": "pg-main (namespace data): endpoints 10.244.7.5:5432 ready."
+   },
+   "key": [
+    "dns",
+    "netpol"
+   ],
+   "why": "A new egress policy in the etl namespace only allows TCP 5432 to the data namespace. DNS queries to CoreDNS (UDP/TCP 53 in kube-system) are now blocked, so every lookup times out. CoreDNS is healthy and resolves the name from other namespaces.",
+   "lesson": "When you add an egress policy, also allow DNS (port 53 UDP and TCP to the kube-dns pods), or every name lookup breaks. DNS failing in one namespace only points at policy, not CoreDNS.",
+   "topics": [
+    "NetworkPolicy",
+    "DNS"
+   ],
+   "near": {
+    "coredns_down": "CoreDNS is Running and answers from the default namespace. What's different about the etl namespace?"
+   }
+  },
+  {
+   "dx": "ndots_search",
+   "from": "Carlos, billing developer",
+   "subj": "Partner API calls take 3+ seconds from the cluster, 80 ms from my laptop",
+   "body": "Every request billing makes to api.partner.example.com spends seconds before even connecting. From my laptop or a VM the same call is instant. The partner says they see nothing slow on their side.",
+   "c": {
+    "dns": "tcpdump on the debug pod's eth0 while resolving api.partner.example.com:\nA? api.partner.example.com.billing.svc.cluster.local → NXDOMAIN (1 ms)\nA? api.partner.example.com.svc.cluster.local → NXDOMAIN (1 ms)\nA? api.partner.example.com.cluster.local → NXDOMAIN (1 ms)\nA? api.partner.example.com.corp.example → NXDOMAIN (1.4 s)\nA? api.partner.example.com → 198.51.100.24 (12 ms)\n(same again for AAAA)\n\n/etc/resolv.conf:\nsearch billing.svc.cluster.local svc.cluster.local cluster.local corp.example\nnameserver 10.96.0.10\noptions ndots:5",
+    "logs": "WARN partner call took 3112ms (dns 2870ms, connect 34ms, tls 61ms, ttfb 147ms)",
+    "pods": "kube-dns pods Running, 0 restarts; other names resolve in under 5 ms.",
+    "top": "billing pods 120m CPU / 300Mi; limits 1 CPU / 1Gi.",
+    "change": "\"Nothing changed in our code. Corporate IT said they moved the corp.example DNS servers to another data centre last month.\""
+   },
+   "key": [
+    "dns"
+   ],
+   "why": "With ndots:5, a name with fewer than five dots is tried with every search suffix first. The last suffix, corp.example, goes to the corporate DNS servers, which now take 1.4 s to say NXDOMAIN, for both A and AAAA. The real lookup only happens after all of that.",
+   "lesson": "Kubernetes pods use ndots:5, so external names are tried against every search domain first. For hot external calls use a fully qualified name with a trailing dot ('api.partner.example.com.') or lower ndots in the pod's dnsConfig. Slow search domains multiply the cost.",
+   "topics": [
+    "DNS",
+    "Performance"
+   ],
+   "near": {
+    "upstream_dns_fail": "The external name does resolve in the end. Where are the seconds actually spent?"
+   }
+  },
+  {
+   "dx": "upstream_dns_fail",
+   "from": "Monitoring (synthetic checks)",
+   "subj": "Outbound calls failing cluster-wide, internal traffic fine",
+   "body": "Since 07:10 every pod calling anything outside the cluster (payment provider, mail relay, package mirrors) fails. Service-to-service traffic inside the cluster is completely normal. Corporate network change window was last night.",
+   "c": {
+    "dns": "$ nslookup kubernetes.default → 10.96.0.1 (fast)\n$ nslookup mail.example.net\n;; Got SERVFAIL reply from 10.96.0.10\n** server can't find mail.example.net: SERVFAIL",
+    "logs": "kubectl -n kube-system logs coredns-7db6d8ff4d-5lqxv\n[ERROR] plugin/errors: 2 mail.example.net. A: read udp 10.244.0.5:51234->10.20.0.53:53: i/o timeout\n[ERROR] plugin/errors: 2 mirror.example.org. AAAA: read udp 10.244.0.5:40112->10.20.0.53:53: i/o timeout",
+    "pods": "coredns pods 1/1 Running, 0 restarts.",
+    "spec": "ConfigMap coredns (Corefile):\n  forward . 10.20.0.53\n  cache 30",
+    "change": "\"Network team: we retired the old resolver 10.20.0.53 last night, everyone should use 10.20.0.60 and .61 now. We emailed about it.\""
+   },
+   "key": [
+    "logs",
+    "spec"
+   ],
+   "why": "CoreDNS answers cluster names itself but forwards everything else to the resolver in its Corefile, 10.20.0.53, which was retired last night. Forwarded queries time out and CoreDNS returns SERVFAIL. The CoreDNS pods themselves are healthy.",
+   "lesson": "Internal names fine, external names SERVFAIL → look at CoreDNS logs and the 'forward' line in the Corefile. Point it at resolvers that exist (or /etc/resolv.conf of correct nodes), and track DNS server changes as a dependency.",
+   "topics": [
+    "DNS",
+    "CoreDNS"
+   ],
+   "near": {
+    "coredns_down": "CoreDNS is up and resolves cluster names. It's the next hop that isn't answering."
+   }
+  },
+  {
+   "dx": "svc_wrong_namespace",
+   "from": "Yusuf, checkout developer",
+   "subj": "Checkout works in staging but can't find inventory in prod",
+   "body": "Checkout calls http://inventory:8080 and that's always worked in staging. In prod it fails immediately with ENOTFOUND. Inventory is definitely deployed in prod, I can see its pods.",
+   "c": {
+    "logs": "Error: getaddrinfo ENOTFOUND inventory\n    at GetAddrInfoReqWrap.onlookup [as oncomplete] (node:dns:107:26)",
+    "dns": "Debug pod in namespace checkout:\n$ nslookup inventory\n** server can't find inventory.checkout.svc.cluster.local: NXDOMAIN\n$ nslookup inventory.inventory\nName: inventory.inventory.svc.cluster.local  Address: 10.96.77.31",
+    "svc": "$ kubectl get svc -A | grep inventory\ninventory   inventory   ClusterIP   10.96.77.31   8080/TCP   58d",
+    "change": "\"In staging everything runs in one namespace called 'staging'. Prod has a namespace per team.\"",
+    "netpol": "No NetworkPolicy in checkout or inventory."
+   },
+   "key": [
+    "dns",
+    "svc"
+   ],
+   "why": "A short Service name only resolves inside the pod's own namespace via the search list. In staging both apps share one namespace; in prod inventory lives in namespace 'inventory', so 'inventory' expands to inventory.checkout.svc.cluster.local, which doesn't exist.",
+   "lesson": "Use <service>.<namespace> (or the full .svc.cluster.local name) for anything outside your own namespace. NXDOMAIN for a short name that 'definitely exists' → check which namespace it lives in.",
+   "topics": [
+    "DNS",
+    "Services"
+   ],
+   "near": {
+    "coredns_down": "The fully qualified name resolves instantly. DNS is working; the question is which name you ask for."
+   }
+  },
+  {
+   "dx": "ingress_class_missing",
+   "from": "Elif, docs team",
+   "subj": "New docs site returns nginx 404 on the new cluster",
+   "body": "I created an Ingress for docs.corp.example on the new cluster by copying our old manifest. Browsing to it gives a plain nginx '404 Not Found'. The Service and pods work if I port-forward.",
+   "c": {
+    "ingress": "NAME   CLASS    HOSTS               ADDRESS   PORTS   AGE\ndocs   <none>   docs.corp.example             80      35m\n\ningress-nginx controller log:\nI1203 10:02:11 store.go:432] \"Ignoring ingress because of error while validating ingress class\" ingress=\"docs/docs\" error=\"ingress does not contain a valid IngressClass\"",
+    "spec": "$ kubectl get ingressclass\nNAME    CONTROLLER             PARAMETERS   AGE\nnginx   k8s.io/ingress-nginx   <none>       90d\n(no ingressclass.kubernetes.io/is-default-class annotation)",
+    "svc": "docs Service endpoints: 10.244.4.61:8080 ready.",
+    "dns": "docs.corp.example → 10.40.0.10 (the ingress-nginx LoadBalancer IP). curl -H 'Host: docs.corp.example' http://10.40.0.10/ → 404 Not Found (nginx)",
+    "change": "\"The old cluster's manifest worked without any class field.\""
+   },
+   "key": [
+    "ingress",
+    "spec"
+   ],
+   "why": "The Ingress has no ingressClassName, and the new cluster has no default IngressClass, so ingress-nginx ignores it. Requests reach the controller (DNS points to it) but no rule matches the host, and nginx answers with its default 404.",
+   "lesson": "Ingress with an empty ADDRESS and a 404 from the controller → check the CLASS column and controller logs. Set spec.ingressClassName explicitly (or mark one IngressClass as default).",
+   "topics": [
+    "Ingress"
+   ],
+   "near": {
+    "ingress_host_path": "The controller didn't reject the host or path: it never loaded this Ingress at all. Check its logs."
+   }
+  },
+  {
+   "dx": "tls_secret_expired",
+   "from": "Helpdesk (forwarded user ticket)",
+   "subj": "Staff portal: 'Your connection is not private'",
+   "body": "Since this morning everyone opening portal.corp.example gets a browser warning, NET::ERR_CERT_DATE_INVALID. Some people clicked through. Nothing was deployed, according to the portal team.",
+   "c": {
+    "ingress": "NAME     CLASS   HOSTS                 ADDRESS      PORTS     AGE\nportal   nginx   portal.corp.example   10.40.0.10   80, 443   1y\nTLS: portal-tls terminates portal.corp.example\n\n$ kubectl get secret portal-tls -n portal -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -subject -enddate\nsubject=CN = portal.corp.example\nnotAfter=Dec  5 23:59:59 2026 GMT",
+    "dns": "$ curl -sv https://portal.corp.example/ 2>&1 | grep -i expire\n*  expire date: Dec  5 23:59:59 2026 GMT\ncurl: (60) SSL certificate problem: certificate has expired",
+    "svc": "portal endpoints ready; curl http://portal.portal:8080 from a debug pod → 200.",
+    "change": "\"The cert was created by hand last December and pasted into a secret. We don't run cert-manager for this one.\""
+   },
+   "key": [
+    "ingress",
+    "dns"
+   ],
+   "why": "The certificate in the portal-tls secret expired on 5 December. The Ingress, Service and pods are fine; the controller is simply serving the expired certificate it was given. Nobody renews a hand-made secret automatically.",
+   "lesson": "ERR_CERT_DATE_INVALID → decode the TLS secret and check notAfter with openssl. Automate renewal (cert-manager) or at least alert on expiry 30 days ahead.",
+   "topics": [
+    "TLS",
+    "Ingress"
+   ],
+   "near": {
+    "tls_secret_missing": "The secret exists and the right hostname is in it. Check its dates."
+   }
+  },
+  {
+   "dx": "tls_secret_missing",
+   "from": "Marta, e-commerce lead",
+   "subj": "Browser says the shop certificate is from 'Kubernetes Ingress Controller'",
+   "body": "We launched shop-eu.example.com on the cluster today. Browsers warn that the site is not secure, and the certificate details show it was issued to 'Kubernetes Ingress Controller', org 'Acme Co'. Our real certificate was bought last week.",
+   "c": {
+    "ingress": "Ingress shop-eu (namespace web): TLS shop-eu-tls terminates shop-eu.example.com\n\ningress-nginx controller log:\nW1203 14:20:51 controller.go:1387] Error getting SSL certificate \"web/shop-eu-tls\": local SSL certificate web/shop-eu-tls was not found. Using default certificate",
+    "auth": "$ kubectl get secret -A | grep shop-eu-tls\ndefault   shop-eu-tls   kubernetes.io/tls   2   6h",
+    "dns": "$ openssl s_client -connect shop-eu.example.com:443 -servername shop-eu.example.com </dev/null | openssl x509 -noout -subject\nsubject=O = Acme Co, CN = Kubernetes Ingress Controller Fake Certificate",
+    "svc": "web/shop-eu endpoints ready; plain HTTP via the Ingress returns the shop.",
+    "change": "\"I created the TLS secret with kubectl create secret tls from my laptop this morning.\""
+   },
+   "key": [
+    "ingress",
+    "auth"
+   ],
+   "why": "The Ingress lives in namespace 'web' but the TLS secret was created in 'default' (no -n on the command). An Ingress can only use secrets from its own namespace, so ingress-nginx falls back to its built-in self-signed certificate.",
+   "lesson": "'Kubernetes Ingress Controller Fake Certificate' = the controller couldn't load the TLS secret the Ingress names. Check the controller log, the secret's name and its namespace.",
+   "topics": [
+    "TLS",
+    "Ingress"
+   ],
+   "near": {
+    "tls_secret_expired": "The certificate the browser sees isn't yours at all. Why isn't the controller serving the real one?"
+   }
+  },
+  {
+   "dx": "rbac_forbidden",
+   "from": "CI pipeline (GitLab job)",
+   "subj": "deploy:prod stage fails, deploy:staging passes",
+   "body": "The new deploy:prod job fails at the kubectl apply step with an error from the API server. Same job definition and same runner as staging, which goes through fine.",
+   "c": {
+    "logs": "$ kubectl apply -f k8s/ -n prod\nError from server (Forbidden): error when applying patch: deployments.apps \"api\" is forbidden: User \"system:serviceaccount:ci:deployer\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"prod\"",
+    "auth": "$ kubectl auth can-i patch deployments -n prod --as=system:serviceaccount:ci:deployer\nno\n$ kubectl auth can-i patch deployments -n staging --as=system:serviceaccount:ci:deployer\nyes\n$ kubectl get rolebinding -A | grep deployer\nstaging   deployer-edit   ClusterRole/edit   210d",
+    "change": "\"We just added prod to the pipeline. The token is the same one staging uses.\"",
+    "node": "kubectl from the runner reaches the API server fine (it got a proper Forbidden, not a connection error)."
+   },
+   "key": [
+    "logs",
+    "auth"
+   ],
+   "why": "The deployer ServiceAccount is bound to the edit role only in namespace staging. RoleBindings are namespaced, so in prod it has no rights and the API server rejects the patch with 403 Forbidden. Authentication works; authorisation is missing.",
+   "lesson": "'User X cannot VERB resource Y in namespace Z' = RBAC. Reproduce with 'kubectl auth can-i VERB RESOURCE -n NS --as=USER' and add a RoleBinding in the namespace that needs it.",
+   "topics": [
+    "RBAC",
+    "CI/CD"
+   ],
+   "near": {
+    "wrong_service_account": "The identity in the error is the one you intended. It just has no rights in prod."
+   }
+  },
+  {
+   "dx": "wrong_service_account",
+   "from": "Theo, platform engineer",
+   "subj": "config-watcher sidecar gets 403 even though we created the RBAC",
+   "body": "Our config-watcher needs to list ConfigMaps. I made a Role and RoleBinding for its ServiceAccount, verified it with auth can-i, and redeployed. It still logs forbidden errors every 10 seconds.",
+   "c": {
+    "logs": "E1203 11:02:41 reflector.go:150] failed to list *v1.ConfigMap: configmaps is forbidden: User \"system:serviceaccount:tools:default\" cannot list resource \"configmaps\" in API group \"\" in the namespace \"tools\"",
+    "auth": "$ kubectl auth can-i list configmaps -n tools --as=system:serviceaccount:tools:config-watcher\nyes\n$ kubectl auth can-i list configmaps -n tools --as=system:serviceaccount:tools:default\nno",
+    "spec": "$ kubectl get deploy config-watcher -n tools -o jsonpath='{.spec.template.spec.serviceAccountName}'\n(empty)\nvalues.yaml:\n  serviceaccount:\n    name: config-watcher\n(chart reads .Values.serviceAccount.name)",
+    "rollout": "Revision 7 applied 20 minutes ago; pods restarted.",
+    "change": "\"I followed the chart README, I'm sure I set the account name.\""
+   },
+   "key": [
+    "logs",
+    "spec"
+   ],
+   "why": "The Role and binding for config-watcher are correct, but the pod doesn't run as that account. The values key is 'serviceaccount' instead of 'serviceAccount', so the chart leaves serviceAccountName empty and the pod gets the namespace's 'default' account, which has no rights.",
+   "lesson": "Read the identity in the Forbidden message: if it isn't the account you granted, the pod is running under a different ServiceAccount. Check spec.serviceAccountName on the live pod. Helm values keys are case-sensitive.",
+   "topics": [
+    "RBAC",
+    "Helm"
+   ],
+   "near": {
+    "rbac_forbidden": "The RBAC you created works (can-i says yes). Who is actually making the request?"
+   }
+  }
+ ]
+}

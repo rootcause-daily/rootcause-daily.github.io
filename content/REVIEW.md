@@ -178,3 +178,11 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Dedupe ticket uses a generic array dashboard; impact varies by array.
 - vmware.log stun lines real format, timestamps approximate; AVHDX "create+delete checkpoint" is a field workaround.
 - CSV ticket: IncompatibleFileSystemFilter real, filter name `epsfilter` invented; MACFLAP lines Cisco-format; IDs invented.
+
+## Kubernetes (founder turn 2: 30 tickets)
+- containerd upgrade error `invalid plugin key URI "cri" expect io.containerd.x.vx` (fairly sure).
+- ingress-nginx log lines from memory; file:line prefixes (store.go:432, controller.go:1387) invented.
+- HPA "missing request for cpu in container X of Pod Y" quoting may differ.
+- Eviction messages follow kubelet format; numbers invented.
+- "cri plugin not initialized" caused by calico-node DaemonSet nodeSelector (plausible but uncommon).
+- ndots ticket timings simplified (1.4 s NXDOMAIN from a slow corporate search domain).

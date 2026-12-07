@@ -1,0 +1,563 @@
+{
+ "pack": "helpdesk",
+ "new_diagnoses": {},
+ "cases": [
+  {
+   "dx": "disk_full",
+   "subj": "Scanner station says it can't save scans",
+   "body": "The PC we use for scanning patient letters stopped saving them this morning. The scanner whirs, then an error pops up. We scan maybe 300 pages a day on it.",
+   "c": {
+    "error": "ScanStation: \"Unable to save C:\\ScanStation\\Archive\\2026-12\\scan_0412.pdf. There is not enough space on the disk.\"",
+    "res": "C: 238 GB SSD, 312 MB free. C:\\ScanStation\\Archive = 214 GB (about 410,000 PDFs going back to 2022). CPU 3%, RAM 40%.",
+    "logs": "srv 2013: The C: disk is at or near capacity. You may need to delete some files.",
+    "ping": "Document server DOC01 replies. Nightly upload task to DOC01 last succeeded in March 2022 (task disabled after a password change).",
+    "remote": "Scanner shows Ready, USB connection fine, test page scans to preview."
+   },
+   "key": [
+    "res",
+    "error"
+   ],
+   "why": "Scans are supposed to be uploaded to the document server and removed locally, but that task stopped years ago, so four years of PDFs filled the SSD. Move the archive to DOC01 and fix the upload job.",
+   "lesson": "When a 'save' fails, check free space first. Then ask why data piles up locally: a broken clean-up or upload job is often the real cause of a full disk.",
+   "topics": [
+    "Windows",
+    "Storage"
+   ],
+   "near": {
+    "bad_cable": "The scanner works and previews fine. It's the save step that fails."
+   },
+   "from": "Front office, Clinic"
+  },
+  {
+   "dx": "faulty_ram",
+   "subj": "HV03 rebooted itself overnight, VMs restarted on other hosts",
+   "body": "Cluster failover kicked in at 02:14. HV03 is back up and looks fine now. This is the second unplanned restart this month. Everything else in the cluster is stable.",
+   "c": {
+    "logs": "HV03 System: BugCheck 1001: The bugcheck was: 0x00000124 (WHEA_UNCORRECTABLE_ERROR). WHEA-Logger: A fatal hardware error has occurred. Component: Memory.",
+    "svc": "iDRAC System Event Log HV03:\nMEM0701: Correctable memory error rate exceeded for DIMM_B2.\nMEM0001: Multi-bit memory errors detected on a memory device at location(s) DIMM_B2.",
+    "chg": "Monthly Windows patches installed on all four cluster hosts last Tuesday. Only HV03 has restarted.",
+    "res": "RAID virtual disk Optimal, all physical disks Online. CPU and RAM usage normal.",
+    "others": "\"HV01, HV02, HV04 have the same patches and have been fine.\""
+   },
+   "key": [
+    "svc",
+    "logs"
+   ],
+   "why": "DIMM_B2 in HV03 was logging growing numbers of correctable errors, and then an uncorrectable multi-bit error crashed the host (0x124 WHEA). Replace the DIMM. ECC hides single-bit errors, but a rising error rate means the module is failing.",
+   "lesson": "Stop code 0x124 (WHEA) is hardware reporting a fatal error. Check the server's management log (iDRAC/iLO): a DIMM with rising correctable errors is a warning to act on before it crashes the host.",
+   "topics": [
+    "Servers",
+    "Hardware",
+    "Hyper-V"
+   ],
+   "near": {
+    "pending_reboot": "Every host got the same patches. Only one crashes, and its hardware log names a part."
+   },
+   "from": "Infrastructure on-call"
+  },
+  {
+   "dx": "memory_leak",
+   "subj": "Lobby wallboard goes white every couple of days",
+   "body": "The big screen in reception shows the live visitor and meeting-room dashboard. Every two or three days it turns into a grey sad-face page and stays like that until someone notices.",
+   "c": {
+    "error": "\"Aw, Snap! Something went wrong while displaying this webpage. Error code: Out of Memory\"",
+    "remote": "After a restart, Chrome Task Manager (Shift+Esc) shows the dashboard tab at 420 MB. Checked again 6 h later: 2.1 GB. Next morning: 4.6 GB. Each 30-second refresh adds rows to a chart that never drops old points.",
+    "res": "Kiosk PC: 8 GB RAM. Only Chrome running. Disk 30% used.",
+    "ping": "Dashboard server replies. Network stable; no drops in the switch log.",
+    "chg": "Dashboard page updated by the web team in October to add a 'live occupancy' chart."
+   },
+   "key": [
+    "remote",
+    "error"
+   ],
+   "why": "The October dashboard update keeps adding chart data every refresh and never discards it, so the tab's memory grows until Chrome kills it with 'Out of Memory'. The web team needs to cap the chart's history; a scheduled reload is a stopgap.",
+   "lesson": "'Out of Memory' after days of uptime, with memory rising in steps, is a leak. Measure the process (or tab) at intervals: steady growth that never drops is the signature.",
+   "topics": [
+    "Web",
+    "Kiosk",
+    "Performance"
+   ],
+   "near": {
+    "bad_cable": "The network is stable. Watch what the tab's memory does over hours."
+   },
+   "from": "Ahmed, Facilities"
+  },
+  {
+   "dx": "startup_apps",
+   "subj": "Laptop fan screams for ten minutes every morning",
+   "body": "When I open my laptop in the morning and sign in, the fan goes crazy and Teams calls stutter for the first 10 minutes or so. After that it's quiet. Is it a virus?",
+   "c": {
+    "remote": "Task Manager right after sign-in: Dropbox, Google Drive, Box Drive and OneDrive all starting and scanning, plus Zoom, Slack, WebEx and two printer 'status monitors'. Startup apps: 15 enabled, 6 marked High impact.",
+    "res": "15 minutes after sign-in: CPU 6%, disk 2%, fan quiet. 16 GB RAM, SSD 55% free.",
+    "logs": "Defender: last full scan Sunday 03:00, no threats. Diagnostics-Performance 100: Boot Duration 164,000 ms.",
+    "change": "\"Customers send files through different services so I've installed all of them.\"",
+    "others": "\"Nobody else on the team complains.\""
+   },
+   "key": [
+    "remote",
+    "res"
+   ],
+   "why": "Four cloud sync clients plus several chat and helper apps all start and re-check their folders at sign-in. That burst of CPU and disk work settles after a few minutes. Remove what isn't needed and set the rest to not launch at startup.",
+   "lesson": "Heavy load only in the first minutes after sign-in, then an idle machine, points at startup apps. Malware usually keeps the CPU busy all the time.",
+   "topics": [
+    "Windows",
+    "Performance"
+   ],
+   "near": {
+    "cryptominer": "The CPU goes idle after the first few minutes and Defender is clean. A miner wouldn't stop."
+   },
+   "from": "Dev, Sales"
+  },
+  {
+   "dx": "dc_unreachable",
+   "subj": "Nobody can get to the shared folders, new laptop won't sign in",
+   "body": "This morning people who were already signed in can't open the shared folders. Martin's laptop just came back from repair and says it can't find anything to sign in with. The internet works.",
+   "c": {
+    "svc": "HV01 (the only host): VMs DC01 and DC02 in state 'Paused-Critical'. FILES01 running.",
+    "res": "HV01 D: (VM storage) 0 bytes free. DC01.avhdx checkpoint file grew to 190 GB since a backup job left a checkpoint behind 3 weeks ago.",
+    "logs": "Workstations: NETLOGON 5719: This computer was not able to set up a secure session with a domain controller in domain HOLLIS due to the following: There are currently no logon servers available to service the logon request.",
+    "ad": "Can't open AD Users and Computers: \"The specified domain either does not exist or could not be contacted.\"",
+    "ping": "Router and 8.8.8.8 reply. 10.0.0.10 (DC01) and 10.0.0.11 (DC02) time out."
+   },
+   "key": [
+    "svc",
+    "logs",
+    "ping"
+   ],
+   "why": "The host's VM storage filled up because of a leftover checkpoint, and Hyper-V paused both domain controllers. With no DC answering, shares can't authenticate and a laptop with nothing cached can't sign in. Free space on HV01 (merge the checkpoint) and resume the DCs.",
+   "lesson": "If every client logs 5719 'no logon servers', check the DCs themselves before the clients. Two DCs on one host on one disk share every single point of failure.",
+   "topics": [
+    "Active Directory",
+    "Hyper-V"
+   ],
+   "near": {
+    "trust_broken": "Every machine has the same problem at once. Can anyone reach a DC at all?"
+   },
+   "from": "Office manager, Hollis & Ward (12 users)"
+  },
+  {
+   "dx": "mfa_old_phone",
+   "subj": "Sign-in says it's calling me, my desk phone never rings",
+   "body": "When I sign in from my laptop off-site it says 'We're calling your phone'. Nothing rings. We moved to the new building last month and I've had a new desk number since then.",
+   "c": {
+    "ad": "Authentication methods: Office phone +44 20 7946 0331 (registered 2022). No other methods.",
+    "remote": "Her new desk phone is +44 20 7946 0512. Old number 0331 was reassigned to a meeting room on another floor.",
+    "logs": "Entra sign-in log: Failure 500121 'Authentication failed during strong authentication request.' Method: Phone call (office). Result: call not answered.",
+    "chg": "CHG-4310: Office move, all desk extensions renumbered. Directory telephone numbers updated from the new PBX.",
+    "clock": "Laptop time correct."
+   },
+   "key": [
+    "ad",
+    "remote"
+   ],
+   "why": "Her only second factor is an office-phone call to the old desk number, which now rings in an empty meeting room. Updating the directory phone list did not change the registered MFA method. Verify her identity, then register the new number (or better, the Authenticator app).",
+   "lesson": "MFA methods don't follow directory or HR changes. After an office move or new phone, check what number or device each person has registered.",
+   "topics": [
+    "Entra ID",
+    "MFA"
+   ],
+   "near": {
+    "conditional_access": "The sign-in reaches the MFA step and a call is placed. Where is it going?"
+   },
+   "from": "Simone, Procurement"
+  },
+  {
+   "dx": "stale_creds",
+   "subj": "Nightly payment export to the bank didn't run",
+   "body": "The bank says they didn't get our payment file last night or the night before. The export job on FINAPP01 has worked for two years. Nobody has touched it.",
+   "c": {
+    "logs": "Task Scheduler on FINAPP01: task 'BankExport' Last Run Result: The user name or password is incorrect. (0x8007052E). Run as: CORP\\svc-bankexport.",
+    "ad": "svc-bankexport: enabled, not locked. Password last set Friday 18:00 (rotated by the new privileged access tool). badPwdCount 2, source FINAPP01.",
+    "chg": "CHG-4377 (Fri): Service account passwords rotated automatically for the first time.",
+    "svc": "FINAPP01 healthy. Export script runs fine when started by hand by an admin.",
+    "ping": "SFTP endpoint at the bank reachable from FINAPP01."
+   },
+   "key": [
+    "logs",
+    "ad",
+    "chg"
+   ],
+   "why": "The scheduled task still holds the service account's old password. After Friday's automatic rotation it can't log on, so the export never starts. Update the task's credentials (or switch to a gMSA so it rotates safely).",
+   "lesson": "Password rotation breaks anything that stored the old password: scheduled tasks, services, mapped drives, scripts. 0x8007052E in Task Scheduler means a logon failure.",
+   "topics": [
+    "Windows Server",
+    "Service accounts"
+   ],
+   "near": {
+    "cron_tz": "The task did fire on time. It failed to log on."
+   },
+   "from": "Treasury team"
+  },
+  {
+   "dx": "stale_creds",
+   "subj": "Office Wi-Fi refuses my laptop since Monday",
+   "body": "The corporate Wi-Fi just keeps saying 'Can't connect to this network'. I'm on guest at the moment, which is slow and I can't reach the shared folders. Monday I had to change my password.",
+   "c": {
+    "logs": "NPS01 Security 6273: Network Policy Server denied access to a user. Account Name: CORP\\fhussein. Reason Code: 16. Reason: Authentication failed due to a user credentials mismatch. Either the user name provided does not map to an existing user account or the password was incorrect.",
+    "remote": "Laptop Wi-Fi profile 'CORP-WIFI' uses PEAP with user name and password stored for this network, not Windows sign-in credentials. Stored entry dates from her setup in 2024.",
+    "ad": "Account enabled. Password changed Monday 09:12. badPwdCount 4 (source NPS01). Not locked yet.",
+    "ipcfg": "Connected to GUEST-WIFI, 192.168.200.47, guest DNS.",
+    "others": "\"Everyone else is on the normal Wi-Fi.\""
+   },
+   "key": [
+    "logs",
+    "remote"
+   ],
+   "why": "The Wi-Fi profile has her old password stored separately from her Windows sign-in, so 802.1X sends the old one and NPS rejects it. Forget the network and reconnect with the new password (or switch the profile to use Windows credentials or certificates) before it locks her out.",
+   "lesson": "NPS event 6273 with reason 16 means a wrong user name or password at the RADIUS server. A Wi-Fi profile can hold its own copy of an old password.",
+   "topics": [
+    "Wi-Fi",
+    "802.1X",
+    "Active Directory"
+   ],
+   "near": {
+    "wifi_guest": "Being on guest is the workaround, not the cause. Why does the corporate network reject her?"
+   },
+   "from": "Fatima, Marketing"
+  },
+  {
+   "dx": "blocklisted",
+   "subj": "Clients on Outlook and Hotmail aren't getting anything from us",
+   "body": "Since we switched internet provider on Friday, emails to anyone with an Outlook.com or Hotmail address bounce. Gmail clients seem OK. We send from our own server in the office.",
+   "c": {
+    "error": "NDR: 550 5.7.1 Unfortunately, messages from [198.51.100.77] weren't sent. Please contact your Internet service provider since part of their network is on our block list (S3150).",
+    "chg": "CHG-4362 (Fri): New ISP circuit, new static public IP 198.51.100.77. Mail server NAT moved to it. PTR record still the ISP default (host-77.dyn.isp.example).",
+    "dns": "SPF updated to ip4:198.51.100.77, pass. DKIM signing on. MX unchanged.",
+    "logs": "Mail server: no unusual outbound volume, no unknown senders, queue normal apart from deferred messages to Microsoft consumer domains.",
+    "others": "\"Gmail and most business clients receive us fine.\""
+   },
+   "key": [
+    "error",
+    "chg"
+   ],
+   "why": "The new public IP sits in a range the receiving provider treats as untrusted, so it rejects mail from it before looking at content. The PTR still says 'dyn', which looks like a consumer address. Set a proper PTR with the ISP and file a delisting request (or relay through a smart host).",
+   "lesson": "A bounce that names your IP and 'block list' is about reputation, not your mail. A new IP has no reputation and may sit in a listed range: check blocklists and PTR whenever the sending IP changes.",
+   "topics": [
+    "Email",
+    "DNS",
+    "ISP"
+   ],
+   "near": {
+    "spf_fail": "SPF passes with the new IP. The bounce talks about the IP's network, not your domain."
+   },
+   "from": "Paul, Managing Director"
+  },
+  {
+   "dx": "outlook_addin",
+   "subj": "Outlook takes almost a minute to open now",
+   "body": "Every morning Outlook sits on the 'Loading profile' and splash screen for ages. Once it's open it's mostly OK. The new CRM integration came in last week, not sure if related.",
+   "c": {
+    "remote": "File > Info > Slow and Disabled COM Add-ins: 'CRMConnect for Outlook: This add-in caused Outlook to start slowly (38.42 seconds).' Started with outlook.exe /safe: open in 6 seconds.",
+    "chg": "CHG-4355: CRMConnect add-in v2 deployed to Sales. On load it downloads the full contact list from the CRM server.",
+    "res": "OST 3.1 GB. RAM 52%, CPU normal. SSD healthy.",
+    "ping": "CRM server crm01 replies in 2 ms. Exchange Online reachable.",
+    "others": "\"The whole sales team says Outlook is slow to open.\""
+   },
+   "key": [
+    "remote",
+    "chg"
+   ],
+   "why": "The new CRM add-in syncs the whole contact list while Outlook starts, adding about 38 seconds. Outlook itself tells you which add-in is slow, and safe mode opens quickly. Ask the vendor to make the sync lazy or background; disable it until then.",
+   "lesson": "If Outlook starts slowly, check File > Info > Slow and Disabled COM Add-ins and compare with /safe. Add-in load times are measured for you.",
+   "topics": [
+    "Outlook",
+    "Microsoft 365"
+   ],
+   "near": {
+    "ost_corrupt": "The OST is fine and safe mode starts fast with the same cache."
+   },
+   "from": "Grant, Account Manager"
+  },
+  {
+   "dx": "spf_fail",
+   "subj": "Our quotes started landing in clients' junk folders",
+   "body": "Since last week several clients find our quote emails in junk. Same template we've always used. Marketing set up something new around the same time, if that helps.",
+   "c": {
+    "dns": "TXT example.com: \"v=spf1 include:spf.protection.outlook.com include:_spf.crmmail.example include:mailgun.example include:sendgrid.example include:servers.mcsv.example include:_spf.survey.example include:spf.helpdesk.example include:_spf.webinar.example ip4:203.0.113.10 -all\". Expands to 13 DNS lookups.",
+    "error": "Recipient header: Authentication-Results: spf=permerror (sender IP is 52.x... ) smtp.mailfrom=example.com; dkim=none; dmarc=fail action=quarantine header.from=example.com",
+    "chg": "CHG-4347 (marketing): Added include for new webinar platform to SPF record.",
+    "res": "Sales mailboxes well within quota.",
+    "others": "\"Internal colleagues get them fine.\""
+   },
+   "key": [
+    "dns",
+    "error"
+   ],
+   "why": "Adding one more include pushed the SPF record over the limit of 10 DNS lookups, so SPF evaluation now returns permerror for all mail. With no DKIM, DMARC fails and quarantines. Remove unused includes or flatten the record, and turn on DKIM.",
+   "lesson": "SPF allows at most 10 DNS-querying mechanisms (include, a, mx, redirect...). Over that, the result is permerror, which counts as a fail for DMARC.",
+   "topics": [
+    "Email",
+    "DNS",
+    "SPF/DMARC"
+   ],
+   "near": {
+    "spam_content": "The template hasn't changed. The header shows an authentication error, not a content score."
+   },
+   "from": "Elif, Sales Ops"
+  },
+  {
+   "dx": "firewall_rule",
+   "subj": "New wiki loads on the server but nobody else can open it",
+   "body": "Our new wiki on wiki01 is installed and the setup page said success. When I SSH in and curl localhost I get the page. From any PC the browser just spins and times out.",
+   "c": {
+    "svc": "wiki01: nginx active (running), ss -tlnp shows LISTEN 0.0.0.0:443 and 0.0.0.0:80.",
+    "remote": "wiki01 $ sudo firewall-cmd --list-all\npublic (active)\n  interfaces: ens192\n  services: cockpit dhcpv6-client ssh\n  ports:\n",
+    "ping": "wiki01 10.30.2.40 replies. SSH works from the same PCs.",
+    "dns": "wiki.corp.example -> 10.30.2.40. Correct.",
+    "ipcfg": "Client PCs fine, same subnet as other servers they use daily."
+   },
+   "key": [
+    "remote",
+    "svc"
+   ],
+   "why": "The server's firewalld zone only allows SSH, cockpit and DHCPv6, so HTTP and HTTPS from other machines are dropped. curl to localhost doesn't go through that filter. Add the http/https services permanently and reload.",
+   "lesson": "On a fresh Linux server, the host firewall usually allows only SSH. If a service answers on localhost but times out remotely, check firewall-cmd --list-all (or nft list ruleset).",
+   "topics": [
+    "Linux",
+    "Networking"
+   ],
+   "near": {
+    "cert_expired": "There's no certificate error, the connection never completes. What sits between the client and nginx?"
+   },
+   "from": "Raj, Knowledge Manager"
+  },
+  {
+   "dx": "proxy",
+   "subj": "Defender definitions 9 days old on a batch of laptops",
+   "body": "Compliance dashboard shows about 30 laptops with out-of-date antivirus definitions and no Windows updates for a week. The users say their web browsing is fine.",
+   "c": {
+    "remote": "On an affected laptop:\nnetsh winhttp show proxy\nCurrent WinHTTP proxy settings:\n    Proxy Server(s) :  oldproxy.corp.example:8080\n    Bypass List     :  <local>",
+    "logs": "Windows Update: download failed 0x80072EE7. Defender: Security intelligence update failed, error 0x80072ee7.",
+    "dns": "oldproxy.corp.example: Non-existent domain (record removed when the old proxy was retired).",
+    "chg": "CHG-4320: Old proxy retired. Browser settings moved to the new PAC file via GPO. All affected laptops were imaged from the 2023 build, which ran 'netsh winhttp set proxy' in a setup script.",
+    "others": "\"Laptops from the 2025 build are fine.\""
+   },
+   "key": [
+    "remote",
+    "logs"
+   ],
+   "why": "System services (Windows Update, Defender) use the WinHTTP proxy setting, not the browser's. Laptops from the old image still have WinHTTP pointed at a proxy that no longer exists, so name resolution fails (0x80072EE7). Reset WinHTTP proxy (netsh winhttp reset proxy) or set it properly via policy.",
+   "lesson": "Windows has two proxy settings: WinINET (browsers, user) and WinHTTP (system services). If browsers work but updates fail, run 'netsh winhttp show proxy'.",
+   "topics": [
+    "Proxy",
+    "Windows Update",
+    "Endpoint security"
+   ],
+   "near": {
+    "pending_reboot": "Updates fail to download, not to install. Look at how the system service reaches the internet."
+   },
+   "from": "Security Operations"
+  },
+  {
+   "dx": "proxy",
+   "subj": "No websites at the client's office, but my phone works on the same Wi-Fi",
+   "body": "I'm on site at a customer today using their visitor Wi-Fi. My phone browses fine on it. On my work laptop every site says the connection failed. I can't even get to their login page for the Wi-Fi... wait, actually that worked.",
+   "c": {
+    "error": "Edge: \"Hmm... can't reach this page. ERR_PROXY_CONNECTION_FAILED\"",
+    "remote": "Settings > Network > Proxy: 'Use a proxy server' ON, 10.1.1.20:8080, set by policy (greyed out). Automatic detection off.",
+    "ipcfg": "192.168.88.143 from the client's DHCP, gateway 192.168.88.1, DNS 192.168.88.1. Valid.",
+    "ping": "192.168.88.1 and 8.8.8.8 reply. 10.1.1.20: Request timed out.",
+    "dns": "www.example.com resolves via the client's DNS."
+   },
+   "key": [
+    "remote",
+    "error",
+    "ping"
+   ],
+   "why": "A GPO hard-codes the office proxy (10.1.1.20). Outside the corporate network that address isn't reachable, so every browser request fails, even though the connection and DNS are fine. Use a PAC file that falls back to DIRECT, or connect the VPN first.",
+   "lesson": "ERR_PROXY_CONNECTION_FAILED means the browser couldn't reach its configured proxy. A fixed proxy only works where that proxy is reachable; laptops need PAC/auto-detect or a VPN.",
+   "topics": [
+    "Proxy",
+    "Group Policy"
+   ],
+   "near": {
+    "wifi_guest": "Being on a visitor network is fine here: ping and DNS to the internet work. The browser is sending traffic somewhere else."
+   },
+   "from": "Josh, Consultant"
+  },
+  {
+   "dx": "subnet_overlap",
+   "subj": "New timesheet app works in the office, fails for every remote worker",
+   "body": "We launched the timesheet app on the new server segment this week. Office staff are fine. Most VPN users can't load it at all, a few can. Other internal apps work for everyone.",
+   "c": {
+    "chg": "CHG-4333: New server segment 192.168.1.0/24 created for the timesheet app servers; VPN now pushes a route for 192.168.1.0/24.",
+    "ipcfg": "Typical failing remote user: Wi-Fi 192.168.1.34/24, gateway 192.168.1.1 (consumer router). VPN 10.250.4.81.",
+    "remote": "route print on a failing laptop: 192.168.1.0/24 On-link via Wi-Fi (metric 35) and 192.168.1.0/24 via VPN (metric 257). Lower metric wins: traffic stays on the local LAN.",
+    "others": "\"The ones who can reach it have routers that use 192.168.0.x or 10.0.0.x.\"",
+    "ping": "From a failing laptop: ping 192.168.1.20 gets a reply from a different device (TTL 64, a NAS on the user's network)."
+   },
+   "key": [
+    "chg",
+    "remote",
+    "others"
+   ],
+   "why": "The company picked 192.168.1.0/24 for the new segment, which is the default LAN on huge numbers of consumer routers. For those users the address is local and traffic never enters the tunnel; some even reach a device on their own network. Re-address the segment to an unusual range.",
+   "lesson": "Never use common consumer ranges (192.168.0.x, 192.168.1.x, 10.0.0.x) for anything VPN users must reach. A route that is local on the client wins over the tunnel.",
+   "topics": [
+    "VPN",
+    "IP addressing",
+    "Network design"
+   ],
+   "near": {
+    "split_tunnel": "The route is pushed into the tunnel correctly. The client's local network takes precedence."
+   },
+   "from": "Network team"
+  },
+  {
+   "dx": "printer_driver",
+   "subj": "Shipping labels come out with no barcodes",
+   "body": "Since the PC at the packing bench was swapped, the labels print the address text but the barcode and logo are missing. Couriers are refusing parcels.",
+   "c": {
+    "remote": "Printer 'LabelPrinter-Pack1' (USB): driver 'Generic / Text Only'. Shipping app renders labels as graphics through the Windows driver.",
+    "others": "Pack bench 2 prints fine: driver 'ExampleLabel ZT230 (vendor)'.",
+    "change": "\"IT swapped the PC on Tuesday, we just plugged the printer back in and it worked straight away.\"",
+    "svc": "Printer self-test label prints barcode correctly. Media and ribbon OK.",
+    "logs": "No spooler errors. Jobs complete successfully."
+   },
+   "key": [
+    "remote",
+    "others"
+   ],
+   "why": "Windows installed the 'Generic / Text Only' driver when the printer was plugged into the new PC. That driver only sends plain text, so graphics like barcodes and logos are dropped. Install the label printer's own driver.",
+   "lesson": "If text prints but graphics don't, check the driver. 'Generic / Text Only' is a placeholder that drops everything except text.",
+   "topics": [
+    "Printing",
+    "Windows"
+   ],
+   "near": {
+    "queue_paused": "Jobs are completing. The printer prints what it's sent; the problem is what the PC sends."
+   },
+   "from": "Dispatch, Warehouse"
+  },
+  {
+   "dx": "spooler",
+   "subj": "Can't print anywhere, 'operation could not be completed'",
+   "body": "Since about 10 this morning nobody in the office can print. Some printers show offline, and re-adding them gives an error. We have one server that does printing and files.",
+   "c": {
+    "error": "\"Windows cannot connect to the printer. Operation could not be completed (error 0x000006ba).\"",
+    "svc": "SRV01: Print Spooler service Stopped. Recovery: First failure 'Restart the Service', second and subsequent failures 'Take No Action'.",
+    "logs": "SRV01 System 7031 at 09:41 and 09:58: The Print Spooler service terminated unexpectedly. It has done this 2 time(s).",
+    "ping": "All printers and SRV01 reply. File shares on SRV01 work.",
+    "chg": "No print driver or printer changes this month."
+   },
+   "key": [
+    "svc",
+    "error"
+   ],
+   "why": "The spooler on SRV01 crashed twice. Recovery only restarts it once, so it stayed stopped, and clients get 0x6BA (RPC server unavailable) because nothing is answering for printing. Start it, clear any stuck jobs, and find out why it crashed.",
+   "lesson": "0x000006BA when connecting to a shared printer means the print server's spooler (an RPC service) isn't answering. Check the service before touching clients.",
+   "topics": [
+    "Printing",
+    "Windows Server"
+   ],
+   "near": {
+    "printer_ip": "The printers all reply. The server that manages the queues isn't answering print requests."
+   },
+   "from": "Lucy, Office Manager"
+  },
+  {
+   "dx": "ransomware",
+   "subj": "Accounts software says the company file is damaged",
+   "body": "Our accounts package won't open the company file this morning, says it's damaged or not a valid file. Our bookkeeper connects to the office server from outside. All the other files on the server look weird too.",
+   "c": {
+    "logs": {
+     "table": {
+      "columns": [
+       "Time",
+       "Event",
+       "Detail"
+      ],
+      "rows": [
+       [
+        "Sat 23:02-Sun 02:40",
+        "4625 x 18,430",
+        "An account failed to log on. Logon Type 10. Source 203.0.113.55. Accounts: administrator, admin, scanner, user1..."
+       ],
+       [
+        "Sun 02:41",
+        "4624",
+        "An account was successfully logged on. Logon Type 10. Account: administrator. Source 203.0.113.55"
+       ],
+       [
+        "Sun 02:55",
+        "4688",
+        "New process: vssadmin.exe delete shadows /all /quiet"
+       ]
+      ]
+     },
+     "note": "SRV01 Security log."
+    },
+    "remote": "D:\\Accounts\\Company.qbw renamed Company.qbw.hdx. Every folder contains !!READ_ME!!.txt. Desktop wallpaper changed.",
+    "chg": "Router config: port forward TCP 3389 -> SRV01 added by a support vendor last year 'for the bookkeeper'.",
+    "res": "SRV01 disks healthy, 60% used."
+   },
+   "key": [
+    "logs",
+    "remote"
+   ],
+   "why": "RDP was exposed directly to the internet. An attacker guessed the administrator password overnight, deleted shadow copies and ran ransomware on the server. Disconnect it, remove the port forward, reset credentials, restore from offline backup, and give the bookkeeper a VPN.",
+   "lesson": "RDP open to the internet gets brute-forced. Thousands of 4625 type 10 logons followed by a 4624 means someone got in. Shadow copy deletion is a classic step before encryption.",
+   "topics": [
+    "Security",
+    "RDP",
+    "Incident response"
+   ],
+   "near": {
+    "phish": "Nobody clicked anything: look at how the attacker logged on to the server."
+   },
+   "from": "Karen, Office Manager (small office)"
+  },
+  {
+   "dx": "inode",
+   "subj": "build-agent-03: npm install failing with ENOSPC",
+   "body": "Jobs on build-agent-03 fail at the npm install step. Other agents fine. Disk usage graph for agent-03 shows 31%.",
+   "c": {
+    "error": "npm ERR! code ENOSPC\nnpm ERR! syscall open\nnpm ERR! errno -28\nnpm ERR! nospc ENOSPC: no space left on device, open '/srv/ci/ws/web-portal_1187/node_modules/.staging/...'",
+    "res": "$ df -h /srv/ci\n/dev/sdb1  200G   62G  138G  31% /srv/ci\n$ df -i /srv/ci\n/dev/sdb1  13107200 13107200 0 100% /srv/ci",
+    "remote": "/srv/ci/ws holds 1,840 old job workspaces, each with its own node_modules (about 7,000 files each). Workspace clean-up plugin disabled since the CI upgrade.",
+    "svc": "Agent online, CPU and RAM normal."
+   },
+   "key": [
+    "res",
+    "error"
+   ],
+   "why": "Old build workspaces, each with tens of thousands of small node_modules files, have used every inode on the volume. New files can't be created even though 138 GB is free. Delete old workspaces and re-enable workspace clean-up.",
+   "lesson": "ENOSPC with plenty of free space in df -h: check df -i. node_modules, caches and session folders are classic inode eaters.",
+   "topics": [
+    "Linux",
+    "CI/CD"
+   ],
+   "near": {
+    "runaway_log": "No big log file here, and bytes are fine. What else does each new file need?"
+   },
+   "from": "CI/CD alert bot"
+  },
+  {
+   "dx": "ssh_hostkey",
+   "subj": "PuTTY big red security warning on the new core switch",
+   "body": "We swapped the old core switch for the new one at the weekend, same IP and same config. Now when I connect with PuTTY I get a scary 'potential security breach' box. Is someone in the middle?",
+   "c": {
+    "error": "PuTTY Security Alert: \"WARNING - POTENTIAL SECURITY BREACH! The server's host key does not match the one PuTTY has cached in the registry. This means that either the server administrator has changed the host key, or you have actually connected to another computer pretending to be the server.\"",
+    "chg": "CHG-4351 (Sat): CORE-SW1 hardware replaced; config restored from backup. Switch generated its own SSH keys on first boot.",
+    "remote": "Console cable to CORE-SW1: 'show ip ssh' / key fingerprint matches the one PuTTY now shows.",
+    "ping": "10.0.0.2 replies; ARP entry shows the new switch's MAC (matches the label on the chassis).",
+    "logs": "No other admins report warnings for other devices."
+   },
+   "key": [
+    "error",
+    "chg",
+    "remote"
+   ],
+   "why": "Restoring the config doesn't restore the SSH private key, so the new switch has its own keys and PuTTY's cached key no longer matches. The fingerprint checked over the console cable matches, so it's safe to accept the new key.",
+   "lesson": "Replaced hardware means new SSH keys. Confirm the new fingerprint over a trusted path (console, out-of-band) before accepting it. Never just click through.",
+   "topics": [
+    "SSH",
+    "Network devices"
+   ],
+   "near": {
+    "mitm": "A real attack is possible, but here the fingerprint checked over the console matches. What explains the mismatch?"
+   },
+   "from": "Leon, Network Engineer"
+  }
+ ]
+}

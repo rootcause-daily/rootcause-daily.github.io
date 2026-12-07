@@ -53,7 +53,7 @@
   "title": "Kubernetes",
   "blurb": "You're on call for the cluster. CrashLoopBackOff, Pending pods, empty endpoints, expired certs and the YAML someone 'just tweaked'.",
   "file": "kubernetes.json",
-  "cases": 15
+  "cases": 45
  },
  {
   "id": "cloud",

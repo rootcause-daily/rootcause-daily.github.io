@@ -1,0 +1,397 @@
+{
+ "pack": "kubernetes",
+ "new_diagnoses": {},
+ "cases": [
+  {
+   "dx": "node_disk_pressure",
+   "from": "Monitoring (Alertmanager)",
+   "subj": "Pods on k8s-w05 being killed and rescheduled every few minutes",
+   "body": "Alert: high pod churn on worker k8s-w05. Pods of several unrelated teams end up in status Evicted there and get recreated elsewhere. The other workers look calm.",
+   "c": {
+    "pods": "NAME                       READY   STATUS    RESTARTS   AGE   IP            NODE\ncheckout-6c9f7d8b5-xv2lp   0/1     Evicted   0          14m   <none>        k8s-w05\nmailer-5b8d6f4c7-9qtkz     0/1     Evicted   0          11m   <none>        k8s-w05\ncheckout-6c9f7d8b5-m4rwd   1/1     Running   0          13m   10.244.2.70   k8s-w02",
+    "describe": "Status:  Failed\nReason:  Evicted\nMessage: The node was low on resource: ephemeral-storage. Threshold quantity: 10Gi, available: 6834124Ki. Container checkout was using 48Ki, request is 0, has larger consumption of ephemeral-storage.",
+    "node": "k8s-w05 Conditions: DiskPressure True (KubeletHasDiskPressure: kubelet has disk pressure)\nTaints: node.kubernetes.io/disk-pressure:NoSchedule\n\n# du -sh /var/log/* | sort -h | tail -2\n2.1G  /var/log/journal\n81G   /var/log/heapdumps",
+    "spec": "DaemonSet jvm-agent: hostPath /var/log/heapdumps mounted at /dumps, '-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps'",
+    "top": "k8s-w05 CPU 31%, memory 48%."
+   },
+   "key": [
+    "describe",
+    "node"
+   ],
+   "why": "Heap dumps written through a hostPath mount filled the node's root filesystem. The kubelet reports DiskPressure, taints the node and evicts pods to reclaim space, regardless of which pod caused it. The evicted pods themselves used almost nothing.",
+   "lesson": "'The node was low on resource: ephemeral-storage' plus DiskPressure True = the node's disk is full, not the pod's limit. Find what is filling it (du on /var/lib/containerd, /var/log, hostPath dirs) and keep hostPath writes off the root disk.",
+   "topics": [
+    "Nodes",
+    "Storage"
+   ],
+   "near": {
+    "ephemeral_storage_exceeded": "These pods used kilobytes. Is it the pod's limit or the node's disk that ran out?"
+   }
+  },
+  {
+   "dx": "node_memory_pressure",
+   "from": "Julia, QA lead",
+   "subj": "Test environments randomly disappear at night",
+   "body": "Our per-branch test environments (namespace per PR) sometimes vanish at night and come back somewhere else. The nightly load test runs around the same time on the same nodes, but it has its own namespace.",
+   "c": {
+    "events": "LAST SEEN   TYPE      REASON                      OBJECT              MESSAGE\n02:14       Warning   Evicted                     pod/pr-4412-web-0   The node was low on resource: memory. Threshold quantity: 100Mi, available: 87420Ki. Container web was using 412Mi, request is 0, has larger consumption of memory.\n02:14       Warning   EvictionThresholdMet        node/k8s-w06        Attempting to reclaim memory\n02:13       Normal    NodeHasInsufficientMemory   node/k8s-w06        Node k8s-w06 status is now: NodeHasInsufficientMemory",
+    "node": "k8s-w06 Conditions (02:15): MemoryPressure True\nAllocated resources: memory requests 9Gi (58%), limits 31Gi (200%)",
+    "spec": "PR environments: no resources set (QoS BestEffort).\nloadtest-runner: requests memory 1Gi, limits memory 12Gi (QoS Burstable).",
+    "top": "02:12 snapshot: loadtest-runner-0  6.8Gi\nk8s-w06 memory 97%",
+    "describe": "pr-4412-web-0: Status Failed, Reason Evicted (not OOMKilled)."
+   },
+   "key": [
+    "events",
+    "node"
+   ],
+   "why": "The load-test pod requests 1Gi but bursts to almost 7Gi, so the node runs out of memory and the kubelet hits its eviction threshold. It evicts the pods that exceed their requests the most, starting with BestEffort pods, which are the PR environments that set no requests at all.",
+   "lesson": "Evicted with 'low on resource: memory' = node MemoryPressure. Pods without requests (BestEffort) go first. Set realistic memory requests close to limits for bursty workloads so the scheduler doesn't overcommit the node.",
+   "topics": [
+    "Nodes",
+    "Resources"
+   ],
+   "near": {
+    "oom_killed": "An OOMKill hits one container at its limit. Here the kubelet evicted whole pods because the node ran low."
+   }
+  },
+  {
+   "dx": "pdb_blocks_drain",
+   "from": "Kai, platform engineer",
+   "subj": "Cluster upgrade stuck on the second worker for an hour",
+   "body": "The upgrade automation drained k8s-w01 fine, but k8s-w02 has been 'draining' for an hour and the log just repeats the same retry. Did the eviction API break with the new version?",
+   "c": {
+    "node": "$ kubectl drain k8s-w02 --ignore-daemonsets --delete-emptydir-data\nnode/k8s-w02 cordoned\nevicting pod identity/auth-6f8d7c9b5-k2xpl\nerror when evicting pods/\"auth-6f8d7c9b5-k2xpl\" -n \"identity\" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.\nevicting pod identity/auth-6f8d7c9b5-k2xpl\nerror when evicting pods/\"auth-6f8d7c9b5-k2xpl\" -n \"identity\" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.",
+    "spec": "$ kubectl get pdb -n identity\nNAME   MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE\nauth   2               N/A               0                     140d\n$ kubectl get deploy auth -n identity\nNAME   READY   UP-TO-DATE   AVAILABLE\nauth   2/2     2            2",
+    "pods": "NAME                   READY   STATUS    RESTARTS   AGE   IP            NODE\nauth-6f8d7c9b5-k2xpl   1/1     Running   0          20d   10.244.2.31   k8s-w02\nauth-6f8d7c9b5-r9mzc   1/1     Running   0          20d   10.244.3.15   k8s-w03",
+    "top": "Remaining workers have room for another auth replica.",
+    "change": "\"The identity team scaled auth from 3 to 2 replicas last month to save money.\""
+   },
+   "key": [
+    "node",
+    "spec"
+   ],
+   "why": "The PDB requires at least 2 auth pods available and the deployment only has 2, so ALLOWED DISRUPTIONS is 0. Every eviction would break the budget, so the eviction API refuses it and drain retries forever. Nothing is wrong with the upgrade itself.",
+   "lesson": "Drain loops with 'would violate the pod's disruption budget' → kubectl get pdb and check ALLOWED DISRUPTIONS. minAvailable equal to replicas blocks every voluntary disruption: scale up temporarily, or use maxUnavailable: 1.",
+   "topics": [
+    "Upgrades",
+    "Availability"
+   ],
+   "near": {
+    "node_cordoned": "The node is cordoned on purpose by drain. The question is why the pods won't leave it."
+   }
+  },
+  {
+   "dx": "cni_not_ready",
+   "from": "Ana, platform engineer",
+   "subj": "New batch pool nodes never become Ready",
+   "body": "We added a 'batch' node pool with a new instance type and our usual node image. The three new nodes registered with the cluster but stay NotReady. kubelet is up on them.",
+   "c": {
+    "node": "k8s-b01   NotReady   <none>   25m   v1.30.4\nConditions: Ready False, reason KubeletNotReady: container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized\nLabels: pool=batch\n# ls /etc/cni/net.d/\n(empty)",
+    "pods": "kubectl -n kube-system get ds calico-node\nNAME          DESIRED   CURRENT   READY   NODE SELECTOR\ncalico-node   6         6         6       pool=general",
+    "events": "LAST SEEN   TYPE     REASON           OBJECT         MESSAGE\n24m         Normal   RegisteredNode   node/k8s-b01   Node k8s-b01 event: Registered Node k8s-b01 in Controller",
+    "change": "\"The batch pool gets label pool=batch so batch jobs can target it. Someone added the pool=general selector to the calico DaemonSet in the spring to keep it off the GPU nodes.\"",
+    "top": "k8s-b01: no metrics (no pods running except kube-proxy)."
+   },
+   "key": [
+    "node",
+    "pods"
+   ],
+   "why": "The calico-node DaemonSet only runs on nodes labelled pool=general, so it never started on the batch nodes and no CNI config was written to /etc/cni/net.d. Without a network plugin the kubelet reports NetworkReady=false and keeps the nodes NotReady.",
+   "lesson": "'NetworkPluginNotReady: cni plugin not initialized' → check that the CNI DaemonSet pod is running on that node. CNI DaemonSets should tolerate everything and select every node; restrict them only with great care.",
+   "topics": [
+    "Nodes",
+    "CNI"
+   ],
+   "near": {
+    "container_runtime_down": "The runtime answers; it's specifically the network plugin that's missing. Which pod should provide it?"
+   }
+  },
+  {
+   "dx": "container_runtime_down",
+   "from": "On-call SRE",
+   "subj": "Two workers went NotReady after the patch window",
+   "body": "k8s-w03 and k8s-w04 went NotReady about 04:10 during automatic OS updates. Their pods are stuck Terminating/Unknown. The nodes respond to ping and SSH, and kubelet shows active.",
+   "c": {
+    "node": "k8s-w03 Conditions: Ready False, reason KubeletNotReady: [container runtime is down, PLEG is not healthy: pleg was last seen active 6m10s ago; threshold is 3m0s]\n\n# systemctl status containerd\n× containerd.service - containerd container runtime\n   Active: failed (Result: exit-code) since 04:09:51\n# journalctl -u containerd | tail -1\ncontainerd: failed to load TOML from /etc/containerd/config.toml: invalid plugin key URI \"cri\" expect io.containerd.x.vx",
+    "change": "\"The unattended upgrade pulled a new containerd major version. Our config.toml is from 2022.\"",
+    "pods": "NAME                  READY   STATUS        RESTARTS   AGE   IP            NODE\napi-7d9f6c8b5-2kmzq   1/1     Terminating   0          6d    10.244.3.40   k8s-w03\napi-7d9f6c8b5-g8vxn   1/1     Running       0          4m    10.244.1.55   k8s-w01",
+    "dns": "Nodes reachable; API server reachable from both nodes.",
+    "top": "error: metrics not available for nodes k8s-w03, k8s-w04"
+   },
+   "key": [
+    "node"
+   ],
+   "why": "An OS update installed a newer containerd that rejects the old-format config.toml and exits. kubelet is still running but can't talk to the CRI, so PLEG stalls and the node reports 'container runtime is down' and goes NotReady.",
+   "lesson": "NotReady with 'container runtime is down' or 'PLEG is not healthy' → check containerd (or CRI-O) itself with systemctl and its journal. Pin or hold the runtime package and upgrade it deliberately, with its config.",
+   "topics": [
+    "Nodes",
+    "Container runtime"
+   ],
+   "near": {
+    "kubelet_cert_expired": "kubelet is authenticated and posting status. It reports a problem below itself."
+   }
+  },
+  {
+   "dx": "apiserver_cert_expired",
+   "from": "Pieter, DevOps",
+   "subj": "kubectl says certificate expired, but the apps are all still up",
+   "body": "Since this morning none of us can use kubectl against the on-prem cluster: x509 errors. The websites running on it are fine. The cluster was built with kubeadm last December and has run untouched since.",
+   "c": {
+    "auth": "$ kubectl get nodes\nUnable to connect to the server: x509: certificate has expired or is not yet valid: current time 2026-12-02T08:02:11Z is after 2026-12-01T14:20:05Z",
+    "node": "On control plane cp01:\n# kubeadm certs check-expiration\nCERTIFICATE                EXPIRES                  RESIDUAL TIME\nadmin.conf                 Dec 01, 2026 14:20 UTC   <invalid>\napiserver                  Dec 01, 2026 14:20 UTC   <invalid>\napiserver-kubelet-client   Dec 01, 2026 14:20 UTC   <invalid>\nCERTIFICATE AUTHORITY      EXPIRES                  RESIDUAL TIME\nca                         Nov 29, 2035 14:20 UTC   9y\n# timedatectl → System clock synchronized: yes",
+    "pods": "Workload pods keep running on the workers (no restarts).",
+    "change": "\"We never upgraded it. Everyone was too scared to touch it.\""
+   },
+   "key": [
+    "auth",
+    "node"
+   ],
+   "why": "kubeadm issues control-plane certificates for one year and renews them automatically only during 'kubeadm upgrade'. This cluster was never upgraded, so on 1 December the API server certificate and the admin kubeconfig expired. Running pods keep working, but anything talking to the API server fails. The clock is correct.",
+   "lesson": "kubeadm control-plane certs last 1 year: run 'kubeadm certs check-expiration' regularly, and renew with 'kubeadm certs renew all' (then restart the control-plane static pods) or upgrade at least yearly. 'current time X is after Y' tells you exactly when it expired.",
+   "topics": [
+    "Certificates",
+    "Control plane"
+   ],
+   "near": {
+    "wrong_kube_context": "The kubeconfig points at the right server; the server's certificate is what fails validation."
+   }
+  },
+  {
+   "dx": "wrong_kube_context",
+   "from": "Lena, developer",
+   "subj": "My deployment vanished ten minutes after I applied it",
+   "body": "I applied reports-api, saw it running, went for a coffee, and now 'kubectl get deploy -n reports' says not found. Did the cluster roll back? Is someone deleting my stuff?",
+   "c": {
+    "auth": "$ kubectl config current-context\nadmin@staging-eu\n$ kubectl get deploy reports-api -n reports --context admin@prod-eu\nNAME          READY   UP-TO-DATE   AVAILABLE   AGE\nreports-api   2/2     2            2           14m",
+    "change": "\"While I was away my colleague used my terminal to check something in staging with kubectx.\"",
+    "events": "kubectl get events -n reports (current context): No resources found in reports namespace.",
+    "rollout": "On prod-eu: reports-api revision 1, created 14 minutes ago, no deletions in the audit log.",
+    "node": "All nodes of both clusters Ready."
+   },
+   "key": [
+    "auth"
+   ],
+   "why": "The deployment is still there on prod-eu. The kubeconfig's current context was switched to staging-eu, where the namespace doesn't even have that deployment, so every command now looks at the wrong cluster.",
+   "lesson": "Before panicking about missing objects, run 'kubectl config current-context' (and check the namespace). Show the context in your shell prompt and pass --context explicitly in scripts.",
+   "topics": [
+    "kubectl",
+    "Operations"
+   ],
+   "near": {
+    "apiserver_cert_expired": "kubectl connects without errors. It is just connected to a different place."
+   }
+  },
+  {
+   "dx": "rwo_multiattach",
+   "from": "Noor, observability team",
+   "subj": "Grafana upgrade hangs, new pod stuck creating",
+   "body": "I bumped the Grafana chart version. The new Grafana pod has been ContainerCreating for 20 minutes on a different node, and the old one is still running. We didn't change any storage settings.",
+   "c": {
+    "pods": "NAME                      READY   STATUS              RESTARTS   AGE   IP            NODE\ngrafana-5c7d9f8b6-q2lxm   0/1     ContainerCreating   0          21m   <none>        k8s-w04\ngrafana-6d8b4c7f9-hn7tw   1/1     Running             0          33d   10.244.2.12   k8s-w02",
+    "describe": "Events:\n  Type      Reason               Age                From                      Message\n  ----      ------               ----                ----                      -------\n  Warning   FailedAttachVolume   21m                attachdetach-controller   Multi-Attach error for volume \"pvc-3f9a1c2e-7b44-4c1d-9e0a-5d2b8f6a1c77\" Volume is already used by pod(s) grafana-6d8b4c7f9-hn7tw\n  Warning   FailedMount          2m (x9 over 19m)   kubelet                   Unable to attach or mount volumes: unmounted volumes=[storage], unattached volumes=[storage config]: timed out waiting for the condition",
+    "storage": "NAME      STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS\ngrafana   Bound    pvc-3f9a1c2e-7b44-4c1d-9e0a-5d2b8f6a1c77   10Gi       RWO            standard",
+    "spec": "kind: Deployment, replicas: 1, strategy: RollingUpdate (maxSurge 25%, maxUnavailable 25%)",
+    "node": "k8s-w02 and k8s-w04 Ready, no pressure."
+   },
+   "key": [
+    "describe",
+    "storage",
+    "spec"
+   ],
+   "why": "Grafana's PVC is ReadWriteOnce and the Deployment uses a RollingUpdate. The new pod landed on another node and needs the disk attached there, but the old pod still has it attached on k8s-w02 and won't stop until the new one is ready. Deadlock.",
+   "lesson": "A Deployment with a single RWO volume should use strategy Recreate (or be a StatefulSet), or rolling updates stall with 'Multi-Attach error'. RWO means one node at a time.",
+   "topics": [
+    "Storage",
+    "Deployments"
+   ],
+   "near": {
+    "pvc_no_storageclass": "The PVC is Bound and the disk exists. The problem is where it is attached."
+   }
+  },
+  {
+   "dx": "volume_zone_conflict",
+   "from": "Ivan, database administrator",
+   "subj": "Redis can't be rescheduled after the node pool rebuild",
+   "body": "The platform team rebuilt the worker pool on the new OS image yesterday. Every stateless app came back, but redis-0 has been Pending ever since. There's tons of free capacity.",
+   "c": {
+    "events": "LAST SEEN   TYPE      REASON             OBJECT        MESSAGE\n3m          Warning   FailedScheduling   pod/redis-0   0/4 nodes are available: 4 node(s) had volume node affinity conflict. preemption: 0/4 nodes are available: 4 Preemption is not helpful for scheduling.",
+    "storage": "$ kubectl get pv pvc-81c0... -o yaml | grep -A6 nodeAffinity\n  nodeAffinity:\n    required:\n      nodeSelectorTerms:\n      - matchExpressions:\n        - key: topology.kubernetes.io/zone\n          operator: In\n          values: [eu-west-1b]",
+    "node": "$ kubectl get nodes -L topology.kubernetes.io/zone\nNAME      STATUS   ZONE\nk8s-w11   Ready    eu-west-1a\nk8s-w12   Ready    eu-west-1a\nk8s-w13   Ready    eu-west-1c\nk8s-w14   Ready    eu-west-1c",
+    "top": "Nodes at 15-30% CPU and memory requested.",
+    "change": "\"The new pool template only lists subnets in 1a and 1c. The 1b subnet was running out of IPs.\""
+   },
+   "key": [
+    "events",
+    "storage",
+    "node"
+   ],
+   "why": "Redis's EBS-style volume exists in zone eu-west-1b and can only be attached to nodes in that zone. The rebuilt pool has no nodes in 1b, so every node fails the volume's node affinity, however much capacity it has.",
+   "lesson": "'volume node affinity conflict' = the PV is pinned (usually to a zone) and no schedulable node matches. Keep node capacity in every zone that holds volumes, or migrate the data (snapshot and restore in another zone).",
+   "topics": [
+    "Storage",
+    "Scheduling"
+   ],
+   "near": {
+    "insufficient_resources": "Capacity isn't mentioned in the scheduler's message. Compare zones."
+   }
+  },
+  {
+   "dx": "volume_full",
+   "from": "Monitoring (application alerts)",
+   "subj": "Orders DB refusing writes: 'could not write to file'",
+   "body": "orders-db (Postgres StatefulSet) started rejecting all INSERTs at 13:52. Reads still work. Disk usage on the Kubernetes nodes is green in our dashboards.",
+   "c": {
+    "logs": "2026-12-03 13:52:07 UTC [88] PANIC:  could not write to file \"pg_wal/xlogtemp.88\": No space left on device\n2026-12-03 13:52:08 UTC [1] LOG:  WAL writer process (PID 88) was terminated by signal 6: Aborted",
+    "storage": "$ kubectl exec orders-db-0 -- df -h /var/lib/postgresql/data\nFilesystem  Size  Used Avail Use% Mounted on\n/dev/sdc     20G   20G     0 100% /var/lib/postgresql/data\n\nPVC data-orders-db-0: Bound, 20Gi, StorageClass standard (allowVolumeExpansion: true)",
+    "node": "k8s-w03 root filesystem 41% used; DiskPressure False.",
+    "pods": "NAME          READY   STATUS    RESTARTS     AGE    IP           NODE\norders-db-0   1/1     Running   3 (4m ago)   210d   10.244.3.8   k8s-w03",
+    "change": "\"A replication slot for the old analytics replica was never dropped, so WAL has been piling up for weeks.\""
+   },
+   "key": [
+    "logs",
+    "storage"
+   ],
+   "why": "The database's own persistent volume is 100% full because an abandoned replication slot keeps Postgres from recycling WAL. The node's disk is fine; the PVC is a separate disk that only shows up from inside the pod.",
+   "lesson": "Node dashboards don't show PV usage. Monitor kubelet_volume_stats_used_bytes per PVC. If the StorageClass allows expansion, grow the PVC, then fix what filled it.",
+   "topics": [
+    "Storage",
+    "Databases"
+   ],
+   "near": {
+    "node_disk_pressure": "The node's own disk is at 41%. Which filesystem is full?"
+   }
+  },
+  {
+   "dx": "volume_permissions",
+   "from": "Rosa, developer",
+   "subj": "After switching to the hardened image, the app can't write its cache",
+   "body": "Security asked us to move to the hardened non-root base image. The app now dies at startup trying to write to its data volume. Same PVC, same data as before.",
+   "c": {
+    "prev": "mkdir: cannot create directory '/data/cache': Permission denied\nfatal: cache dir not writable",
+    "spec": "securityContext:\n  runAsUser: 1001\n  runAsNonRoot: true\n  (no fsGroup)\nvolumeMounts: [{name: data, mountPath: /data}]",
+    "storage": "$ kubectl debug -it imgproc-0 --image=busybox --profile=general -- ls -ln /data\ndrwxr-xr-x  2 0  0  4096 Mar  4  2025 thumbnails\n-rw-r--r--  1 0  0   812 Mar  4  2025 index.json\nPVC data-imgproc-0 Bound, RWO, 50Gi, 31% used",
+    "pods": "NAME        READY   STATUS             RESTARTS      AGE   IP            NODE\nimgproc-0   0/1     CrashLoopBackOff   7 (90s ago)   14m   10.244.6.21   k8s-w06",
+    "change": "\"The old image ran as root. The new one runs as uid 1001.\""
+   },
+   "key": [
+    "prev",
+    "spec",
+    "storage"
+   ],
+   "why": "The existing files on the volume belong to root (uid 0) because the old image ran as root. The new image runs as uid 1001 with no fsGroup, so it has no write access to the mount. The volume is bound, mounted and has free space.",
+   "lesson": "Permission denied on a mounted volume after a user change → compare 'ls -ln' ownership with the pod's runAsUser. Set securityContext.fsGroup (and fsGroupChangePolicy) or fix ownership once with an init container.",
+   "topics": [
+    "Storage",
+    "Security"
+   ],
+   "near": {
+    "read_only_rootfs": "The error is 'Permission denied', not 'Read-only file system'. Who owns the files?"
+   }
+  },
+  {
+   "dx": "hpa_no_metrics",
+   "from": "Omar, team lead (web)",
+   "subj": "Autoscaling does nothing on the new cluster",
+   "body": "We migrated the storefront to the new cluster last week with the same HPA we've always used. During today's sale it stayed at 3 pods with CPU through the roof, and the site got slow.",
+   "c": {
+    "top": "$ kubectl get hpa storefront\nNAME         REFERENCE               TARGETS         MINPODS   MAXPODS   REPLICAS\nstorefront   Deployment/storefront   <unknown>/70%   3         20        3\n$ kubectl top pods\nerror: Metrics API not available",
+    "events": "LAST SEEN   TYPE      REASON                    OBJECT                               MESSAGE\n30s         Warning   FailedGetResourceMetric   horizontalpodautoscaler/storefront   failed to get cpu utilization: unable to get metrics for resource cpu: unable to fetch metrics from resource metrics API: the server could not find the requested resource (get pods.metrics.k8s.io)",
+    "spec": "resources: requests: {cpu: 500m, memory: 512Mi}",
+    "pods": "kubectl get deploy -n kube-system | grep metrics → (nothing)",
+    "change": "\"The old cluster was managed and had everything pre-installed. This one we built ourselves.\""
+   },
+   "key": [
+    "top",
+    "events"
+   ],
+   "why": "The new self-built cluster has no metrics-server, so the resource metrics API (metrics.k8s.io) doesn't exist. The HPA can't read CPU usage and shows <unknown>, so it never scales. Requests are set correctly.",
+   "lesson": "HPA TARGETS <unknown> → read its events. 'could not find the requested resource (get pods.metrics.k8s.io)' and 'kubectl top' failing = metrics-server missing or broken. Install it as part of every cluster build.",
+   "topics": [
+    "Autoscaling",
+    "Metrics"
+   ],
+   "near": {
+    "hpa_max_replicas": "It's at 3 of 20 replicas. The HPA isn't capped; it can't see any numbers."
+   }
+  },
+  {
+   "dx": "hpa_no_requests",
+   "from": "Sofia, developer",
+   "subj": "HPA shows <unknown> even though kubectl top works",
+   "body": "Our image-resizer HPA never scales and shows <unknown> for CPU. The platform team says metrics-server is fine and indeed kubectl top shows numbers for my pods. I trimmed the deployment YAML last week to make it shorter.",
+   "c": {
+    "top": "$ kubectl top pods -l app=image-resizer\nNAME                             CPU(cores)   MEMORY(bytes)\nimage-resizer-6b7f9c8d5-2xkql   940m         310Mi\nimage-resizer-6b7f9c8d5-z8wmr   960m         298Mi\n$ kubectl get hpa image-resizer → TARGETS <unknown>/60%",
+    "events": "LAST SEEN   TYPE      REASON                    OBJECT                                  MESSAGE\n15s         Warning   FailedGetResourceMetric   horizontalpodautoscaler/image-resizer   failed to get cpu utilization: missing request for cpu in container image-resizer of Pod image-resizer-6b7f9c8d5-2xkql",
+    "spec": "containers:\n- name: image-resizer\n  image: registry.corp.example/media/image-resizer:2.3.0\n  resources: {}",
+    "rollout": "Revision 9 (last week): removed resources block from the container spec.",
+    "node": "Nodes Ready, no pressure."
+   },
+   "key": [
+    "events",
+    "spec"
+   ],
+   "why": "A CPU utilization target is a percentage of the container's CPU request. The trimmed spec has no requests, so the HPA has nothing to divide by and reports 'missing request for cpu'. metrics-server works, as kubectl top shows.",
+   "lesson": "HPA utilization targets need resource requests on every container in the pod. '<unknown>' with a working 'kubectl top' → check the HPA events for 'missing request'.",
+   "topics": [
+    "Autoscaling",
+    "Resources"
+   ],
+   "near": {
+    "hpa_no_metrics": "kubectl top returns numbers, so the metrics API works. What does the HPA need besides usage?"
+   }
+  },
+  {
+   "dx": "cpu_throttling",
+   "from": "Victor, API performance lead",
+   "subj": "p99 response time of quotes-api tripled but CPU graphs look flat",
+   "body": "quotes-api p99 response time went from 120 ms to 400 ms after we enabled the new pricing rules. Pods never restart, memory is flat, and the node CPU graphs say the nodes are half idle. Is the network slow?",
+   "c": {
+    "top": "NAME                          CPU(cores)   MEMORY(bytes)\nquotes-api-8c5d7b9f6-4hxkz   498m         402Mi\nquotes-api-8c5d7b9f6-v9lmp   497m         395Mi\nPrometheus: rate(container_cpu_cfs_throttled_periods_total[5m]) / rate(container_cpu_cfs_periods_total[5m]) = 0.71",
+    "spec": "resources:\n  requests: {cpu: 250m, memory: 512Mi}\n  limits:   {cpu: 500m, memory: 1Gi}",
+    "dns": "From a debug pod: curl to quotes-api /health in 2 ms; DNS 1 ms.",
+    "pods": "NAME                         READY   STATUS    RESTARTS   AGE   IP            NODE\nquotes-api-8c5d7b9f6-4hxkz   1/1     Running   0          5d    10.244.2.18   k8s-w02\nquotes-api-8c5d7b9f6-v9lmp   1/1     Running   0          5d    10.244.5.7    k8s-w05",
+    "node": "k8s-w02: CPU 46% used, no pressure conditions."
+   },
+   "key": [
+    "top",
+    "spec"
+   ],
+   "why": "The new pricing rules use more CPU, and each pod now sits right at its 500m CPU limit. The kernel's CFS quota pauses the container in 71% of scheduling periods, which adds tens of milliseconds to requests even though the node has idle cores.",
+   "lesson": "CPU limits throttle, they don't kill: usage pinned at the limit plus high cfs_throttled ratio = latency. Raise or remove CPU limits (keep requests realistic), or scale out. Node-level CPU graphs hide this.",
+   "topics": [
+    "Resources",
+    "Performance"
+   ],
+   "near": {
+    "oom_killed": "Nothing restarts and memory is flat. Which resource is pinned at its limit?"
+   }
+  },
+  {
+   "dx": "stale_image_tag",
+   "from": "Ben, QA engineer",
+   "subj": "Bug fix shows up on some requests but not others",
+   "body": "Dev says the fix for the rounding bug is deployed. When I refresh the invoice page about one time in three I still get the wrong total. Could there be a proxy in front of it serving old pages?",
+   "c": {
+    "describe": "invoice-7f6b5c8d9-2lqxv (k8s-w01): Image: registry.corp.example/billing/invoice:release-1.4\n  Image ID: registry.corp.example/billing/invoice@sha256:9c41e0...\ninvoice-7f6b5c8d9-8hwtk (k8s-w02): Image: registry.corp.example/billing/invoice:release-1.4\n  Image ID: registry.corp.example/billing/invoice@sha256:9c41e0...\ninvoice-7f6b5c8d9-xr4mz (k8s-w03): Image: registry.corp.example/billing/invoice:release-1.4\n  Image ID: registry.corp.example/billing/invoice@sha256:5ab2f7...",
+    "spec": "image: registry.corp.example/billing/invoice:release-1.4\nimagePullPolicy: IfNotPresent",
+    "change": "\"CI pushes every build of the 1.4 branch to the release-1.4 tag. I ran rollout restart to deploy the fix.\"",
+    "events": "LAST SEEN   TYPE     REASON    OBJECT                        MESSAGE\n38m         Normal   Pulled    pod/invoice-7f6b5c8d9-xr4mz   Container image \"registry.corp.example/billing/invoice:release-1.4\" already present on machine\n38m         Normal   Pulling   pod/invoice-7f6b5c8d9-2lqxv   Pulling image \"registry.corp.example/billing/invoice:release-1.4\"",
+    "ingress": "No caching annotations; ingress-nginx proxies straight to the invoice Service."
+   },
+   "key": [
+    "describe",
+    "events",
+    "spec"
+   ],
+   "why": "The tag release-1.4 is overwritten by every build, and the pull policy is IfNotPresent. The node k8s-w03 already had an older image under that tag, so it reused it ('already present on machine'), while the other nodes pulled the new one. The differing Image IDs prove two builds are live.",
+   "lesson": "Never reuse a tag for different builds with IfNotPresent. Deploy immutable tags (or digests); when versions seem to differ between replicas, compare the Image ID digests in describe pod.",
+   "topics": [
+    "Images",
+    "Deployments"
+   ],
+   "near": {
+    "config_not_reloaded": "All pods were restarted. Compare what image digest each one actually runs."
+   }
+  }
+ ]
+}
