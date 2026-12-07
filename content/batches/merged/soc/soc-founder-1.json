@@ -1,0 +1,1041 @@
+{
+ "pack": "soc",
+ "cases": [
+  {
+   "dx": "authorized_pentest",
+   "from": "SIEM alert",
+   "subj": "[High] Anomalous volume of RC4 service tickets from WS-0471",
+   "body": "Rule: Kerberos service ticket requests with RC4 for more than 20 accounts in 10 minutes. Entity: user pt-ext01, host WS-0471 (10.30.4.71). 38 distinct service accounts requested in 3 minutes.",
+   "c": {
+    "ad": {
+     "table": {
+      "columns": [
+       "Time (UTC)",
+       "Event",
+       "Account",
+       "Service Name",
+       "Ticket Encryption",
+       "Client Address"
+      ],
+      "rows": [
+       [
+        "10:14:02",
+        "4769",
+        "pt-ext01@CORP.EXAMPLE",
+        "svc-sql01",
+        "0x17",
+        "::ffff:10.30.4.71"
+       ],
+       [
+        "10:14:02",
+        "4769",
+        "pt-ext01@CORP.EXAMPLE",
+        "svc-backup",
+        "0x17",
+        "::ffff:10.30.4.71"
+       ],
+       [
+        "10:14:03",
+        "4769",
+        "pt-ext01@CORP.EXAMPLE",
+        "svc-crm",
+        "0x17",
+        "::ffff:10.30.4.71"
+       ],
+       [
+        "10:14:03",
+        "4769",
+        "pt-ext01@CORP.EXAMPLE",
+        "svc-intranet",
+        "0x17",
+        "::ffff:10.30.4.71"
+       ],
+       [
+        "...",
+        "...",
+        "...",
+        "(34 more)",
+        "0x17",
+        "::ffff:10.30.4.71"
+       ]
+      ]
+     },
+     "note": "38 requests in 3 minutes, one per SPN account."
+    },
+    "context": "pt-ext01: external contractor account, department Security, created 2026-11-30, expires 2026-12-12. WS-0471: CMDB 'Penetration test jump box', owner Security Engineering.",
+    "change": "SEC-ENG-114: Internal network penetration test by an external firm, 2026-12-01 to 2026-12-12. Source hosts WS-0471 and WS-0472. Scope includes Kerberos attacks and AD enumeration. Approved by the CISO. SOC informed by chat message (not added to the engagement calendar).",
+    "related": "WS-0471: 'Mass LDAP query' (Medium, 12-02) and 'SMB share enumeration' (Low, 12-03). No alerts from any other host.",
+    "ask": "Security engineering lead: \"Yes, that's our test firm, day 4. They told me this morning they'd request tickets for every SPN today.\""
+   },
+   "key": [
+    "change",
+    "context"
+   ],
+   "why": "The activity really is Kerberoasting, but it comes from the approved test jump box, with the test firm's account, inside the engagement window and scope. The test lead confirms it out-of-band.",
+   "lesson": "Attack-shaped alert? Check the engagement calendar first: in-scope source host, account and time window plus a named approver means an authorized test. Confirm with the test lead out-of-band and make sure engagements reach the SOC's calendar, not a chat thread.",
+   "topics": [
+    "T1558.003 Kerberoasting",
+    "Red team"
+   ],
+   "near": {
+    "kerberoasting": "The technique is Kerberoasting, yes. But who is doing it, from where, and are they allowed to?"
+   }
+  },
+  {
+   "dx": "password_spray",
+   "from": "Identity protection alert",
+   "subj": "Medium: Unfamiliar IP with failed sign-ins against 212 accounts",
+   "body": "Entity: 203.0.113.58. 212 distinct users had failed sign-ins to Microsoft Entra ID in 40 minutes. 2 users show a correct password.",
+   "c": {
+    "signin": {
+     "table": {
+      "columns": [
+       "Time (UTC)",
+       "User",
+       "IP",
+       "Client app",
+       "Result"
+      ],
+      "rows": [
+       [
+        "03:12:04",
+        "a.berg@corp.example",
+        "203.0.113.58",
+        "Exchange ActiveSync",
+        "50126 Invalid username or password"
+       ],
+       [
+        "03:12:15",
+        "a.cole@corp.example",
+        "203.0.113.58",
+        "Exchange ActiveSync",
+        "50126 Invalid username or password"
+       ],
+       [
+        "03:12:27",
+        "a.diaz@corp.example",
+        "203.0.113.58",
+        "Exchange ActiveSync",
+        "50126 Invalid username or password"
+       ],
+       [
+        "03:13:40",
+        "b.hale@corp.example",
+        "203.0.113.58",
+        "Exchange ActiveSync",
+        "50074 Strong authentication is required"
+       ],
+       [
+        "03:52:09",
+        "a.berg@corp.example",
+        "203.0.113.58",
+        "Exchange ActiveSync",
+        "50126 Invalid username or password"
+       ],
+       [
+        "03:58:31",
+        "r.patel@corp.example",
+        "203.0.113.58",
+        "Exchange ActiveSync",
+        "50074 Strong authentication is required"
+       ]
+      ]
+     },
+     "note": "212 users, 1 attempt each per round, 2 rounds 40 minutes apart, ~11 s between attempts. No account got more than 2 attempts."
+    },
+    "ti": "203.0.113.58: VPS hosting provider. 14 community reports of authentication abuse this month.",
+    "context": "Targeted names follow firstname.lastname and match the public 'Our team' web page. 6 targets are disabled leavers' accounts.",
+    "related": "Same pattern from 203.0.113.59 and 203.0.113.61 six days ago, closed as 'internet noise'."
+   },
+   "key": [
+    "signin"
+   ],
+   "why": "One source tried one or two passwords against hundreds of accounts, slowly enough to stay under lockout thresholds. That is password spraying. Two accounts returned 50074, meaning the password was right and only MFA stopped the attacker.",
+   "lesson": "Many accounts x one or two passwords each = spray; one account x many passwords = brute force. Any account where the password was correct (50074, MFA prompted) needs a password reset even though MFA held.",
+   "topics": [
+    "T1110.003 Password Spraying",
+    "Entra ID"
+   ],
+   "near": {
+    "brute_force": "Brute force hammers one account with many passwords. Count the accounts and the attempts per account."
+   }
+  },
+  {
+   "dx": "vpn_travel",
+   "from": "UEBA alert",
+   "subj": "Impossible travel: Rotterdam then Singapore within 47 minutes",
+   "body": "Sign-ins for m.devries@corp.example from Rotterdam (NL) at 06:58 UTC and from Singapore (SG) at 07:45 UTC. Both successful. Severity: Medium.",
+   "c": {
+    "signin": {
+     "table": {
+      "columns": [
+       "Time (UTC)",
+       "IP",
+       "Location",
+       "Device",
+       "Compliant",
+       "MFA",
+       "App"
+      ],
+      "rows": [
+       [
+        "06:58",
+        "192.0.2.44",
+        "Rotterdam, NL",
+        "LT-2210 (Windows)",
+        "Yes",
+        "Previously satisfied",
+        "Outlook"
+       ],
+       [
+        "07:45",
+        "198.51.100.20",
+        "Singapore, SG",
+        "LT-2210 (Windows)",
+        "Yes",
+        "Authenticator push",
+        "Teams"
+       ],
+       [
+        "07:46",
+        "198.51.100.20",
+        "Singapore, SG",
+        "LT-2210 (Windows)",
+        "Yes",
+        "Previously satisfied",
+        "SharePoint"
+       ]
+      ]
+     },
+     "note": "192.0.2.44 is in the named location 'HQ VPN egress'. Same device ID on all rows."
+    },
+    "proxy": "VPN concentrator: user m.devries connected from public IP 198.51.100.20 (SG) 06:51-07:40, then 'peer disconnected'. Reconnected 07:52.",
+    "context": "HR travel record: Marieke de Vries, Sales Director, business trip to Singapore 2026-12-03 to 2026-12-09.",
+    "ask": "\"Yes, I'm in Singapore. The hotel Wi-Fi keeps dropping the VPN.\"",
+    "related": "None for this user."
+   },
+   "key": [
+    "signin",
+    "proxy"
+   ],
+   "why": "The 'Rotterdam' sign-in is the company's own VPN egress while the user was connected from Singapore. When the VPN dropped, she signed in directly from the hotel. Same compliant laptop throughout, and HR confirms the trip.",
+   "lesson": "Before calling impossible travel, map both IPs: is one of them your own VPN, proxy or cloud egress? Same compliant device ID on both sides plus a travel record is the benign pattern.",
+   "topics": [
+    "Impossible travel",
+    "Entra ID"
+   ],
+   "near": {
+    "impossible_travel_real": "Same compliant laptop on both sign-ins, and the 'other' location is your own VPN egress."
+   }
+  },
+  {
+   "dx": "impossible_travel_real",
+   "from": "Sentinel analytics rule",
+   "subj": "Successful sign-in from first-seen country for contractor account",
+   "body": "Entity: t.lindqvist@corp.example (external contractor). First sign-in from BR, via 203.0.113.140, to SharePoint Online. MFA requirement: not applied.",
+   "c": {
+    "signin": {
+     "table": {
+      "columns": [
+       "Time (UTC)",
+       "IP",
+       "Location",
+       "Device / client",
+       "Auth",
+       "Result",
+       "App"
+      ],
+      "rows": [
+       [
+        "08:02",
+        "198.51.100.77",
+        "Oslo, NO",
+        "LT-C-031 (Windows, Edge)",
+        "Single-factor",
+        "Success",
+        "SharePoint Online"
+       ],
+       [
+        "08:39",
+        "203.0.113.140",
+        "Sao Paulo, BR",
+        "Unknown (python-requests/2.31)",
+        "Single-factor",
+        "Success",
+        "SharePoint Online"
+       ],
+       [
+        "08:41",
+        "203.0.113.140",
+        "Sao Paulo, BR",
+        "Unknown (python-requests/2.31)",
+        "Single-factor",
+        "Success",
+        "OneDrive"
+       ]
+      ]
+     },
+     "note": "No device ID on the BR sign-ins. Conditional Access 'Require MFA' not applied: user is in group CA-Exclude-Contractors."
+    },
+    "cloudaudit": {
+     "table": {
+      "columns": [
+       "Time (UTC)",
+       "Operation",
+       "Object",
+       "Client IP"
+      ],
+      "rows": [
+       [
+        "08:41",
+        "FileDownloaded",
+        "/sites/Finance/Shared Documents/Budget2027.xlsx",
+        "203.0.113.140"
+       ],
+       [
+        "08:41",
+        "FileDownloaded",
+        "/sites/Finance/Shared Documents/Payroll-Nov.xlsx",
+        "203.0.113.140"
+       ],
+       [
+        "08:42-08:55",
+        "FileDownloaded",
+        "(410 more files, /sites/Finance)",
+        "203.0.113.140"
+       ]
+      ]
+     }
+    },
+    "context": "Contractor on the finance migration project. Account created 3 weeks ago and excluded from MFA 'until onboarding is finished'. Laptop LT-C-031 is in Oslo.",
+    "ask": "\"I'm in Oslo, I've never been to Brazil. I did use the same password as on a forum I signed up to... is that bad?\"",
+    "ti": "203.0.113.140: residential proxy exit node. No specific reports."
+   },
+   "key": [
+    "signin",
+    "ask"
+   ],
+   "why": "The real user is in Oslo on his managed laptop while a script client with no device ID signs in from Brazil using only his password, then bulk-downloads finance files. The MFA exclusion let a reused password become full account takeover.",
+   "lesson": "A sign-in from a new country on an unknown client while the real user is at home is account takeover. Revoke sessions, reset the password, review what was accessed, and remove 'temporary' MFA exclusions.",
+   "topics": [
+    "T1078 Valid Accounts",
+    "Conditional Access"
+   ],
+   "near": {
+    "vpn_travel": "Check the device: a python client with no device ID, while the user confirms he is still in Oslo."
+   }
+  },
+  {
+   "dx": "mfa_fatigue",
+   "from": "Raj Patel, Logistics",
+   "subj": "Phone buzzed all night with sign-in requests",
+   "body": "From about 1am my Authenticator kept asking me about a login. I hit deny loads of times. In the end I think I tapped yes just so I could sleep. Is that a problem?",
+   "c": {
+    "signin": {
+     "table": {
+      "columns": [
+       "Time (UTC)",
+       "IP",
+       "Location",
+       "Result",
+       "Detail"
+      ],
+      "rows": [
+       [
+        "00:58",
+        "198.51.100.143",
+        "Bucharest, RO",
+        "Failure",
+        "500121 MFA denied; user declined the authentication"
+       ],
+       [
+        "01:03",
+        "198.51.100.143",
+        "Bucharest, RO",
+        "Failure",
+        "500121 MFA denied; user declined the authentication"
+       ],
+       [
+        "01:21",
+        "198.51.100.143",
+        "Bucharest, RO",
+        "Failure",
+        "500121 MFA denied; user declined the authentication"
+       ],
+       [
+        "01:41",
+        "198.51.100.143",
+        "Bucharest, RO",
+        "Failure",
+        "500121 MFA denied; user declined the authentication"
+       ],
+       [
+        "01:47",
+        "198.51.100.143",
+        "Bucharest, RO",
+        "Success",
+        "MFA completed (Authenticator push)"
+       ]
+      ]
+     },
+     "note": "27 attempts with the correct password, 26 push denials, then one approval."
+    },
+    "cloudaudit": "01:52 'User registered security info' (new Authenticator device 'Pixel 7'). 02:05 MailItemsAccessed x 230 from 198.51.100.143.",
+    "ask": "\"No, I was in bed in Leeds. I definitely wasn't logging in.\"",
+    "related": "Password spray alert 3 days ago from another IP included r.patel with result 50074 (correct password, MFA required)."
+   },
+   "key": [
+    "signin",
+    "ask"
+   ],
+   "why": "The attacker already had the password (it showed up correct in a spray days earlier) and repeated push requests until the tired user approved one. Afterwards they registered their own Authenticator to keep access.",
+   "lesson": "Many denied pushes followed by one approval from an IP the user doesn't recognise = MFA fatigue. Enable number matching, revoke sessions, reset the password and remove any MFA method the attacker added.",
+   "topics": [
+    "T1621 MFA Request Generation",
+    "Entra ID"
+   ],
+   "near": {
+    "mfa_method_added": "The new Authenticator device is what they did after getting in. How did they get past MFA in the first place?"
+   }
+  },
+  {
+   "dx": "phish_cred_harvest",
+   "from": "Phish report button",
+   "subj": "User-reported: 'Your payroll document is ready to sign'",
+   "body": "Reporter: e.novak@corp.example. Comment: 'Opened it and typed my password before I noticed the address bar seemed off. Sorry!'",
+   "c": {
+    "email": {
+     "table": {
+      "columns": [
+       "Field",
+       "Value"
+      ],
+      "rows": [
+       [
+        "From",
+        "HR Payroll <payroll@corp-example-hr.example>"
+       ],
+       [
+        "SPF / DKIM / DMARC",
+        "pass / pass / none (for corp-example-hr.example)"
+       ],
+       [
+        "URL",
+        "hxxps://corp-example-hr.example/sign?id=8f2c"
+       ],
+       [
+        "Attachments",
+        "none"
+       ],
+       [
+        "Recipients",
+        "41 internal users, delivered 09:12"
+       ]
+      ]
+     },
+     "note": "Domain registered 2 days ago."
+    },
+    "proxy": {
+     "table": {
+      "columns": [
+       "Time",
+       "User",
+       "Method",
+       "URL",
+       "Category"
+      ],
+      "rows": [
+       [
+        "09:20:11",
+        "e.novak",
+        "GET",
+        "hxxps://corp-example-hr.example/sign?id=8f2c",
+        "Newly registered domain"
+       ],
+       [
+        "09:21:03",
+        "e.novak",
+        "POST",
+        "hxxps://corp-example-hr.example/auth.php",
+        "Newly registered domain"
+       ],
+       [
+        "09:21:04",
+        "e.novak",
+        "GET",
+        "https://www.office.com/",
+        "Business"
+       ]
+      ]
+     }
+    },
+    "signin": {
+     "table": {
+      "columns": [
+       "Time (UTC)",
+       "User",
+       "IP",
+       "Result"
+      ],
+      "rows": [
+       [
+        "09:21",
+        "e.novak",
+        "192.0.2.10 (office)",
+        "Success"
+       ],
+       [
+        "09:47",
+        "e.novak",
+        "203.0.113.9",
+        "50074 Strong authentication is required"
+       ],
+       [
+        "09:48",
+        "e.novak",
+        "203.0.113.9",
+        "500121 MFA denied; user declined the authentication"
+       ]
+      ]
+     }
+    },
+    "edr": "No files downloaded or executed from the browser session. No new processes.",
+    "ask": "\"The page looked just like our login, then it bounced me to the normal Office start page.\""
+   },
+   "key": [
+    "proxy",
+    "signin"
+   ],
+   "why": "The user posted her password to a static fake page on a 2-day-old lookalike domain, which then redirected to the real Office site. 26 minutes later someone tried that password from another IP and was stopped only by MFA.",
+   "lesson": "Credential-harvest phishing steals the password, so expect a login attempt from elsewhere soon. Reset the password, revoke sessions, block the domain and purge the same message from every mailbox it reached.",
+   "topics": [
+    "T1566.002 Spearphishing Link",
+    "Email security"
+   ],
+   "near": {
+    "aitm_phish": "An AiTM kit relays the real login live and steals the session, so the attacker doesn't hit an MFA prompt afterwards. Here they only got the password."
+   }
+  },
+  {
+   "dx": "backup_job",
+   "from": "Network anomaly rule",
+   "subj": "Large outbound transfer from FILES02 to external storage (184 GB)",
+   "body": "FILES02 (10.10.2.12) sent 184 GB over HTTPS to 198.51.100.200 between 01:00 and 04:40. Volume is 40x the host's daily baseline.",
+   "c": {
+    "proxy": {
+     "table": {
+      "columns": [
+       "Time",
+       "Src",
+       "Dest IP",
+       "SNI",
+       "Bytes out"
+      ],
+      "rows": [
+       [
+        "01:00:12",
+        "10.10.2.12",
+        "198.51.100.200",
+        "vault-eu1.vaultbackup.example",
+        "2.1 GB"
+       ],
+       [
+        "01:30:40",
+        "10.10.2.12",
+        "198.51.100.200",
+        "vault-eu1.vaultbackup.example",
+        "26.4 GB"
+       ],
+       [
+        "03:02:18",
+        "10.10.2.12",
+        "198.51.100.200",
+        "vault-eu1.vaultbackup.example",
+        "77.9 GB"
+       ],
+       [
+        "04:40:02",
+        "10.10.2.12",
+        "198.51.100.200",
+        "vault-eu1.vaultbackup.example",
+        "77.6 GB"
+       ]
+      ]
+     }
+    },
+    "edr": "Sending process: C:\\Program Files\\VaultBackup\\vbagent.exe, parent services.exe, signed 'VaultBackup Ltd', installed on 41 servers. Reading D:\\Shares. No archive tools, no new binaries, no interactive logons overnight.",
+    "change": "CHG-8812: Move FILES02 offsite backup from tape to VaultBackup cloud (initial full seed). Window 2026-12-05 01:00-06:00. Approved.",
+    "related": "FILES01 raised the same alert last month during its own initial seed (closed benign).",
+    "context": "FILES02: department file server, owner Infrastructure team. Tenant vault-eu1 is the company's contracted backup account."
+   },
+   "key": [
+    "change",
+    "edr"
+   ],
+   "why": "The bytes were sent by the signed backup agent to the company's own backup tenant, during an approved change to seed the first full cloud backup. A first full copy is naturally many times the daily incremental baseline.",
+   "lesson": "Volume alone doesn't prove exfiltration: identify the process, who owns the destination, and whether a change covers it. Initial backup seeds are a classic false positive; scope an exception to the vendor endpoint and agent.",
+   "topics": [
+    "Data loss prevention",
+    "Tuning"
+   ],
+   "near": {
+    "exfil_cloud_storage": "It is a big upload to cloud storage. But which process sent it, to whose tenant, and was it planned?"
+   }
+  },
+  {
+   "dx": "lsass_dump",
+   "from": "EDR alert",
+   "subj": "Critical: Possible credential theft via protected process access on APP07",
+   "body": "Host APP07 (10.10.5.27), user CORP\\svc-deploy. rundll32.exe opened a handle with read access to a protected system process. Action: detected, not blocked.",
+   "c": {
+    "proc": "explorer.exe (svc-deploy, RDP session from 10.10.9.44)\n └─ cmd.exe\n     └─ rundll32.exe C:\\Windows\\System32\\comsvcs.dll, MiniDump 664 C:\\Windows\\Temp\\wer01.tmp full\n\nPID 664 = lsass.exe",
+    "edr": {
+     "table": {
+      "columns": [
+       "Time",
+       "Event",
+       "Detail"
+      ],
+      "rows": [
+       [
+        "02:13:40",
+        "ProcessAccess",
+        "rundll32.exe -> lsass.exe (PID 664)"
+       ],
+       [
+        "02:13:41",
+        "FileCreate",
+        "C:\\Windows\\Temp\\wer01.tmp (61 MB)"
+       ],
+       [
+        "02:14:55",
+        "FileCreate",
+        "C:\\Windows\\Temp\\wer01.zip (14 MB)"
+       ],
+       [
+        "02:16:10",
+        "SMB write",
+        "\\\\10.10.9.44\\C$\\Users\\Public\\wer01.zip"
+       ],
+       [
+        "02:17:02",
+        "FileDelete",
+        "C:\\Windows\\Temp\\wer01.tmp, wer01.zip"
+       ]
+      ]
+     }
+    },
+    "ad": "4624 Logon Type 10 (RemoteInteractive) for svc-deploy on APP07 from 10.10.9.44 at 02:09. This service account has never logged on interactively before.",
+    "hash": "rundll32.exe and comsvcs.dll: genuine Microsoft-signed system files.",
+    "change": "No change or deployment scheduled for APP07 tonight."
+   },
+   "key": [
+    "proc",
+    "edr"
+   ],
+   "why": "rundll32 called the MiniDump export of comsvcs.dll against the lsass PID, wrote a full memory dump, zipped it, copied it to another host and deleted the evidence. That is LSASS credential dumping using only built-in, signed binaries.",
+   "lesson": "comsvcs.dll MiniDump against the lsass PID is credential dumping, even though every binary is Microsoft-signed. Treat every credential used on that host as stolen: isolate it, reset accounts that logged on there, and investigate the source host.",
+   "topics": [
+    "T1003.001 LSASS Memory",
+    "Windows"
+   ],
+   "near": {
+    "lolbin_proxy": "rundll32 is the tool, yes. But what does it do, and to which process?"
+   }
+  },
+  {
+   "dx": "vuln_scanner",
+   "from": "NDR alert",
+   "subj": "Horizontal sweep from 10.20.0.15 across 1,900 addresses",
+   "body": "Source 10.20.0.15 connected to TCP 22, 80, 135, 443, 445 and 3389 on most of 10.10.0.0/16 and 10.30.0.0/16 between 22:00 and 23:30. Severity: High.",
+   "c": {
+    "context": "CMDB: 10.20.0.15 = SEC-SCAN01, 'Vulnerability management scanner', owner Security Engineering. Managed, EDR healthy.",
+    "change": "Standard change STD-0042: weekly authenticated vulnerability scan, Thursdays 22:00-02:00, source SEC-SCAN01. Today is Thursday.",
+    "related": "Identical alert every Thursday for 6 weeks, all closed 'benign - scanner'. No suppression rule was ever created.",
+    "edr": "SEC-SCAN01: scanner service running. No interactive logons in the last 7 days apart from the scanner's own service account.",
+    "ad": "Many 4624 Logon Type 3 events from SEC-SCAN01 as svc-vulnscan, as expected for authenticated scanning."
+   },
+   "key": [
+    "context",
+    "change"
+   ],
+   "why": "The source is the company's own vulnerability scanner, inside its standing weekly window, with no sign of anyone else using the box. The alert fires every week because nobody tuned it.",
+   "lesson": "Put known scanners in an allowlisted asset group with a time-bounded suppression. But verify the source really is the scanner (CMDB, schedule, no unexpected interactive logons), because 'it's just the scanner' is a great hiding place.",
+   "topics": [
+    "T1046 Network Service Discovery",
+    "Tuning"
+   ]
+  },
+  {
+   "dx": "c2_beaconing",
+   "from": "NDR detection model",
+   "subj": "Periodic outbound web traffic from WS-1188 to a rarely seen domain",
+   "body": "Model score 0.94. WS-1188 (10.30.8.88, user l.moreau) contacted cdn-statsync.example 1,412 times in 24 h. Domain seen on 1 host in the estate.",
+   "c": {
+    "proxy": {
+     "table": {
+      "columns": [
+       "Time",
+       "Src",
+       "Host",
+       "Method",
+       "Bytes out",
+       "Bytes in"
+      ],
+      "rows": [
+       [
+        "02:00:03",
+        "10.30.8.88",
+        "cdn-statsync.example",
+        "POST",
+        "412",
+        "96"
+       ],
+       [
+        "02:01:01",
+        "10.30.8.88",
+        "cdn-statsync.example",
+        "POST",
+        "412",
+        "96"
+       ],
+       [
+        "02:02:05",
+        "10.30.8.88",
+        "cdn-statsync.example",
+        "POST",
+        "412",
+        "96"
+       ],
+       [
+        "02:03:02",
+        "10.30.8.88",
+        "cdn-statsync.example",
+        "POST",
+        "412",
+        "96"
+       ],
+       [
+        "09:41:58",
+        "10.30.8.88",
+        "cdn-statsync.example",
+        "POST",
+        "8,240",
+        "2,310"
+       ]
+      ]
+     },
+     "note": "Interval 60 s +/- 10%, 24/7 including overnight while the user is logged off. Sizes constant except occasional larger exchanges."
+    },
+    "proc": "explorer.exe\n └─ C:\\Users\\l.moreau\\AppData\\Roaming\\StatSync\\statsync.exe (started at logon from HKCU\\...\\Run)",
+    "hash": "statsync.exe: unsigned, SHA256 deadbeefcafef00d0000000000000000000000000000000000000000deadbeef (lab placeholder), prevalence 1 host, first seen 2026-12-01.",
+    "dns": "cdn-statsync.example: registered 9 days ago, A 203.0.113.77, TTL 60.",
+    "ask": "\"StatSync? Never heard of it.\""
+   },
+   "key": [
+    "proxy",
+    "hash"
+   ],
+   "why": "An unsigned binary found on only this host calls home every 60 seconds with slight jitter, day and night, to a 9-day-old domain, with occasional bigger exchanges when tasks are sent. That is command-and-control beaconing.",
+   "lesson": "Beacons are regular, small, 24/7 and to a rare destination; people are bursty and go home. Combine timing with prevalence and binary reputation before calling C2, then isolate and hunt for the same domain fleet-wide.",
+   "topics": [
+    "T1071.001 Web Protocols",
+    "Command and control"
+   ],
+   "near": {
+    "persistence_run_key": "The Run key keeps it alive after reboot, but the alert is about what it does every 60 seconds."
+   }
+  },
+  {
+   "dx": "software_update",
+   "from": "EDR alert",
+   "subj": "Service created by non-standard parent on 63 workstations",
+   "body": "Rule: Service creation (7045) outside the gold image baseline. 63 hosts between 12:02 and 12:30. Service name 'PDFProUpdate'. Severity: Medium.",
+   "c": {
+    "proc": "CcmExec.exe (ConfigMgr agent)\n └─ msiexec.exe /i \"C:\\Windows\\ccmcache\\4f\\PDFPro-12.4.msi\" /qn\n     (service PDFProUpdate -> C:\\Program Files\\PDFPro\\pdfupd.exe)",
+    "hash": "PDFPro-12.4.msi and pdfupd.exe: signed 'PDFPro Software GmbH', valid chain, hashes match the vendor's published release. Now on 63 hosts, first seen today.",
+    "change": "CHG-8840: Deploy PDFPro 12.4 to Finance and Legal via ConfigMgr, 2026-12-04 12:00. CAB approved.",
+    "edr": "pdfupd.exe: HTTPS to updates.pdfpro.example only. No child processes, no credential access, no other persistence.",
+    "context": "All 63 hosts are in the Finance and Legal device collections."
+   },
+   "key": [
+    "change",
+    "hash"
+   ],
+   "why": "The new service was created by an MSI pushed by the ConfigMgr agent, signed by the vendor and covered by an approved deployment to exactly those device collections.",
+   "lesson": "Many hosts changing at once usually means a deployment: check the parent process (management agent), the signature and the change calendar. Attackers rarely push through your ConfigMgr, and if they do, there is no CAB ticket for it.",
+   "topics": [
+    "Software deployment",
+    "Tuning"
+   ],
+   "near": {
+    "trojanized_installer": "A trojanized installer arrives by user download, unsigned or wrongly signed. This one was pushed centrally under an approved change."
+   }
+  },
+  {
+   "dx": "kerberoasting",
+   "from": "SIEM correlation",
+   "subj": "Burst of weakly encrypted service tickets from a finance workstation",
+   "body": "Host WS-2240 (10.30.12.40), user CORP\\k.adeyemi. 31 Kerberos service tickets with encryption type 0x17 in 2 minutes. Normal daily count for this user: 6, all AES.",
+   "c": {
+    "ad": {
+     "table": {
+      "columns": [
+       "Time (UTC)",
+       "Event",
+       "Account",
+       "Service Name",
+       "Ticket Encryption",
+       "Client Address"
+      ],
+      "rows": [
+       [
+        "14:02:10",
+        "4769",
+        "k.adeyemi@CORP.EXAMPLE",
+        "svc-backup",
+        "0x17",
+        "::ffff:10.30.12.40"
+       ],
+       [
+        "14:02:10",
+        "4769",
+        "k.adeyemi@CORP.EXAMPLE",
+        "svc-crm",
+        "0x17",
+        "::ffff:10.30.12.40"
+       ],
+       [
+        "14:02:10",
+        "4769",
+        "k.adeyemi@CORP.EXAMPLE",
+        "svc-print",
+        "0x17",
+        "::ffff:10.30.12.40"
+       ],
+       [
+        "14:02:11",
+        "4769",
+        "k.adeyemi@CORP.EXAMPLE",
+        "svc-sql01",
+        "0x17",
+        "::ffff:10.30.12.40"
+       ],
+       [
+        "...",
+        "...",
+        "...",
+        "(27 more, alphabetical)",
+        "0x17",
+        "::ffff:10.30.12.40"
+       ]
+      ]
+     },
+     "note": "Every account in the domain that has an SPN, about 0.1 s apart."
+    },
+    "proc": "outlook.exe\n └─ powershell.exe -nop -w hidden -ep bypass -File C:\\Users\\k.adeyemi\\AppData\\Local\\Temp\\inv.ps1\n     (script enumerates servicePrincipalName via LDAP and requests a ticket for each)",
+    "context": "k.adeyemi: Accounts Payable clerk, no IT role. svc-sql01 and svc-backup passwords last set in 2019.",
+    "ask": "\"I was doing the month-end spreadsheet. I opened an invoice reminder from a supplier, that's all.\"",
+    "change": "No approved test or audit for this host or user."
+   },
+   "key": [
+    "ad",
+    "proc"
+   ],
+   "why": "A script launched from Outlook on a clerk's PC requested RC4 service tickets for every SPN account in seconds. Those tickets are encrypted with the service accounts' password hashes and can be cracked offline.",
+   "lesson": "Many 4769 requests with encryption 0x17 for different SPNs from one non-admin host = Kerberoasting. Cracking happens offline where you can't see it, so harden the targets: gMSAs or long random passwords, and AES-only service accounts.",
+   "topics": [
+    "T1558.003 Kerberoasting",
+    "Active Directory"
+   ],
+   "near": {
+    "asrep_roasting": "AS-REP roasting shows up as TGT requests (4768) without pre-authentication. These are service ticket requests (4769) for SPN accounts."
+   }
+  },
+  {
+   "dx": "bec",
+   "from": "Annika Ross, Accounts Payable",
+   "subj": "Is this really from our CFO?",
+   "body": "Got an email from Peter (CFO) asking me to urgently transfer EUR 48,600 to a new supplier today and keep it quiet until the deal is announced. He says he's in meetings and can only email. It reads like him but something feels off.",
+   "c": {
+    "email": {
+     "table": {
+      "columns": [
+       "Field",
+       "Value"
+      ],
+      "rows": [
+       [
+        "From",
+        "Peter Lund <p.lund@c0rp.example>"
+       ],
+       [
+        "Reply-To",
+        "p.lund.office@mail.example"
+       ],
+       [
+        "SPF / DKIM / DMARC",
+        "pass / none / none (for c0rp.example)"
+       ],
+       [
+        "Sending IP",
+        "198.51.100.61"
+       ],
+       [
+        "Links / attachments",
+        "none / none"
+       ]
+      ]
+     },
+     "note": "c0rp.example (zero instead of o) was registered 3 days ago. The real domain is corp.example."
+    },
+    "signin": "p.lund: normal sign-ins from the office and his phone. No new inbox rules, no messages sent to Accounts Payable today.",
+    "ask": "Peter Lund, called on his known mobile number: \"I sent nothing like that. Don't send any money.\"",
+    "related": "Two other AP staff got the same message from c0rp.example; one already replied asking for bank details.",
+    "context": "c0rp.example is not a known supplier or partner. CFO's calendar shows him in the office today."
+   },
+   "key": [
+    "email",
+    "ask"
+   ],
+   "why": "A lookalike domain impersonated the CFO with urgency and secrecy, no link or malware. His real mailbox is clean, and a call-back on a known number confirms he never sent it. That is business email compromise by impersonation.",
+   "lesson": "BEC needs no malware: check the real sender domain and Reply-To, not the display name, and verify payment requests through a known phone number. SPF 'pass' only proves the lookalike domain sent its own mail.",
+   "topics": [
+    "T1656 Impersonation",
+    "Email security"
+   ],
+   "near": {
+    "vendor_thread_hijack": "Thread hijacking comes from a real, compromised mailbox. This sender uses a 3-day-old lookalike domain and the CFO's account is clean."
+   }
+  },
+  {
+   "dx": "dns_tunneling",
+   "from": "Resolver analytics",
+   "subj": "Unusual name-resolution volume from SRV-HR02",
+   "body": "SRV-HR02 (10.10.6.20) sent 48,200 lookups in 1 hour for names under one zone, t1.metricsupd.example. Baseline for this server is about 900 per hour.",
+   "c": {
+    "dns": {
+     "table": {
+      "columns": [
+       "Time",
+       "Client",
+       "Query",
+       "Type",
+       "Response"
+      ],
+      "rows": [
+       [
+        "11:02:01.114",
+        "10.10.6.20",
+        "mzxw6ytboi2dmnzwg4zdkmrqgu.0041.t1.metricsupd.example",
+        "TXT",
+        "NOERROR \"ok\""
+       ],
+       [
+        "11:02:01.190",
+        "10.10.6.20",
+        "gezdgnbvgy3tqojqgezdgnbvgy.0042.t1.metricsupd.example",
+        "TXT",
+        "NOERROR \"ok\""
+       ],
+       [
+        "11:02:01.262",
+        "10.10.6.20",
+        "nbswy3dpeb3w64tmmqqgczdfoj.0043.t1.metricsupd.example",
+        "TXT",
+        "NOERROR \"ok\""
+       ],
+       [
+        "11:02:01.341",
+        "10.10.6.20",
+        "onxw2zjanfxgm33snvqxi2lp.0044.t1.metricsupd.example",
+        "TXT",
+        "NOERROR \"ok\""
+       ]
+      ]
+     },
+     "note": "Labels of 50-63 characters in the base32 alphabet, an incrementing counter, every name unique and answered."
+    },
+    "proc": "svchost.exe\n └─ rundll32.exe C:\\ProgramData\\msdtc\\dt.dll,Start\n     (this process makes every one of the lookups)",
+    "proxy": "Firewall: SRV-HR02 has no direct internet access. Outbound allowed only to internal resolvers 10.10.0.10/11 on 53. No blocked web traffic.",
+    "ti": "metricsupd.example: registered 5 days ago, authoritative name server on a single VPS 203.0.113.53.",
+    "related": "Yesterday: 'Rare DLL loaded by rundll32' (Low) on SRV-HR02, unassigned."
+   },
+   "key": [
+    "dns",
+    "proc"
+   ],
+   "why": "A rogue DLL is packing base32-encoded data into long, unique labels under one attacker-controlled zone. The internal resolvers forward them to the attacker's name server, giving a server with no internet access a covert channel out.",
+   "lesson": "Long high-entropy labels under one zone, each unique and answered by a new domain's name server = DNS tunneling. Hosts without internet access use DNS because it's always allowed; monitor query volume and label length per client.",
+   "topics": [
+    "T1071.004 DNS",
+    "Exfiltration"
+   ],
+   "near": {
+    "dga_traffic": "DGA traffic is many different random domains, mostly NXDOMAIN. This is one zone, every query answered, with data in the labels."
+   }
+  },
+  {
+   "dx": "security_tool_activity",
+   "from": "EDR behavioural rule",
+   "subj": "Possible ransomware: mass file access on FILES01",
+   "body": "Process dlpscan.exe read 410,000 files across D:\\Shares in 3 hours. Threshold: 50,000 files per hour by one process.",
+   "c": {
+    "edr": {
+     "table": {
+      "columns": [
+       "Operation",
+       "Process",
+       "Count (3 h)"
+      ],
+      "rows": [
+       [
+        "FileRead",
+        "dlpscan.exe",
+        "410,212"
+       ],
+       [
+        "FileWrite",
+        "dlpscan.exe",
+        "0"
+       ],
+       [
+        "FileRename",
+        "dlpscan.exe",
+        "0"
+       ],
+       [
+        "FileDelete",
+        "dlpscan.exe",
+        "0"
+       ],
+       [
+        "Network",
+        "dlpscan.exe",
+        "HTTPS to dlp-console.corp.example (10.10.1.40)"
+       ]
+      ]
+     },
+     "note": "Reads only. No new file extensions, no ransom notes, no shadow copy commands."
+    },
+    "proc": "services.exe\n └─ GuardlineSvc.exe\n     └─ dlpscan.exe --discover D:\\Shares --profile PII",
+    "hash": "dlpscan.exe: signed 'Guardline DLP Inc.', installed on 12 file servers, matches the DLP deployment.",
+    "change": "CHG-8790: Enable DLP data-discovery scan on FILES01 and FILES03 (PII classification). Start 2026-12-05 20:00.",
+    "related": "FILES03: identical alert one hour later."
+   },
+   "key": [
+    "edr",
+    "change"
+   ],
+   "why": "The 'mass file access' is the newly enabled DLP discovery scan reading every file to classify it. There are no writes, renames or deletions, the binary is signed and centrally deployed, and a change covers it.",
+   "lesson": "For mass-file-activity alerts, split reads from writes and renames: encryption needs writes. Pure reads by a signed, centrally deployed security tool under a change is your own stack; add a scoped exclusion for that binary rather than raising the global threshold.",
+   "topics": [
+    "Tuning",
+    "Ransomware detection"
+   ],
+   "near": {
+    "ransomware_encryption": "Encryption means writes and renames. Count the operation types."
+   }
+  }
+ ]
+}

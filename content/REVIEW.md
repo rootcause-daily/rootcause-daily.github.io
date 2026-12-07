@@ -80,3 +80,10 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - lingering_objects backstory overlaps tombstone_exceeded (hint points to 8606/1988); reviewer may prefer accept.
 - dup_spn: "Cannot generate SSPI context" symptom; KDC event 11 also mentions NTLM downgrade.
 - From memory: KDC 11, SQL SPN registration error 0x2098, KCC 1311 (0xC000051F), DFSR 2213, NETLOGON 5807.
+
+## SOC Analyst (founder, 15 tickets)
+- Entra sign-in codes 50126 / 50074 / 500121 ("user declined"); detail strings paraphrased.
+- Windows events 4769 enc 0x17 (Kerberoasting), 4624 type 10, 7045, comsvcs MiniDump; column layouts simplified.
+- Approximate technique mappings in synonyms: BEC→T1656, legacy auth→T1078, personal email exfil→T1048.003, T1136.
+- Pentest ticket's evidence is Kerberoasting; deciding clue is the change record (kerberoasting set as "near"). Confirm teaching choice.
+- impossible_travel_real is named "Account takeover with stolen password"; overlaps somewhat with mfa_fatigue / phishing stories.
