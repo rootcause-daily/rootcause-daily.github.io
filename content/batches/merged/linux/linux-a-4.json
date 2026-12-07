@@ -1,0 +1,500 @@
+{
+ "pack": "linux",
+ "new_diagnoses": {},
+ "cases": [
+  {
+   "dx": "dns_resolver",
+   "from": "Junior admin",
+   "subj": "Changed the resolvers on app14 and now it can't reach anything",
+   "body": "Ticket said to switch app14 (Debian, no NetworkManager) to the new resolvers 10.0.9.53 and 10.0.9.54. I edited the file and now nothing on the box can look up hosts, internal or external. Reverting fixes it.",
+   "c": {
+    "history": "cat /etc/resolv.conf\nsearch corp.example\nnameserver 10.0.9.53, 10.0.9.54",
+    "dig": "getent hosts repo.corp.example → (nothing)\ndig repo.corp.example → ;; communications error to 127.0.0.1#53: connection refused\ndig @10.0.9.53 repo.corp.example +short → 10.0.4.12",
+    "ip": "ping 10.0.9.53 → OK. Default route present.",
+    "ss": "Nothing listens on port 53 locally (no local resolver installed)."
+   },
+   "key": [
+    "history",
+    "dig"
+   ],
+   "why": "resolv.conf takes one address per 'nameserver' line. '10.0.9.53, 10.0.9.54' is not a valid address, so the line is ignored, no nameserver is left, and the resolver falls back to its default of 127.0.0.1, where nothing listens.",
+   "lesson": "resolv.conf syntax: one 'nameserver <IP>' per line, max 3, no commas. When plain 'dig' shows it is asking 127.0.0.1 and you didn't set that, your nameserver lines were not understood.",
+   "topics": [
+    "DNS"
+   ],
+   "near": {
+    "lxa_dns_search": "The search line is fine; even full names fail because no server is being asked."
+   }
+  },
+  {
+   "dx": "dns_resolver",
+   "from": "Payroll application owner",
+   "subj": "Payroll batch on pay02 can't find the database host half the time",
+   "body": "The nightly payroll batch on pay02 says it can't find db-pay.corp.example. Funnily, when I test from my PC it's fine, and on pay02 it worked until the 'resolver hardening' change on Monday.",
+   "c": {
+    "history": "/etc/resolv.conf after Monday's change:\nnameserver 198.51.100.53   # external filtering resolver\nnameserver 10.0.0.53\n(before: nameserver 10.0.0.53 only)",
+    "dig": "dig db-pay.corp.example → status: NXDOMAIN, SERVER: 198.51.100.53#53\ndig @10.0.0.53 db-pay.corp.example +short → 10.0.6.21",
+    "error": "\"psql: error: could not translate host name \\\"db-pay.corp.example\\\" to address: Name or service not known\"",
+    "ip": "Routing fine; 10.0.6.21 reachable on 5432."
+   },
+   "key": [
+    "history",
+    "dig"
+   ],
+   "why": "The external resolver now listed first doesn't know the internal zone and answers NXDOMAIN. The resolver only tries the next nameserver when the first one doesn't answer at all, so a 'no such name' answer is final.",
+   "lesson": "All nameservers in resolv.conf must give the same answers: they are fallbacks for an unreachable server, not a merge of different views. Internal hosts must use internal resolvers (which can forward outside).",
+   "topics": [
+    "DNS"
+   ]
+  },
+  {
+   "dx": "no_sudo",
+   "from": "Deploy pipeline",
+   "subj": "Release to the new web nodes stops at the first privileged step",
+   "body": "The deploy to web21 and web22 (added to inventory this week) stops at the first task with become: true. web01-web20 deploy fine with the same playbook and the same 'deploy' account.",
+   "c": {
+    "error": "fatal: [web21]: FAILED! => {\"changed\": false, \"module_stderr\": \"Shared connection to web21 closed.\\r\\n\", \"module_stdout\": \"\\r\\ndeploy is not in the sudoers file.  This incident will be reported.\\r\\n\", \"msg\": \"MODULE FAILURE\\nSee stdout/stderr for the exact error\", \"rc\": 1}",
+    "perms": "web21: ls /etc/sudoers.d → README (only).\nweb05: ls /etc/sudoers.d → README  90-deploy",
+    "history": "Inventory: web21/web22 are in group [web] but not in [deploy_targets], which is the group that runs role 'deploy_user' (creates the account, the SSH key and /etc/sudoers.d/90-deploy).\nThe 'deploy' account on web21 was created by hand to get SSH working.",
+    "others": "\"SSH as deploy works on the new nodes. Only the privileged steps break.\""
+   },
+   "key": [
+    "error",
+    "perms",
+    "history"
+   ],
+   "why": "The 'deploy' account on the new nodes was created by hand, and the role that installs its sudoers drop-in never ran there because the hosts are missing from the inventory group. So deploy has no sudo rights on web21/22.",
+   "lesson": "'not in the sudoers file' from automation means the same as for a person: no rule matches that user on that host. Compare /etc/sudoers.d with a working host, and fix the provisioning, not just the one box.",
+   "topics": [
+    "sudo",
+    "Ansible"
+   ],
+   "near": {
+    "ssh_key_missing": "SSH login works; the failure comes after login, when privileges are requested."
+   }
+  },
+  {
+   "dx": "no_sudo",
+   "from": "Carol, database team",
+   "subj": "Rights work on every DB server except the newest one",
+   "body": "I can sudo to postgres on db01 to db06 without trouble. db07 went live yesterday and there I get a message that I'm not allowed to run it on db07. Same central policy everywhere, I was told.",
+   "c": {
+    "error": "\"carol is not allowed to run sudo on db07.  This incident will be reported.\"",
+    "history": "/etc/sudoers.d/dba (pushed from config management, identical on all DB hosts):\nHost_Alias DBHOSTS = db01, db02, db03, db04, db05, db06\n%dba DBHOSTS = (postgres) ALL",
+    "perms": "id carol → ... groups=...,2300(dba)\nhostname → db07",
+    "others": "\"Everyone in the DBA team has the same issue on db07 only.\""
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "The central rule only grants the dba group rights on the hosts listed in the DBHOSTS alias, and db07 was never added. sudo matches the rule against the local hostname, finds no match, and refuses.",
+   "lesson": "'is not allowed to run sudo on <host>' (instead of 'not in the sudoers file') = the user has rules, but none for this host. Check Host_Alias lists when adding servers, or use ALL for hosts and control rollout by where the file is deployed.",
+   "topics": [
+    "sudo"
+   ],
+   "near": {
+    "host_unresolvable": "sudo knows the hostname (it prints it). The rule just doesn't list it."
+   }
+  },
+  {
+   "dx": "sudoers_syntax",
+   "from": "Platform team",
+   "subj": "Adding a tool path broke sudo on the Debian 10 bastion",
+   "body": "We wanted sudo to find our tools in /opt/tools/bin, so a colleague edited the secure_path line on bastion03. Now any sudo command errors out immediately, for all of us.",
+   "c": {
+    "error": "\">>> /etc/sudoers: syntax error near line 11 <<<\nsudo: parse error in /etc/sudoers near line 11\nsudo: no valid sudoers sources found, quitting\nsudo: unable to initialize policy plugin\"",
+    "history": "Line 11 now:\nDefaults\tsecure_path=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/tools/bin\n(edited with 'sudo nano /etc/sudoers' while sudo still worked)",
+    "perms": "-r--r----- root root /etc/sudoers",
+    "others": "\"bastion01 and 02, where we haven't made the change yet, are fine.\""
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "The edited secure_path value opens a double quote and never closes it, so the sudoers file no longer parses, and sudo refuses to work at all. nano saves anything; visudo would have rejected it.",
+   "lesson": "Edit sudoers only with 'visudo' (it checks syntax before saving), and keep a second root session open while you test. If sudo is already broken: 'pkexec visudo', a root console or rescue mode.",
+   "topics": [
+    "sudo"
+   ],
+   "near": {
+    "cron_path": "This is about sudo's own PATH setting, but the error is that sudo can't read its config at all."
+   }
+  },
+  {
+   "dx": "sudoers_syntax",
+   "from": "Config management owner",
+   "subj": "New sudo policy template breaks the CentOS 7 machines only",
+   "body": "We moved the sudo policy to one template for all distros. Rocky 9 and Ubuntu 22.04 hosts are fine, but on every CentOS 7 host sudo stopped working right after the run.",
+   "c": {
+    "error": "\">>> /etc/sudoers: syntax error near line 120 <<<\nsudo: parse error in /etc/sudoers near line 120\nsudo: no valid sudoers sources found, quitting\nsudo: unable to initialize policy plugin\"",
+    "history": "Template line 120: @includedir /etc/sudoers.d\nrpm -q sudo → CentOS 7: sudo-1.8.23-10.el7  |  Rocky 9: sudo-1.9.5p2",
+    "perms": "Mode 0440 root:root on all hosts.",
+    "others": "\"All 31 CentOS 7 hosts, none of the newer ones.\""
+   },
+   "key": [
+    "error",
+    "history"
+   ],
+   "why": "The '@includedir' spelling was only added in sudo 1.9.1. On CentOS 7's sudo 1.8.23 it's not a valid directive, so the template produces a sudoers file that old sudo can't parse.",
+   "lesson": "Syntax that is valid on one sudo version can be an error on an older one. Have config management validate the rendered file on the target host ('visudo -cf %s') so a bad template fails the run instead of breaking sudo.",
+   "topics": [
+    "sudo",
+    "Configuration management"
+   ]
+  },
+  {
+   "dx": "script_not_exec",
+   "from": "Finance analyst",
+   "subj": "Month-end summary job dies at line 7 but works when I run it",
+   "body": "The month-end summary on fin03 (Ubuntu) fails from cron with an odd error about a bracket. When I run it from my terminal with ./summary.sh it works perfectly. I did chmod it.",
+   "c": {
+    "history": "crontab -l: 0 6 1 * * /opt/fin/summary.sh >> /var/log/fin/summary.log 2>&1\nsummary.log: /opt/fin/summary.sh: 7: Syntax error: \"(\" unexpected",
+    "perms": "-rwxr-xr-x fin fin /opt/fin/summary.sh\nhead -3 summary.sh\n# Month-end summary\nset -e\nline 7: accounts=(ar ap gl)\nfile summary.sh → ASCII text",
+    "error": "\"From my bash prompt: ./summary.sh → works.\"",
+    "systemctl": "cron.service active; other jobs run."
+   },
+   "key": [
+    "history",
+    "perms"
+   ],
+   "why": "The script has no '#!/bin/bash' line. Without a shebang, the shell that launches it runs it itself: from an interactive bash that's bash, but cron uses /bin/sh (dash on Ubuntu), which doesn't understand bash arrays.",
+   "lesson": "Every script needs a shebang on line 1 naming the shell it was written for. 'Works in my terminal, fails in cron/systemd' with syntax errors = it's being run by a different shell.",
+   "topics": [
+    "Shell scripting",
+    "Cron"
+   ],
+   "near": {
+    "cron_path": "A PATH problem would say 'command not found'. This is a syntax error from a different shell.",
+    "crlf": "No '^M' in the error, and the file is plain ASCII text. Look at line 1."
+   }
+  },
+  {
+   "dx": "mounted_ro",
+   "from": "Media team",
+   "subj": "Can't save renders to the shared project folder from render05",
+   "body": "The new render node render05 can see all the project files under /mnt/projects but every render fails at the save step. render01-04 save to the same share without trouble.",
+   "c": {
+    "error": "\"Error writing /mnt/projects/ep12/shot040_v3.exr: [Errno 30] Read-only file system\"",
+    "df": "findmnt /mnt/projects\nTARGET        SOURCE                  FSTYPE OPTIONS\n/mnt/projects nas01:/export/projects  nfs4   ro,relatime,vers=4.2,rsize=1048576,wsize=1048576,hard,proto=tcp,sec=sys",
+    "history": "/etc/fstab on render05 (copied from the 'viewer' workstation build):\nnas01:/export/projects  /mnt/projects  nfs4  ro,hard,_netdev  0 0\nrender01: same line with 'rw'.",
+    "others": "\"nas01's export allows rw for the whole render subnet.\" (exportfs -v on nas01: 10.30.0.0/24(rw,sync,...))",
+    "perms": "Render user uid 3001 owns the project folders on the NAS."
+   },
+   "key": [
+    "df",
+    "history"
+   ],
+   "why": "render05's fstab line was copied from a viewing workstation where the share is deliberately mounted 'ro'. The NAS allows writes, but the client mounted it read-only.",
+   "lesson": "For a read-only share, compare client mount options ('findmnt') with the server export ('exportfs -v'). Read-only is enforced by whichever side is stricter.",
+   "topics": [
+    "NFS",
+    "Filesystems"
+   ],
+   "near": {
+    "lxb_nfs_export": "The export allows rw for this subnet. The client asked for ro itself."
+   }
+  },
+  {
+   "dx": "ipv6_broken",
+   "from": "Observability team",
+   "subj": "Uptime probes for the intranet sites all report 5-second responses",
+   "body": "Since we moved the blackbox prober to the new monitoring VM mon05, every HTTP check shows ~5 s response time. Users say the sites are as fast as ever, and probes from the old VM showed 80 ms.",
+   "c": {
+    "history": "blackbox.yml module http_2xx: prober: http, timeout: 10s (no preferred_ip_protocol set → default ip6, with fallback)\nProbe debug output: 'Resolving target address' ip=2001:db8:30::80 ... 'Error dialing' err=\"dial tcp [2001:db8:30::80]:443: i/o timeout\" ... 'Resolving target address' ip=10.30.0.80 ... 'Received HTTP response' status_code=200",
+    "ip": "mon05 has a SLAAC IPv6 address and default route. ping -6 2001:db8:30::80 → 100% loss. The old VM had no IPv6 address at all.",
+    "dig": "intranet hosts have both A and AAAA records; lookups are instant.",
+    "fw": "mon05 firewall allows all outbound."
+   },
+   "key": [
+    "history",
+    "ip"
+   ],
+   "why": "The blackbox exporter prefers IPv6 by default. mon05 has IPv6 configured but the path doesn't work, so every probe first waits for the IPv6 dial to time out and then falls back to IPv4, adding seconds to each measurement.",
+   "lesson": "Many tools try IPv6 first when the host has a global v6 address and the name has AAAA. If timings jump by a fixed amount after moving a client, compare '-4' and '-6' behaviour before blaming the servers.",
+   "topics": [
+    "Monitoring",
+    "IPv6"
+   ],
+   "near": {
+    "lxc_cpu_steal": "The prober's CPU is fine; the delay is a fixed connect timeout per probe."
+   }
+  },
+  {
+   "dx": "ssh_key_missing",
+   "from": "Leo, contractor",
+   "subj": "My key stopped working after you fixed my account",
+   "body": "Last week my account on sftp02 was locked and someone 'fixed' it. Since then my key isn't accepted and the server asks for a password I don't have. My key works on other servers.",
+   "c": {
+    "perms": "ls -la /home/leo → created Nov 26 (fresh skeleton: .bashrc .profile), no .ssh directory.\nls -ld /home/leo.old-20261126 → drwx------ 1094 1094 (contains .ssh/authorized_keys with leo's key)",
+    "history": "Helpdesk history (Nov 26):\n  userdel leo\n  mv /home/leo /home/leo.old-20261126\n  useradd -m -u 1094 leo",
+    "journal": "sshd[2201]: Connection closed by authenticating user leo 10.7.0.91 port 51112 [preauth]",
+    "error": "ssh -v: Offering public key: ... leo@laptop ... / Authentications that can continue: publickey,password"
+   },
+   "key": [
+    "perms",
+    "history"
+   ],
+   "why": "The account was deleted and re-created instead of unlocked. The new home directory came from the skeleton without .ssh, and the old authorized_keys is sitting in the renamed old home. sshd has no key for leo.",
+   "lesson": "Unlock accounts ('passwd -u', 'faillock --reset', 'chage') instead of deleting them. If an account is re-created, restore ~/.ssh/authorized_keys with the right owner and modes.",
+   "topics": [
+    "SSH",
+    "User management"
+   ],
+   "near": {
+    "lxb_account_locked": "The lock was 'fixed' (by re-creating the user). What did the new account lose?"
+   }
+  },
+  {
+   "dx": "io_saturation",
+   "from": "SOC analyst",
+   "subj": "Log server stalls and drops events during incidents",
+   "body": "Whenever there's a big incident and everything logs like crazy, our log server log01 stops answering searches, SSH to it hangs at times, and the kernel prints scary 'blocked' messages. It recovers when things calm down.",
+   "c": {
+    "dmesg": "INFO: task jbd2/sdb1-8:611 blocked for more than 120 seconds.\n      Not tainted 5.14.0-427.el9.x86_64 #1\n\"echo 0 > /proc/sys/kernel/hung_task_timeout_secs\" disables this message.\nINFO: task rsyslogd:1022 blocked for more than 120 seconds.\n(no I/O errors)",
+    "proc": "During the last incident: load 48, %Cpu 6.0 us, 3.2 sy, 31.0 id, 59.4 wa. Swap unused.",
+    "df": "iostat -x sdb (7200 rpm HDD): w/s 410, wkB/s 51200, w_await 980 ms, aqu-sz 140, %util 100.0\nSpace: 52% used.",
+    "history": "Incoming log rate during incidents: 18,000 msgs/s (normal 1,500). No mount of NFS on this host."
+   },
+   "key": [
+    "dmesg",
+    "proc",
+    "df"
+   ],
+   "why": "During incidents the log rate grows tenfold and the single HDD under /var/log can't keep up. Writes queue for ~1 s each, processes block in D state long enough to trigger hung-task warnings, and everything touching that disk stalls.",
+   "lesson": "'blocked for more than 120 seconds' is a symptom, not a diagnosis: check iostat for %util/await and dmesg for I/O errors. No errors + 100% util + huge await = the storage is too slow for the load (buffer/queue, faster disks, rate limits).",
+   "topics": [
+    "Performance",
+    "Logging"
+   ],
+   "near": {
+    "nfs_hang": "No NFS on this host. The blocked tasks are waiting on the local disk sdb.",
+    "failing_disk": "There are no I/O errors; the disk is just far too busy."
+   }
+  },
+  {
+   "dx": "io_saturation",
+   "from": "Frontend team",
+   "subj": "Shared dev database unusable this afternoon",
+   "body": "Since about 13:00 our dev API on devdb01 times out on almost everything. Backend team says they 'didn't deploy anything'. Is the server broken?",
+   "c": {
+    "proc": "top: load 16.2. %Cpu(s): 11.0 us, 4.0 sy, 38.1 id, 46.7 wa. RAM 60% used, swap 0.\niotop: postgres: restore (pg_restore -j 8 -d staging_copy) DISK WRITE 310 M/s",
+    "history": "Backend dev's history 12:58: pg_restore -j 8 -d staging_copy /scratch/prod_anon_2026-11.dump  (180 GB)",
+    "dmesg": "No errors.",
+    "df": "iostat: nvme0n1 %util 100, w_await 45 ms (normally <1 ms). 61% used.",
+    "others": "\"Only devdb01. The same API on test servers is fine.\""
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "A developer started an 8-way parallel restore of a 180 GB dump onto the shared dev server. It saturates the disk, so the dev API's queries wait behind it. Nothing is broken; the machine is just busy.",
+   "lesson": "When a server is suddenly 'down' but CPU is half idle and 'wa' is high, find the I/O hog with iotop and check who started it. Big restores/imports on shared hosts belong off-hours or on their own storage.",
+   "topics": [
+    "Performance",
+    "Databases"
+   ],
+   "near": {
+    "cpu_runaway": "CPU is 38% idle; the time is spent waiting on the disk."
+   }
+  },
+  {
+   "dx": "crond_stopped",
+   "from": "Billing",
+   "subj": "Invoices from app07 not sent since Tuesday evening",
+   "body": "The invoice mailer job on app07 normally runs every 15 minutes. Nothing has gone out since Tuesday ~18:00 and the queue table is full. App team says the code hasn't changed.",
+   "c": {
+    "systemctl": "○ crond.service - Command Scheduler\n     Loaded: loaded (/usr/lib/systemd/system/crond.service; enabled; preset: enabled)\n     Active: inactive (dead) since Tue 2026-11-24 18:02:11 CET",
+    "journal": "Nov 24 18:02:11 app07 sshd[551]: Accepted publickey for root from 10.0.1.5 (bastion)\nNov 24 18:02:11 app07 systemd[1]: Stopping Command Scheduler...",
+    "history": "On the bastion: for h in $(cat decom-batch3.txt); do ssh root@$h systemctl stop crond; done\ndecom-batch3.txt contains: app03 app05 app07 app09 (app07 is not being retired; app17 is)",
+    "perms": "mailer script and crontab unchanged since September."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "A loop meant to stop cron on servers being retired used a list that had app07 instead of app17. crond on app07 has been stopped since Tuesday 18:02, so none of its jobs run.",
+   "lesson": "Check that the scheduler is running before debugging individual jobs. The journal shows who stopped a unit and when. Double-check host lists before running loops over SSH.",
+   "topics": [
+    "Cron",
+    "Operations"
+   ]
+  },
+  {
+   "dx": "crond_stopped",
+   "from": "Archive team",
+   "subj": "Three of our five nightly jobs quit after the timer migration",
+   "body": "Platform team moved 'our scheduled jobs' on arch01 to systemd timers last week. The two jobs they migrated work. But our other three crontab jobs (purge, checksum, report) have not run since.",
+   "c": {
+    "systemctl": "systemctl status cron → ○ cron.service: inactive (dead) since Mon 2026-11-23 10:15:00 UTC; disabled\nsystemctl list-timers → arch-sync.timer, arch-index.timer (both ran today)",
+    "history": "Migration ticket: '2 jobs moved to timers; cron no longer needed → stopped and disabled.'\ncrontab -l -u archive → still 3 active lines (purge, checksum, report)",
+    "journal": "No CRON[...] entries since Nov 23 10:15.",
+    "perms": "The three scripts are executable with correct shebangs."
+   },
+   "key": [
+    "systemctl",
+    "history"
+   ],
+   "why": "Only two of the five jobs were migrated, but the cron daemon was stopped and disabled anyway. The three jobs still in the archive user's crontab have no daemon to run them.",
+   "lesson": "Before stopping cron, inventory every crontab ('for u in $(cut -d: -f1 /etc/passwd); do crontab -l -u $u; done', /etc/cron.d, /etc/crontab). A crontab entry does nothing without a running cron daemon.",
+   "topics": [
+    "Cron",
+    "systemd"
+   ],
+   "accept": [
+    "not_enabled"
+   ]
+  },
+  {
+   "dx": "svc_segfault",
+   "from": "GIS developers",
+   "subj": "Map queries kick everyone off the database",
+   "body": "Whenever someone runs certain map queries, every connection to gisdb01 drops at once with 'server closed the connection unexpectedly', then it's fine again after a few seconds. Started after Friday's package updates.",
+   "c": {
+    "journal": "postgres[1102]: LOG:  server process (PID 41233) was terminated by signal 11: Segmentation fault\npostgres[1102]: DETAIL:  Failed process was running: SELECT ST_AsMVT(q, 'roads') FROM (...)\npostgres[1102]: LOG:  terminating any other active server processes\npostgres[1102]: LOG:  all server processes terminated; reinitializing",
+    "error": "\"server closed the connection unexpectedly\n\tThis probably means the server terminated abnormally\n\tbefore or while processing the request.\"",
+    "history": "dnf history (Friday): geos 3.11 → 3.12 (from a third-party repo), postgis not rebuilt.",
+    "proc": "No OOM messages. 22 GB of 64 GB RAM used.",
+    "dmesg": "postgres[41233]: segfault at 10 ip 00007f... error 4 in libgeos.so.3.12.1[7f...]"
+   },
+   "key": [
+    "journal",
+    "dmesg",
+    "history"
+   ],
+   "why": "A backend running a PostGIS query segfaults inside the newly upgraded GEOS library, which PostGIS was not built against. Because a crashed backend may have damaged shared memory, the postmaster kills all sessions and reinitialises.",
+   "lesson": "PostgreSQL 'terminated by signal 11' + 'terminating any other active server processes' = one backend crashed and took everyone's sessions with it. Find the query in DETAIL, the library in dmesg, and roll back or rebuild.",
+   "topics": [
+    "Databases",
+    "PostgreSQL"
+   ],
+   "near": {
+    "oom": "Signal 11 (SIGSEGV), not 9 (SIGKILL), and memory is fine."
+   }
+  },
+  {
+   "dx": "svc_segfault",
+   "from": "Content team",
+   "subj": "Image service vanishes when we upload certain photos",
+   "body": "The thumbnail service on img02 just disappears when editors upload some large panorama photos. systemd brings it back but the upload is lost. There's an odd file in /opt/imgsvc after each time.",
+   "c": {
+    "error": "/opt/imgsvc/hs_err_pid2211.log:\n# A fatal error has been detected by the Java Runtime Environment:\n#\n#  SIGSEGV (0xb) at pc=0x00007f8a3c1b2e10, pid=2211, tid=2245\n#\n# Problematic frame:\n# C  [libfastresize.so+0x12e10]  resize_row+0x40",
+    "systemctl": "imgsvc.service: Main process exited, code=dumped, status=6/ABRT\nimgsvc.service: Failed with result 'core-dump'. (restarted)",
+    "proc": "JVM heap -Xmx4g on a 16 GB host, 9 GB free. No OOM messages.",
+    "change": "\"We switched to the native 'fastresize' library last month for speed.\""
+   },
+   "key": [
+    "error",
+    "change"
+   ],
+   "why": "The native resize library called through JNI reads past a buffer on very wide images and segfaults. The JVM can't recover from a fault in native code, so it writes hs_err_pid*.log and aborts.",
+   "lesson": "An hs_err_pid file with 'SIGSEGV' and a 'C [lib...]' problematic frame = native code crashed the JVM, not Java code. (The JVM then aborts itself, which is why systemd reports ABRT.) Fall back to the pure-Java path and report the bug.",
+   "topics": [
+    "Java",
+    "Debugging"
+   ],
+   "near": {
+    "oom": "There's plenty of free memory and no OOM message. Read the problematic frame in the hs_err file."
+   }
+  },
+  {
+   "dx": "fsck_needed",
+   "from": "Mechanical engineer",
+   "subj": "My Linux workstation stops during startup with a lot of text",
+   "body": "My CAD workstation froze yesterday so I held the power button. Now it stops during startup with lots of text and asks me to log in for maintenance or press Control-D. Control-D just shows the same thing again.",
+   "c": {
+    "journal": "systemd-fsck[488]: /dev/nvme0n1p3 contains a file system with errors, check forced.\nsystemd-fsck[488]: /dev/nvme0n1p3: Inodes that were part of a corrupted orphan linked list found.\nsystemd-fsck[488]: /dev/nvme0n1p3: UNEXPECTED INCONSISTENCY; RUN fsck MANUALLY.\nsystemd-fsck[488]:         (i.e., without -a or -p options)\nsystemd[1]: Failed to start File System Check on /dev/disk/by-uuid/0c4e...b7.\nsystemd[1]: Dependency failed for /home.",
+    "history": "/etc/fstab line for /home unchanged; the UUID matches blkid.",
+    "dmesg": "nvme0: no errors. smartctl -a /dev/nvme0: Critical Warning 0x00, Media and Data Integrity Errors 0.",
+    "change": "\"Hard power-off yesterday when the screen froze.\""
+   },
+   "key": [
+    "journal",
+    "change"
+   ],
+   "why": "The hard power-off interrupted ext4 while it was tracking deleted-but-open files (the orphan list). The boot-time check found damage it won't fix automatically, so /home wasn't mounted and the system stopped in emergency mode.",
+   "lesson": "In emergency mode, read the fsck lines with 'journalctl -xb'. For 'RUN fsck MANUALLY', make sure the filesystem is unmounted, run 'fsck -f /dev/...', answer the prompts, then reboot. Pressing Control-D won't skip it.",
+   "topics": [
+    "Boot",
+    "Filesystems"
+   ],
+   "near": {
+    "fstab_bad": "The UUID in fstab matches the disk. The filesystem check itself stopped the mount."
+   }
+  },
+  {
+   "dx": "clock_wrong",
+   "from": "Treasury team",
+   "subj": "FX rates import grabs yesterday's file",
+   "body": "The 07:00 FX import on trs01 keeps picking up yesterday's rates file. The bank publishes the new file at 06:55 sharp. It worked for years. The job's log says it started 'at 07:00'.",
+   "c": {
+    "systemctl": "timedatectl on trs01:\n               Local time: Tue 2026-12-01 10:43:20 CET\n                Time zone: Europe/Berlin (CET, +0100)\nSystem clock synchronized: no\n              NTP service: inactive\nReference (bank portal / your phone): 10:31:05",
+    "history": "crontab: 0 7 * * 1-5 /opt/trs/fx_import.sh\nThe job's own log entries use the server's clock: 'start 07:00:01'.",
+    "change": "\"The VM was cloned from a template in October; the template has time sync turned off.\"",
+    "journal": "No time-sync daemon messages since boot."
+   },
+   "key": [
+    "systemctl",
+    "change"
+   ],
+   "why": "trs01's clock is about 12 minutes fast with no time sync running. Cron fires at what the server thinks is 07:00, really about 06:48, before the bank has published, and the job's log uses the same wrong clock.",
+   "lesson": "A host's own logs can't prove it ran 'on time'; compare against an external clock. Unsynced VMs drift by minutes; enable chrony/timesyncd in templates. Different from a time zone problem, which is off by whole hours.",
+   "topics": [
+    "Time",
+    "Cron"
+   ],
+   "near": {
+    "cron_timezone": "The time zone is right (CET). The clock itself is 12 minutes fast.",
+    "lxa_tz_wrong": "The zone is correct; the offset is 12 minutes, not whole hours."
+   }
+  },
+  {
+   "dx": "clock_wrong",
+   "from": "Mobile app team",
+   "subj": "Users randomly logged out right after signing in",
+   "body": "About half our users get thrown back to the login screen immediately after signing in. Retrying a minute later usually works. The API logs a token error. We run two auth servers behind the load balancer.",
+   "c": {
+    "journal": "api01: jwt.exceptions.ImmatureSignatureError: The token is not yet valid (iat)\nRejected tokens all have issuer host auth02.",
+    "systemctl": "auth02: chronyd.service inactive (dead).\nauth02: date → 14:22:37. auth01 and api01: date → 14:20:58.",
+    "history": "auth02 was restored from backup on Nov 28; the restore playbook doesn't re-enable chronyd.",
+    "others": "\"Tokens from auth01 always work.\"",
+    "proc": "All servers healthy, low load."
+   },
+   "key": [
+    "journal",
+    "systemctl"
+   ],
+   "why": "auth02's clock is about 100 seconds fast because chronyd isn't running. Tokens it issues carry an 'issued at' time in the API's future, so the API rejects them as not yet valid until its own clock catches up.",
+   "lesson": "Tokens and certificates carry timestamps, so every machine that issues or checks them needs NTP. 'Not yet valid' / 'iat' errors on some requests only = one node's clock is ahead. Allow a small leeway, but fix the clock.",
+   "topics": [
+    "Time",
+    "Authentication"
+   ]
+  },
+  {
+   "dx": "failing_disk",
+   "from": "Office user (via helpdesk)",
+   "subj": "PC takes 15 minutes to start and freezes when opening files",
+   "body": "My Ubuntu desktop has got slower and slower over two weeks. Now it takes about 15 minutes to start, and opening some folders freezes everything for a minute. Sometimes there's a clicking noise.",
+   "c": {
+    "dmesg": "ata1.00: exception Emask 0x0 SAct 0x1000 SErr 0x0 action 0x0\nata1.00: failed command: READ FPDMA QUEUED\nata1.00: status: { DRDY ERR }\nata1.00: error: { UNC }\nata1: hard resetting link\nata1.00: configured for UDMA/133\nblk_update_request: I/O error, dev sda, sector 488261120 op 0x0:(READ) flags 0x80700 phys_seg 8 prio class 0",
+    "history": "smartctl -A /dev/sda: Reallocated_Sector_Ct 1880, Current_Pending_Sector 312, Offline_Uncorrectable 312, UDMA_CRC_Error_Count 0",
+    "proc": "During a freeze: CPU idle, the file manager is in D state.",
+    "df": "/ is 44% used."
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The hard disk can't read parts of its surface (UNC errors, hundreds of pending and reallocated sectors). Each bad read is retried for seconds with a link reset, which causes the freezes and the very slow boot.",
+   "lesson": "Freezes + 'error: { UNC }' + growing reallocated/pending sectors = dying disk. Back up immediately (ddrescue for what won't copy) and replace it. The link reset is the kernel's recovery attempt, not a cable fault (CRC count is 0).",
+   "topics": [
+    "Storage",
+    "Desktop support"
+   ],
+   "near": {
+    "lxa_sata_link": "UDMA_CRC_Error_Count is 0, but there are hundreds of bad sectors. The link reset is the kernel retrying."
+   }
+  }
+ ]
+}

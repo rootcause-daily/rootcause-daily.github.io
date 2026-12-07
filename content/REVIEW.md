@@ -270,3 +270,14 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - fdinfo flags 0100001 (O_LARGEFILE + O_WRONLY, no append): worth a glance.
 - ninja default jobs: nproc+2 on >2 CPUs (34 on a 32-core box).
 - Central AuthorizedKeysFile /etc/ssh/keys/%u classed as sshd_no_pubkey (near: ssh_key_missing). Confirm category.
+
+## Linux (linux-a, turn 2: 40 tickets)
+- sudo: `@includedir` arrived in 1.9.1 (syntax error on CentOS 7's 1.8.23); removing `#` from `#includedir` → parse error.
+- sudo host rule message "carol is not allowed to run sudo on db07.  This incident will be reported." (assumed).
+- resolv.conf `nameserver 10.0.9.53, 10.0.9.54` ignored → glibc falls back to 127.0.0.1 (fairly sure).
+- Postfix delays= with IPv6 connect timeout then IPv4 success: 30 s placed in "c" field (unsure).
+- blackbox_exporter default preferred_ip_protocol ip6 with fallback; debug lines paraphrased.
+- Check: PyJWT "ImmatureSignatureError: The token is not yet valid (iat)"; JVM native SIGSEGV → status=6/ABRT;
+  git non-executable hook hint; cloud-init "ci-info: Authorized keys from ..."; Apache AH00052; util-linux
+  "WARNING: source write-protected, mounted read-only".
+- Two crond_stopped cases also accept not_enabled (stopped + disabled).
