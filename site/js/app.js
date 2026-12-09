@@ -151,9 +151,20 @@ function open(no){
   dayNo = Math.min(Math.max(1, no), lastDay());
   caseIdx = caseForDay(P, dayNo);
   st = Object.assign(fresh(), savedFor(loadDays(P.id)[dayNo], C().id) || {});
+  migrateGuesses(st);
   setUrl({ pack: P.id, day: isToday() ? null : dayNo });
   render();
   window.scrollTo({ top: 0 });
+}
+// Root causes that were merged as duplicates keep their old id as an alias; saved games may hold old ids.
+function migrateGuesses(s){
+  const al = P.aliases || {}, guesses = [], unlocks = [];
+  s.guesses.forEach((g, i) => {
+    const id = al[g] || g;
+    if(!P.diagnoses[id] || guesses.includes(id)) return;      // unknown or now-duplicate guess
+    guesses.push(id); unlocks.push(s.unlocks?.[i]);
+  });
+  s.guesses = guesses; s.unlocks = unlocks;
 }
 // Most recent earlier day you haven't finished (null if you're all caught up).
 function latestUnplayedBefore(no){

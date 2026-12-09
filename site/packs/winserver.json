@@ -1155,7 +1155,10 @@
     "file share witness",
     "cloud witness",
     "votes",
-    "cluster down"
+    "cluster down",
+    "node weight",
+    "node majority",
+    "failover cluster quorum lost (votes / witness)"
    ]
   },
   "cluster_cno_perms": {
@@ -1169,19 +1172,6 @@
     "client access point",
     "role name",
     "ou permissions"
-   ]
-  },
-  "cluster_heartbeat": {
-   "name": "Cluster node removed after heartbeat loss (1135)",
-   "cat": "srv",
-   "aka": [
-    "1135",
-    "heartbeat",
-    "node removed",
-    "network",
-    "samesubnetthreshold",
-    "failover",
-    "live migration"
    ]
   },
   "pending_reboot": {
@@ -1917,7 +1907,9 @@
     "isolation response",
     "ha",
     "management network",
-    "restarted"
+    "restarted",
+    "node isolated",
+    "node"
    ]
   },
   "heartbeat_ds": {
@@ -1982,19 +1974,6 @@
     "slow"
    ]
   },
-  "quorum_loss": {
-   "name": "Failover cluster quorum lost (votes / witness)",
-   "cat": "ha",
-   "aka": [
-    "quorum",
-    "votes",
-    "node weight",
-    "1177",
-    "node majority",
-    "cluster down",
-    "witness"
-   ]
-  },
   "witness_unreachable": {
    "name": "Cluster witness unavailable (file share / cloud / disk)",
    "cat": "ha",
@@ -2004,7 +1983,9 @@
     "cloud witness",
     "quorum",
     "1564",
-    "1069"
+    "1069",
+    "node vote",
+    "node"
    ]
   },
   "cluster_network_partition": {
@@ -2017,7 +1998,12 @@
     "removed from membership",
     "partition",
     "evicted",
-    "failover"
+    "failover",
+    "node removed",
+    "network",
+    "samesubnetthreshold",
+    "live migration",
+    "cluster node removed after heartbeat loss (1135)"
    ]
   },
   "host_disconnected": {
@@ -2107,6 +2093,10 @@
     "drops"
    ]
   }
+ },
+ "aliases": {
+  "quorum_loss": "cluster_quorum",
+  "cluster_heartbeat": "cluster_network_partition"
  },
  "cases": [
   {
@@ -2750,7 +2740,7 @@
   },
   {
    "id": "vs-0018",
-   "dx": "quorum_loss",
+   "dx": "cluster_quorum",
    "from": "On-call engineer",
    "subj": "Entire Hyper-V cluster went offline during patching",
    "body": "Patch tool rebooted HV01 at 03:00. Normally VMs just move. This time every clustered VM on HV02 and HV03 went offline too, even though those nodes stayed up. Took us an hour to get it back.",
@@ -2880,7 +2870,7 @@
     "Failover Clustering"
    ],
    "near": {
-    "quorum_loss": "The cluster still has quorum right now. Which resource actually failed?"
+    "cluster_quorum": "The cluster still has quorum right now. Which resource actually failed?"
    },
    "set": "virt"
   },
@@ -3178,7 +3168,7 @@
     "Networking"
    ],
    "near": {
-    "quorum_loss": "The cluster itself stayed up. What happened to just HV02?"
+    "cluster_quorum": "The cluster itself stayed up. What happened to just HV02?"
    },
    "set": "virt"
   },
@@ -3315,7 +3305,7 @@
     "Failover clustering"
    ],
    "near": {
-    "cluster_heartbeat": "Node2 being removed is expected: it crashed. Why didn't node1 carry on alone?"
+    "cluster_network_partition": "Node2 being removed is expected: it crashed. Why didn't node1 carry on alone?"
    }
   },
   {

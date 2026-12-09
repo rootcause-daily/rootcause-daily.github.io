@@ -460,17 +460,22 @@
     "no signal",
     "display",
     "screen",
-    "hdmi"
+    "hdmi",
+    "input",
+    "source",
+    "signal",
+    "monitor on the wrong input"
    ]
   },
   "driver": {
-   "name": "Bad driver update",
+   "name": "Faulty or bad driver update",
    "cat": "end",
    "aka": [
     "driver",
     "bsod",
     "blue screen",
-    "graphics driver"
+    "graphics driver",
+    "faulty device driver"
    ]
   },
   "profile_corrupt": {
@@ -479,7 +484,9 @@
    "aka": [
     "profile",
     "temporary profile",
-    "user profile"
+    "user profile",
+    "slow login",
+    "login"
    ]
   },
   "browser_cache": {
@@ -489,7 +496,9 @@
     "cache",
     "cookies",
     "browser",
-    "clear cache"
+    "clear cache",
+    "chrome",
+    "edge"
    ]
   },
   "memory_leak": {
@@ -499,7 +508,8 @@
     "memory",
     "ram",
     "leak",
-    "slow"
+    "slow",
+    "programs slow down"
    ]
   },
   "cert_expired": {
@@ -692,7 +702,13 @@
     "hard drive",
     "bad disk",
     "dead drive",
-    "smart"
+    "smart",
+    "clicking",
+    "bad sectors",
+    "no boot device",
+    "not detected",
+    "bootable",
+    "failing hard drive"
    ]
   },
   "dc_unreachable": {
@@ -782,7 +798,7 @@
    ]
   },
   "gpu_failing": {
-   "name": "Failing graphics card",
+   "name": "Failed / failing graphics card",
    "cat": "end",
    "aka": [
     "screen",
@@ -791,22 +807,31 @@
     "artifacts",
     "blue screen",
     "bsod",
-    "flicker"
+    "flicker",
+    "graphics card",
+    "video card",
+    "beep codes",
+    "no signal",
+    "failed graphics card"
    ]
   },
   "display_cable": {
-   "name": "Faulty display cable",
+   "name": "Faulty display / video cable",
    "cat": "end",
    "aka": [
     "screen",
     "monitor",
     "cable",
     "flicker",
-    "no signal"
+    "no signal",
+    "hdmi",
+    "displayport",
+    "signal",
+    "faulty video cable"
    ]
   },
   "faulty_ram": {
-   "name": "Faulty RAM",
+   "name": "Faulty or unseated RAM",
    "cat": "end",
    "aka": [
     "ram",
@@ -814,7 +839,12 @@
     "bsod",
     "blue screen",
     "crash",
-    "memtest"
+    "memtest",
+    "dimm",
+    "beep",
+    "beeps",
+    "reseat",
+    "ram not seated / failed module"
    ]
   },
   "startup_apps": {
@@ -825,7 +855,11 @@
     "slower",
     "startup",
     "boot",
-    "login"
+    "login",
+    "slow boot",
+    "boot time",
+    "msconfig",
+    "too many startup programs"
    ]
   },
   "cryptominer": {
@@ -998,18 +1032,6 @@
     "notifications"
    ]
   },
-  "hdb_browser_ext": {
-   "name": "Browser extension interfering",
-   "cat": "end",
-   "aka": [
-    "browser",
-    "extension",
-    "plugin",
-    "add-on",
-    "chrome",
-    "edge"
-   ]
-  },
   "hdc_dock": {
    "name": "Docking station fault",
    "cat": "end",
@@ -1136,20 +1158,6 @@
     "dead"
    ]
   },
-  "ram_seated": {
-   "name": "RAM not seated / failed module",
-   "cat": "hw",
-   "aka": [
-    "ram",
-    "memory",
-    "dimm",
-    "beep",
-    "beeps",
-    "reseat",
-    "bsod",
-    "blue screen"
-   ]
-  },
   "cmos_battery": {
    "name": "Dead CMOS battery",
    "cat": "hw",
@@ -1172,22 +1180,6 @@
     "fan",
     "dust",
     "cooling"
-   ]
-  },
-  "failing_drive": {
-   "name": "Failing hard drive",
-   "cat": "hw",
-   "aka": [
-    "hdd",
-    "hard drive",
-    "disk failure",
-    "failed disk",
-    "clicking",
-    "smart",
-    "bad sectors",
-    "no boot device",
-    "not detected",
-    "bootable"
    ]
   },
   "boot_order": {
@@ -1235,18 +1227,6 @@
     "beep codes"
    ]
   },
-  "gpu_failed": {
-   "name": "Failed graphics card",
-   "cat": "hw",
-   "aka": [
-    "gpu",
-    "graphics card",
-    "video card",
-    "artifacts",
-    "beep codes",
-    "no signal"
-   ]
-  },
   "airplane_mode": {
    "name": "Wireless disabled (airplane mode / switch)",
    "cat": "net",
@@ -1277,25 +1257,6 @@
     "microwave",
     "signal",
     "channel"
-   ]
-  },
-  "bad_driver": {
-   "name": "Faulty device driver",
-   "cat": "os",
-   "aka": [
-    "driver",
-    "bsod",
-    "blue screen"
-   ]
-  },
-  "startup_bloat": {
-   "name": "Too many startup programs",
-   "cat": "os",
-   "aka": [
-    "startup",
-    "slow boot",
-    "boot time",
-    "msconfig"
    ]
   },
   "os_arch": {
@@ -1332,7 +1293,10 @@
     "pop-ups",
     "redirect",
     "virus",
-    "hijacker"
+    "hijacker",
+    "chrome",
+    "edge",
+    "unwanted programs"
    ]
   },
   "tech_scam": {
@@ -1492,29 +1456,6 @@
     "mbr"
    ]
   },
-  "video_cable": {
-   "name": "Faulty video cable",
-   "cat": "hw",
-   "aka": [
-    "monitor",
-    "cable",
-    "no signal",
-    "hdmi",
-    "displayport",
-    "signal"
-   ]
-  },
-  "ap_monitor_input": {
-   "name": "Monitor on the wrong input",
-   "cat": "hw",
-   "aka": [
-    "monitor",
-    "input",
-    "no signal",
-    "source",
-    "signal"
-   ]
-  },
   "wifi_driver": {
    "name": "Wi-Fi adapter disabled in OS",
    "cat": "net",
@@ -1545,7 +1486,11 @@
     "browser",
     "extension",
     "add-on",
-    "pop-ups"
+    "pop-ups",
+    "plugin",
+    "chrome",
+    "edge",
+    "browser extension interfering"
    ]
   },
   "dns_hijack": {
@@ -1846,6 +1791,16 @@
    ]
   }
  },
+ "aliases": {
+  "bad_driver": "driver",
+  "ap_monitor_input": "monitor_input",
+  "failing_drive": "failed_disk",
+  "gpu_failed": "gpu_failing",
+  "video_cable": "display_cable",
+  "ram_seated": "faulty_ram",
+  "startup_bloat": "startup_apps",
+  "hdb_browser_ext": "browser_extension"
+ },
  "cases": [
   {
    "id": "hd-0001",
@@ -1986,7 +1941,7 @@
   },
   {
    "id": "ap-0003",
-   "dx": "bad_driver",
+   "dx": "driver",
    "from": "Neil, Engineering",
    "subj": "Blue screen loop after installing webcam",
    "body": "I plugged in a new webcam, installed the driver from the CD, and now my PC blue screens a minute after logging in.",
@@ -2093,7 +2048,7 @@
   },
   {
    "id": "ap-0005",
-   "dx": "startup_bloat",
+   "dx": "startup_apps",
    "from": "Gloria, Admin",
    "subj": "PC takes 10 minutes to be usable",
    "body": "After I log in it takes ages before I can open anything. Once it settles down it's OK.",
@@ -2395,7 +2350,7 @@
   },
   {
    "id": "ap-0010",
-   "dx": "failing_drive",
+   "dx": "failed_disk",
    "from": "Ruth, Accounts",
    "subj": "Computer clicking and super slow",
    "body": "My computer has started making a clicking noise and it takes forever to open files. One spreadsheet said it was corrupted.",
@@ -2859,7 +2814,7 @@
   },
   {
    "id": "ap-0018",
-   "dx": "ram_seated",
+   "dx": "faulty_ram",
    "from": "Marcus, Design",
    "subj": "PC beeps and no picture",
    "body": "My computer turns on, the fans spin, but it beeps over and over and the screen stays black.",
@@ -3262,7 +3217,7 @@
   },
   {
    "id": "ap-0025",
-   "dx": "failing_drive",
+   "dx": "failed_disk",
    "from": "Lena, Finance (laptop)",
    "subj": "Laptop freezes for half a minute at a time",
    "body": "Several times a day everything just stops. The mouse moves but nothing responds for about 30 seconds, then it all catches up at once. Twice Excel said it couldn't save my workbook.",
@@ -3564,7 +3519,7 @@
   },
   {
    "id": "ap-0029",
-   "dx": "ap_monitor_input",
+   "dx": "monitor_input",
    "from": "Nadia, Reception",
    "subj": "Screen says 'No DP Cable' after the cleaners were in",
    "body": "Came in this morning and my monitor just shows a little box saying 'No DP Cable' and then goes to sleep. The computer is definitely on, I can hear it. The night cleaners dust the desks.",
@@ -3735,7 +3690,7 @@
   },
   {
    "id": "ap-0031",
-   "dx": "ap_monitor_input",
+   "dx": "monitor_input",
    "from": "Liam, hot desks floor 3",
    "subj": "Docked laptop, big screen stays black",
    "body": "I docked my laptop at a hot desk on floor 3 and the big screen stays black, then says it's going into power saving. The laptop does see a second screen in Display settings though. Other desks worked last week.",
@@ -4833,7 +4788,7 @@
   },
   {
    "id": "ap-0046",
-   "dx": "ap_monitor_input",
+   "dx": "monitor_input",
    "from": "Mark, home user",
    "subj": "Family PC broke after my son's friends came over",
    "body": "After my son had friends round to play on the console, the family computer's screen says 'HDMI 2: No Signal' and goes black. They swear they didn't touch the computer. The PC itself sounds like it's running.",
@@ -4991,7 +4946,7 @@
   },
   {
    "id": "ap-0048",
-   "dx": "failing_drive",
+   "dx": "failed_disk",
    "from": "Dana, Shipping office",
    "subj": "Reboot and Select proper Boot device",
    "body": "The shipping PC now shows 'Reboot and Select proper Boot device or Insert Boot Media in selected Boot device and press a key'. Before that it was ticking and freezing for a few days.",
@@ -5653,7 +5608,7 @@
   },
   {
    "id": "ap-0057",
-   "dx": "ap_monitor_input",
+   "dx": "monitor_input",
    "from": "Conference room B",
    "subj": "Meeting room TV shows 'No channels found'",
    "body": "We connected the meeting room laptop like always and the big TV on the wall just shows a blue screen saying 'No channels found. Run auto-tune?'. Clients arrive in 20 minutes.",
@@ -6424,7 +6379,7 @@
   },
   {
    "id": "ap-0068",
-   "dx": "ap_monitor_input",
+   "dx": "monitor_input",
    "from": "Abigail, Accounts",
    "subj": "Pressed 'All Reset' on my monitor, now it just says HDMI 1",
    "body": "I was adjusting the brightness in my monitor's menu, got lost and pressed 'All Reset'. Since then it just shows 'HDMI 1' in the corner and then 'No signal'. The PC is still running, I can hear Teams.",
@@ -6789,7 +6744,7 @@
   },
   {
    "id": "ap-0073",
-   "dx": "failing_drive",
+   "dx": "failed_disk",
    "from": "Bernard, Estate agency",
    "subj": "PC keeps 'Scanning and repairing drive C' every morning",
    "body": "Every time the office PC starts it shows 'Scanning and repairing drive (C:)' and takes ages. Some of our property photos now open half grey. It's the oldest PC in the office.",
@@ -7268,7 +7223,7 @@
   },
   {
    "id": "ap-0079",
-   "dx": "ap_monitor_input",
+   "dx": "monitor_input",
    "from": "Mr Okafor, Year 9 science",
    "subj": "Classroom projector only shows 'Computer 1'",
    "body": "I connected my laptop to the classroom projector like last term. Windows says it's duplicating to a second screen, but the projector just shows a blue background with 'Computer 1' in the corner. The class is getting restless.",
@@ -7474,7 +7429,7 @@
   },
   {
    "id": "ap-0082",
-   "dx": "failing_drive",
+   "dx": "failed_disk",
    "from": "Noor, Video editor",
    "subj": "Can't copy footage off my D: drive any more",
    "body": "Copying last month's project from my D: drive stops partway with 'The request failed due to a fatal device hardware error.' Some clips play with green blocks and then freeze. My C: drive is fine.",
@@ -8220,7 +8175,7 @@
   },
   {
    "id": "ap-0092",
-   "dx": "video_cable",
+   "dx": "display_cable",
    "from": "Kim, Payroll",
    "subj": "Monitor blinks out when I bump my desk",
    "body": "My monitor goes black for a second or two whenever I bump the desk or roll my chair into the leg. Then it comes back by itself.",
@@ -8698,7 +8653,7 @@
   },
   {
    "id": "ap-0098",
-   "dx": "video_cable",
+   "dx": "display_cable",
    "from": "Ravi, Dispatch",
    "subj": "Screen won't wake up after lunch",
    "body": "When I come back from lunch the PC is on but the monitor stays black. I have to unplug the monitor cable and plug it back in to get a picture. Started when we moved desks last month.",
@@ -9292,7 +9247,7 @@
   },
   {
    "id": "ap-0105",
-   "dx": "startup_bloat",
+   "dx": "startup_apps",
    "from": "Becky, Small charity office",
    "subj": "Brand-new laptop is more sluggish than the old one",
    "body": "We bought a new laptop and it takes longer to get going in the morning than the 6-year-old one it replaced. Lots of pop-ups about offers and 'protection' once the desktop appears.",
@@ -9420,7 +9375,7 @@
   },
   {
    "id": "ap-0107",
-   "dx": "gpu_failed",
+   "dx": "gpu_failing",
    "from": "Reading room, Imaging department",
    "subj": "Imaging PC reboots when 3D view opens",
    "body": "The viewing workstation restarts by itself whenever we open the 3D reconstruction view. 2D images are fine. Facilities already replaced the power supply last month for the same thing.",
@@ -9499,7 +9454,7 @@
   },
   {
    "id": "ap-0108",
-   "dx": "gpu_failed",
+   "dx": "gpu_failing",
    "from": "Lukas, Architecture student",
    "subj": "Colourful squares all over my screen",
    "body": "Coloured blocks and lines appear all over the screen, even on the start-up logo before Windows loads. It started yesterday in the middle of a render.",
@@ -9876,7 +9831,7 @@
   },
   {
    "id": "ap-0113",
-   "dx": "gpu_failed",
+   "dx": "gpu_failing",
    "from": "Patrice, Print shop",
    "subj": "Long beep, two short, no screen",
    "body": "Our layout PC gives one long beep and two short ones and the monitor never wakes up. I cleaned inside it last week.",
@@ -9962,7 +9917,7 @@
   },
   {
    "id": "ap-0114",
-   "dx": "startup_bloat",
+   "dx": "startup_apps",
    "from": "Viktor, Sales operations",
    "subj": "Morning coffee break while my PC signs in",
    "body": "Every morning I type my password and then wait. The taskbar shows up, but clicking things does nothing for ages. My colleague's identical PC is ready in under a minute.",
@@ -10695,7 +10650,7 @@
   },
   {
    "id": "ap-0123",
-   "dx": "video_cable",
+   "dx": "display_cable",
    "from": "Diane, Reception (older PC)",
    "subj": "Everything on screen looks pink",
    "body": "My screen went all pink and purple this morning. White looks pink. The cleaners were in last night.",
@@ -11107,7 +11062,7 @@
   },
   {
    "id": "ap-0128",
-   "dx": "gpu_failed",
+   "dx": "gpu_failing",
    "from": "Marco, Esports club",
    "subj": "Games freeze, screen goes black, then comes back",
    "body": "Mid-game the screen freezes, goes black for a few seconds, then comes back and the game has crashed. It happens in every game now.",
@@ -11130,7 +11085,7 @@
     "Event Viewer"
    ],
    "near": {
-    "bad_driver": "The driver is what crashes, but clean installs didn't help. What does the swap test say?"
+    "driver": "The driver is what crashes, but clean installs didn't help. What does the swap test say?"
    },
    "set": "aplus"
   },
@@ -11163,7 +11118,7 @@
   },
   {
    "id": "ap-0129",
-   "dx": "startup_bloat",
+   "dx": "startup_apps",
    "from": "Front desk, Dental clinic",
    "subj": "Appointment software freezes right after start-up",
    "body": "When we switch on the front desk PC in the morning, the booking software freezes and the mouse stutters for a good while. By mid-morning it's OK.",
@@ -11371,7 +11326,7 @@
   },
   {
    "id": "ap-0132",
-   "dx": "video_cable",
+   "dx": "display_cable",
    "from": "Lena, Working from home",
    "subj": "Right-hand screen keeps dropping out",
    "body": "Of my two screens, the right one keeps going black for a second. The left one never does. I updated the drivers and it still happens.",
@@ -11530,7 +11485,7 @@
   },
   {
    "id": "ap-0134",
-   "dx": "gpu_failed",
+   "dx": "gpu_failing",
    "from": "Greta, Accounts payable",
    "subj": "Only one of my two monitors works now",
    "body": "I have two monitors. On Monday both went black. I moved one cable to another socket on the back and that one works, but I can't get the second one going.",
@@ -11914,7 +11869,7 @@
   },
   {
    "id": "ap-0139",
-   "dx": "video_cable",
+   "dx": "display_cable",
    "from": "Ola, Graphic designer",
    "subj": "New 4K screen sparkles and blacks out",
    "body": "My new 4K monitor shows little white dots flickering everywhere and goes black every few minutes. At a lower refresh rate it's fine.",
@@ -12391,7 +12346,7 @@
     "Video cards"
    ],
    "near": {
-    "gpu_failed": "The card crashes, but it runs perfectly once it's cooled properly. Why is it running hot?",
+    "gpu_failing": "The card crashes, but it runs perfectly once it's cooled properly. Why is it running hot?",
     "fan_noise": "The noise is a clue, but the crashes come from what that dead fan leads to."
    },
    "set": "aplus"
@@ -12507,7 +12462,7 @@
   },
   {
    "id": "ap-0147",
-   "dx": "video_cable",
+   "dx": "display_cable",
    "from": "Office manager, Meeting room B",
    "subj": "Projector in room B cuts out during meetings",
    "body": "The projector keeps losing the laptop picture during presentations. Sometimes it's fine for an hour. People blame the laptops, but every laptop does it.",
@@ -12804,7 +12759,7 @@
   },
   {
    "id": "ap-0151",
-   "dx": "gpu_failed",
+   "dx": "gpu_failing",
    "from": "Yvonne, Engineering office",
    "subj": "Second screen dead and everything feels sluggish",
    "body": "Since Monday my CAD workstation only drives one of my two monitors, the drawings are sluggish to rotate, and the resolution looks wrong.",
@@ -12826,7 +12781,7 @@
     "Device Manager"
    ],
    "near": {
-    "bad_driver": "Code 43 often looks like a driver problem. What happened in the other PC?"
+    "driver": "Code 43 often looks like a driver problem. What happened in the other PC?"
    },
    "set": "aplus"
   },
@@ -13049,7 +13004,7 @@
   },
   {
    "id": "ap-0154",
-   "dx": "startup_bloat",
+   "dx": "startup_apps",
    "from": "Rory, Freelance architect",
    "subj": "Six years of software and now every boot drags",
    "body": "I've installed a lot of software over the years for different clients. Now the laptop takes forever after login and the fan goes mad for the first five minutes.",
@@ -13345,7 +13300,7 @@
   },
   {
    "id": "ap-0158",
-   "dx": "startup_bloat",
+   "dx": "startup_apps",
    "from": "Ines, Design agency (Mac)",
    "subj": "MacBook spins the beach ball after login",
    "body": "After I log in to my MacBook I get the spinning beach ball for a few minutes. Apps bounce in the Dock forever. Once it calms down it's fine.",
@@ -13782,7 +13737,7 @@
   },
   {
    "id": "ap-0164",
-   "dx": "gpu_failed",
+   "dx": "gpu_failing",
    "from": "Nadia, Freelance video editor",
    "subj": "Green blocks in my exported videos",
    "body": "My exports have random green squares in some frames. The source footage is fine. Games also show little sparkles in dark scenes.",
@@ -14331,7 +14286,7 @@
   },
   {
    "id": "ap-0170",
-   "dx": "video_cable",
+   "dx": "display_cable",
    "from": "Sasha, Remote worker",
    "subj": "Home office screen flickers when I move my laptop",
    "body": "At home my laptop connects to a big monitor with one cable from the side of the laptop. If I nudge the laptop the monitor flickers or goes dark. In the office it's fine.",
@@ -14591,7 +14546,7 @@
   },
   {
    "id": "ap-0173",
-   "dx": "startup_bloat",
+   "dx": "startup_apps",
    "from": "Theo, College student",
    "subj": "Gaming PC takes ages before I can do homework",
    "body": "When I turn my PC on I have to wait forever before I can even open a browser for homework. A friend said my hard drive is dying.",
@@ -15163,7 +15118,7 @@
   },
   {
    "id": "ap-0180",
-   "dx": "ap_monitor_input",
+   "dx": "monitor_input",
    "from": "Theo, Finance analyst",
    "subj": "My desktop picture keeps vanishing every so often",
    "body": "I use the big monitor with my desktop. Every so often the picture vanishes, a 'USB-C' label pops up for a second, then it's black. Pressing a monitor button brings my desktop back. My personal laptop also sits on the desk connected to the monitor to charge.",
@@ -15289,7 +15244,7 @@
   },
   {
    "id": "ap-0182",
-   "dx": "failing_drive",
+   "dx": "failed_disk",
    "from": "Ahmed, Planning office",
    "subj": "Blue screen KERNEL_DATA_INPAGE_ERROR a few times a week",
    "body": "My desktop blue-screens with KERNEL_DATA_INPAGE_ERROR a few times a week, usually when I open big drawings. IT already swapped the RAM last month and it still happens.",
@@ -15461,7 +15416,7 @@
   },
   {
    "id": "ap-0184",
-   "dx": "failing_drive",
+   "dx": "failed_disk",
    "from": "Mia, Field sales (laptop)",
    "subj": "Laptop super sluggish since it slid off the car seat",
    "body": "My laptop slid off the passenger seat when I braked on Tuesday. It still starts, but it takes 15 minutes to get to the desktop and Outlook keeps going 'Not Responding'. I think I picked up a virus at a client's office.",
@@ -16336,7 +16291,7 @@
     "Web"
    ],
    "near": {
-    "hdb_browser_ext": "With every extension disabled the page is still blank. Clearing the site's own stored data fixes it."
+    "browser_extension": "With every extension disabled the page is still blank. Clearing the site's own stored data fixes it."
    }
   },
   {
@@ -16439,7 +16394,7 @@
     "Hardware"
    ],
    "near": {
-    "ram_seated": "The firmware detects and tests the full 16 GB. Look at how much the OS can address."
+    "faulty_ram": "The firmware detects and tests the full 16 GB. Look at how much the OS can address."
    },
    "set": "aplus"
   },
@@ -16828,7 +16783,7 @@
     "Printers"
    ],
    "near": {
-    "bad_driver": "The job leaves the PC and the paper feeds. The problem is on the printer side."
+    "driver": "The job leaves the PC and the paper feeds. The problem is on the printer side."
    },
    "set": "aplus"
   },
@@ -16886,7 +16841,7 @@
   },
   {
    "id": "ap-0201",
-   "dx": "bad_driver",
+   "dx": "driver",
    "from": "Chloe, Video Marketing",
    "subj": "Screens go black for a second and come back",
    "body": "Since Thursday my two monitors go black for a couple of seconds, then come back, a few times an hour. Premiere sometimes crashes when it happens.",
@@ -16908,7 +16863,7 @@
     "Software Troubleshooting"
    ],
    "near": {
-    "gpu_failed": "Temperatures are normal and rolling back the driver fixed it. What changed on Thursday?"
+    "gpu_failing": "Temperatures are normal and rolling back the driver fixed it. What changed on Thursday?"
    },
    "set": "aplus"
   },
@@ -17260,7 +17215,7 @@
     "Hardware"
    ],
    "near": {
-    "ram_seated": "All of the RAM is detected and stable. It is only running at default speed. Why would the profile be forgotten?"
+    "faulty_ram": "All of the RAM is detected and stable. It is only running at default speed. Why would the profile be forgotten?"
    },
    "set": "aplus"
   },
@@ -17555,7 +17510,7 @@
   },
   {
    "id": "ap-0209",
-   "dx": "ram_seated",
+   "dx": "faulty_ram",
    "from": "Joel, Field Engineering",
    "subj": "Laptop blue screens since my bag fell in the van",
    "body": "Since my laptop bag slid onto the floor of the van on Tuesday the laptop has crashed to a blue screen maybe five times. Different programs each time. It never did this before.",
@@ -17577,7 +17532,7 @@
     "Hardware"
    ],
    "near": {
-    "bad_driver": "A driver crash usually names the same driver each time and stops in Safe Mode. Here it crashes in Safe Mode with different processes."
+    "driver": "A driver crash usually names the same driver each time and stops in Safe Mode. Here it crashes in Safe Mode with different processes."
    },
    "set": "aplus"
   },
@@ -17765,7 +17720,7 @@
     "Hardware"
    ],
    "near": {
-    "failing_drive": "The system drive is an SSD with clean SMART and no disk errors. What else in the PC spins?"
+    "failed_disk": "The system drive is an SSD with clean SMART and no disk errors. What else in the PC spins?"
    },
    "set": "aplus"
   },

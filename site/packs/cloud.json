@@ -1183,33 +1183,6 @@
     "cost"
    ]
   },
-  "image_tag_missing": {
-   "name": "Container image tag doesn't exist in the registry",
-   "cat": "compute",
-   "aka": [
-    "image",
-    "image pull",
-    "ImagePullBackOff",
-    "manifest unknown",
-    "tag",
-    "not found",
-    "registry",
-    "container"
-   ]
-  },
-  "registry_rate_limit": {
-   "name": "Public registry pull rate limit (Docker Hub)",
-   "cat": "limits",
-   "aka": [
-    "docker hub",
-    "pull rate limit",
-    "toomanyrequests",
-    "image pull",
-    "ImagePullBackOff",
-    "registry",
-    "container"
-   ]
-  },
   "app_crash_bug": {
    "name": "Application bug crashes the container at startup",
    "cat": "pod",
@@ -1321,7 +1294,13 @@
     "not found",
     "tag",
     "version",
-    "pull failed"
+    "pull failed",
+    "image",
+    "image pull",
+    "ImagePullBackOff",
+    "registry",
+    "container",
+    "container image tag doesn't exist in the registry"
    ]
   },
   "pull_secret_missing": {
@@ -1351,7 +1330,13 @@
     "docker hub",
     "throttled",
     "pull limit",
-    "mirror"
+    "mirror",
+    "pull rate limit",
+    "image pull",
+    "ImagePullBackOff",
+    "registry",
+    "container",
+    "public registry pull rate limit (docker hub)"
    ]
   },
   "wrong_arch": {
@@ -2180,6 +2165,10 @@
     "missing"
    ]
   }
+ },
+ "aliases": {
+  "image_tag_missing": "image_tag_wrong",
+  "registry_rate_limit": "k8_registry_rate_limit"
  },
  "cases": [
   {
@@ -3823,7 +3812,6 @@
     "Azure RBAC",
     "Azure Storage"
    ],
-   "accept": [],
    "near": {
     "storage_firewall": "Network rules would give AuthorizationFailure, and her requests to 'raw' from the same laptop work."
    }

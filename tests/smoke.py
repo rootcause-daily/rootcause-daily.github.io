@@ -205,6 +205,17 @@ def main():
         check(b.js("return !!document.querySelector('#guesses .g.orange') && !!document.querySelector('#guesses .hintline')"),
               "near-miss hint")
 
+        # merged duplicate root causes: a saved game that guessed the retired id counts as correct
+        old_id, new_id = next((a, t) for a, t in hd.get("aliases", {}).items()
+                              if any(c["dx"] == t for c in hd["cases"][:hd_today - 1]))
+        d = next(i for i, c in enumerate(hd["cases"][:hd_today - 1]) if c["dx"] == new_id) + 1
+        saved = {str(d): {"cid": hd["cases"][d - 1]["id"], "used": [], "free": [], "guesses": [old_id, new_id],
+                          "unlocks": [None, None], "done": True, "won": True}}
+        b.js("localStorage.setItem('ticketdle:v2:helpdesk:days', arguments[0])", json.dumps(saved))
+        b.go(f"{base}?pack=helpdesk&day={d}"); b.wait(SUBJ)
+        rows = b.js("return [...document.querySelectorAll('#guesses .g')].map(g => g.className)")
+        check(rows == ["g green"], f"saved guess with retired id '{old_id}' shows as one correct answer ({rows})")
+
         # search: synonyms, word forms, grouped browse, empty state
         def search(q):
             return b.js("const i=document.getElementById('guessInput'); i.focus(); i.value=arguments[0]; i.dispatchEvent(new Event('input'));"

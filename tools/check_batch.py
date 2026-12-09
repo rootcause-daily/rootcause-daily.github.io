@@ -36,8 +36,20 @@ def apply_batch(pack, batch, first_no):
         p["diagnoses"][k] = d
         names[str(d.get("name", "")).lower()] = k
     start = len(p["cases"])
+    al = p.get("aliases", {})
     for n, c in enumerate(batch.get("cases", [])):
         c = dict(c)
+        if al:                                            # retired (merged) diagnosis ids → current ones
+            c["dx"] = al.get(c.get("dx"), c.get("dx"))
+            if "accept" in c:
+                c["accept"] = [x for x in dict.fromkeys(al.get(a, a) for a in c["accept"]) if x != c["dx"]]
+                if not c["accept"]:
+                    del c["accept"]
+            if "near" in c:
+                c["near"] = {al.get(k, k): v for k, v in c["near"].items()
+                             if al.get(k, k) != c["dx"] and al.get(k, k) not in c.get("accept", [])}
+                if not c["near"]:
+                    del c["near"]
         c.pop("id", None)
         c = {"id": f"{p['id_prefix']}-{first_no + n:04d}", **c}
         p["cases"].append(c)

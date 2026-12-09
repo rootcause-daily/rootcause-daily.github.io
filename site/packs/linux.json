@@ -230,7 +230,14 @@
     "100%",
     "out of space",
     "deleted",
-    "deleted files"
+    "deleted files",
+    "disk full",
+    "c: drive",
+    "guest disk",
+    "volume full",
+    "space",
+    "capacity",
+    "guest filesystem full (not the datastore)"
    ]
   },
   "nfs_hang": {
@@ -612,7 +619,8 @@
     "disk space",
     "overlay2",
     "prune",
-    "space"
+    "space",
+    "docker volume"
    ]
   },
   "inode_full": {
@@ -623,7 +631,8 @@
     "df -i",
     "too many files",
     "no space left",
-    "space"
+    "space",
+    "volume full"
    ]
   },
   "logrotate_broken": {
@@ -692,7 +701,12 @@
     "load average",
     "top",
     "runaway",
-    "load"
+    "load",
+    "process",
+    "task manager",
+    "guest",
+    "slow vm",
+    "process inside the guest burning cpu (not host contention)"
    ]
   },
   "io_saturation": {
@@ -831,7 +845,13 @@
     "leak",
     "rss",
     "memory",
-    "growing memory"
+    "growing memory",
+    "guest",
+    "paging",
+    "committed",
+    "private bytes",
+    "out of memory",
+    "application memory leak inside the guest"
    ]
   },
   "lxd_initramfs": {
@@ -1074,20 +1094,6 @@
     "priority"
    ]
   },
-  "guest_app_cpu": {
-   "name": "Process inside the guest burning CPU (not host contention)",
-   "cat": "cpu",
-   "aka": [
-    "cpu",
-    "process",
-    "task manager",
-    "top",
-    "guest",
-    "runaway",
-    "100% cpu",
-    "slow vm"
-   ]
-  },
   "balloon": {
    "name": "Memory ballooning from host overcommit",
    "cat": "mem",
@@ -1145,18 +1151,6 @@
     "memory demand",
     "hyper-v",
     "paging"
-   ]
-  },
-  "guest_mem_leak": {
-   "name": "Application memory leak inside the guest",
-   "cat": "mem",
-   "aka": [
-    "memory leak",
-    "guest",
-    "paging",
-    "committed",
-    "private bytes",
-    "out of memory"
    ]
   },
   "apd": {
@@ -1805,18 +1799,6 @@
     "skew"
    ]
   },
-  "guest_disk_full": {
-   "name": "Guest filesystem full (not the datastore)",
-   "cat": "guest",
-   "aka": [
-    "disk full",
-    "c: drive",
-    "guest disk",
-    "volume full",
-    "space",
-    "capacity"
-   ]
-  },
   "vnic_e1000": {
    "name": "Legacy E1000 vNIC dropping packets under load",
    "cat": "guest",
@@ -1830,6 +1812,11 @@
     "drops"
    ]
   }
+ },
+ "aliases": {
+  "guest_disk_full": "disk_full",
+  "guest_mem_leak": "lxd_mem_leak",
+  "guest_app_cpu": "cpu_runaway"
  },
  "cases": [
   {
@@ -3412,7 +3399,7 @@
     "Memory"
    ],
    "near": {
-    "guest_mem_leak": "The heap size is unchanged. Who is actually taking the memory away?",
+    "lxd_mem_leak": "The heap size is unchanged. Who is actually taking the memory away?",
     "mem_limit": "Check the VM settings: is there a limit, or is the host short?"
    },
    "set": "virt"

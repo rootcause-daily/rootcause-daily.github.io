@@ -109,6 +109,23 @@ def check_pack(p, name=None, only=None):
             errs.append(f"diagnosis '{k}': aka must be a list of non-empty strings")
         elif not aka and only is None:
             warns.append(f"diagnosis '{k}' has no 'aka' synonyms (harder to find in search)")
+    # aliases: retired diagnosis ids (merged duplicates) → the id that replaced them. Saved games and
+    # older batches may still use the old ids; the app and check_batch map them.
+    for a, t in p.get("aliases", {}).items():
+        if a in p["diagnoses"]:
+            errs.append(f"alias '{a}' is also a live diagnosis id")
+        if t not in p["diagnoses"]:
+            errs.append(f"alias '{a}' points at unknown diagnosis '{t}'")
+    # Same root cause under two names (e.g. "Failed graphics card" / "Failing graphics card") would mark a
+    # right answer wrong. Catch names that are identical after word-form stemming; paraphrases need review.
+    from giveaways import tokens as _tok
+    _filler = {"the", "a", "an", "of", "or", "on", "in", "to", "and", "for", "by", "with", "bad", "faulty", "fail", "wrong"}
+    seen_names = {}
+    for k, d in p["diagnoses"].items():
+        sig = frozenset(t for t in _tok(d.get("name", "")) if t not in _filler)
+        if sig and sig in seen_names:
+            errs.append(f"diagnoses '{seen_names[sig]}' and '{k}' look like the same root cause ({d.get('name')!r}); merge them via 'aliases'")
+        seen_names.setdefault(sig, k)
     names = [d.get("name", "").lower() for d in p["diagnoses"].values()]
     dupes = {n for n in names if names.count(n) > 1}
     if dupes:
