@@ -6787,6 +6787,207 @@
    "near": {
     "storage_firewall": "The account accepts all networks, and the error names the authentication method, not the source."
    }
+  },
+  {
+   "id": "cl-0076",
+   "dx": "hpa_max_replicas",
+   "set": "k8s",
+   "from": "Order processing on-call",
+   "subj": "Order queue backlog keeps growing, autoscaler says it's fine",
+   "body": "Since the sale started at 09:00, the order queue backlog has grown from a few hundred to 48,000 messages. Customers get 'order received' but confirmations take over an hour. The order-worker pods are healthy and busy, with no errors. We have a KEDA/HPA setup that's supposed to handle this.",
+   "c": {
+    "top": "kubectl get hpa order-worker: TARGETS 4800/100 (avg queue msgs per pod), MINPODS 2, MAXPODS 10, REPLICAS 10.\nkubectl top nodes: 9 nodes, 35-50% CPU, 40-55% memory.",
+    "describe": "kubectl describe hpa order-worker:\n  AbleToScale     True   ReadyForNewScale    recommended size matches current size\n  ScalingActive   True   ValidMetricFound    the HPA was able to successfully calculate a replica count from external metric\n  ScalingLimited  True   TooManyReplicas     the desired replica count is more than the maximum replica count",
+    "pods": "10 order-worker pods Running 1/1, 0 restarts, spread over 6 nodes. No Pending pods.",
+    "logs": "order-worker: steady 'processed order …' lines, about 12 orders/s per pod. No errors.",
+    "change": "\"maxReplicas 10 came from the template when we set it up in the spring. Peak then was a third of today.\""
+   },
+   "key": [
+    "top",
+    "describe"
+   ],
+   "why": "The autoscaler works: it calculated it needs far more workers, but it is capped at maxReplicas 10 (ScalingLimited/TooManyReplicas). Ten workers process about 120 orders/s, less than the sale's incoming rate, so the backlog keeps growing. The nodes have room, so raising maxReplicas would let it scale.",
+   "lesson": "If the HPA shows REPLICAS = MAXPODS and ScalingLimited=TooManyReplicas, the autoscaler is at its ceiling, not broken. Size maxReplicas for peak load and alert when it's reached.",
+   "topics": [
+    "Autoscaling",
+    "Kubernetes"
+   ],
+   "near": {
+    "hpa_no_metrics": "The metric is there: 4800/100, and ScalingActive is True. The HPA wants more pods but is capped.",
+    "insufficient_resources": "Nothing is Pending and nodes are half empty. The HPA never asks for an 11th pod."
+   }
+  },
+  {
+   "id": "cl-0077",
+   "dx": "sp_secret_expired",
+   "from": "Marta, Facilities",
+   "subj": "Room booking screens show yesterday's bookings",
+   "body": "The screens outside every meeting room (they show today's bookings) are stuck on yesterday since this morning. People are walking into rooms that are booked. The screens are on and show the clock, just not new bookings. Booking rooms in Outlook still works.",
+   "c": {
+    "error": "Booking display server log, every 5 minutes since 00:00: 'Token request failed: AADSTS7000222: The provided client secret keys for app '3f2a…' are expired. Visit the Azure portal to create new keys for your app.'",
+    "config": "Entra ID > App registrations > 'RoomDisplays-Graph' > Certificates & secrets: one client secret 'initial', expires yesterday 23:59. API permissions: Calendars.Read (Application), admin consent granted.",
+    "iam": "Service principal 'RoomDisplays-Graph' still has Calendars.Read (Application) with admin consent. Application access policy scopes it to the 'Rooms' group.",
+    "activity": "Entra service principal sign-in logs: failures for RoomDisplays-Graph since 00:00, error 7000222. No successes since 23:55 yesterday.",
+    "change": "\"The displays were installed two years ago by a contractor. Nobody's touched them since.\""
+   },
+   "key": [
+    "error",
+    "config"
+   ],
+   "why": "The display server gets a Graph token with the app registration's client secret. That secret was created with a two-year lifetime and expired at midnight, so every token request fails with AADSTS7000222 and the screens keep the last data they had. Create a new secret (or better, a certificate), update the server, and set a reminder before the next expiry.",
+   "lesson": "AADSTS7000222 means the app's client secret has expired. Secrets created by contractors or at go-live are a common surprise, so track expiry dates or use certificates or managed identities.",
+   "topics": [
+    "Microsoft Entra ID",
+    "Microsoft Graph"
+   ],
+   "near": {
+    "rbac_missing": "The Calendars.Read permission and admin consent are still there. The app can't even get a token.",
+    "conditional_access": "The sign-in fails at the credential, with 7000222, before any Conditional Access policy is evaluated."
+   }
+  },
+  {
+   "id": "cl-0078",
+   "dx": "peering_not_transitive",
+   "from": "Network team (on-prem)",
+   "subj": "Office can reach shared services in AWS but not the new analytics VPC",
+   "body": "We have a site-to-site VPN from the office into the shared-services VPC (10.10.0.0/16), and that's been fine for years. The analytics team built a new VPC (10.30.0.0/16) and peered it to shared-services. From the office we can't reach anything in 10.30.x.x. From shared-services EC2 instances, analytics is reachable.",
+   "c": {
+    "routes": "Office router: 10.10.0.0/16 and 10.30.0.0/16 → VPN tunnel.\nShared-services VPC route table: 10.30.0.0/16 → pcx-0a12 (peering), 192.168.0.0/16 (office) → vgw-55e1.\nAnalytics VPC route table: 10.10.0.0/16 → pcx-0a12, 192.168.0.0/16 → pcx-0a12.\nVPN tunnel status: UP, BGP advertises 10.10.0.0/16 to the office.",
+    "nsg": "Analytics security group allows tcp/443 and tcp/5432 from 10.10.0.0/16 and 192.168.0.0/16. NACLs default allow.",
+    "config": "VPC peering pcx-0a12: shared-services ↔ analytics, Active. No Transit Gateway in the account.",
+    "others": "\"EC2 instances in shared-services reach analytics fine. Only the office can't, and the office reaches shared-services fine.\"",
+    "change": "\"The analytics VPC went live last week.\""
+   },
+   "key": [
+    "routes",
+    "config"
+   ],
+   "why": "Traffic from the office arrives in shared-services over the VPN and would have to go out again over the peering. AWS VPC peering doesn't allow this edge-to-edge routing: a peered VPC can't be used to reach the VPN, internet gateway or another peering. The route tables look right, but AWS won't forward the traffic. Attach both VPCs and the VPN to a Transit Gateway, or give analytics its own VPN.",
+   "lesson": "Peering is one hop: A↔B only. Traffic can't enter a VPC/VNet through a VPN or another peering and leave through a peering. When the route tables look right and it still fails, use a hub (Transit Gateway / Virtual WAN / gateway transit) instead.",
+   "topics": [
+    "AWS",
+    "VPC peering"
+   ],
+   "near": {
+    "vpc_route_missing": "Every route table has routes for the office and analytics. AWS still won't forward VPN traffic across a peering.",
+    "sg_missing_rule": "The analytics security group allows the office range. Packets never reach it."
+   }
+  },
+  {
+   "id": "cl-0079",
+   "dx": "dynamodb_throughput",
+   "from": "Ana, Mobile backend",
+   "subj": "App users can't save their workouts since Tuesday's infra tidy-up",
+   "body": "Since Tuesday afternoon a lot of users get 'Couldn't save, try again' when they finish a workout. It's worse in the evening when everyone trains. Nothing changed in the app code. Lambda duration and errors went up at the same time. Reads (history screen) are mostly fine.",
+   "c": {
+    "error": "Lambda log: ProvisionedThroughputExceededException: The level of configured provisioned throughput for the table was exceeded. Consider increasing your provisioning level with the UpdateTable API. (after SDK retries)",
+    "config": "aws dynamodb describe-table --table-name workouts: BillingModeSummary.BillingMode = PROVISIONED, ProvisionedThroughput: ReadCapacityUnits 5, WriteCapacityUnits 5. Last update: Tuesday 14:02.",
+    "change": "Tuesday 14:00: PR 'Move all tables to the shared dynamodb module' merged and applied. The old code set billing_mode = \"PAY_PER_REQUEST\"; the shared module's variables default to PROVISIONED with 5 RCU / 5 WCU.",
+    "metrics": "workouts table: ConsumedWriteCapacityUnits flat at ~5/s since Tuesday 14:02; WriteThrottleEvents 41,000 yesterday evening. Before Tuesday: on-demand, peaks of ~320 WCU/s.",
+    "quota": "Account-level DynamoDB table and account throughput quotas: far below limits.",
+    "iam": "Lambda role has dynamodb:PutItem / GetItem / Query on the table."
+   },
+   "key": [
+    "config",
+    "change",
+    "metrics"
+   ],
+   "why": "A refactor moved the table into a shared Terraform module whose default is provisioned mode with 5 write capacity units. The table used to be on-demand and peaks at ~320 writes/s, so most writes are now throttled with ProvisionedThroughputExceededException. Reads cope better because the history screen is light. Set billing_mode back to PAY_PER_REQUEST (or provision enough capacity with auto scaling).",
+   "lesson": "ProvisionedThroughputExceededException with consumed capacity flat at the provisioned level is the table's own capacity, not an account quota. After IaC refactors, diff the resource's real config: module defaults can quietly change billing modes.",
+   "topics": [
+    "DynamoDB",
+    "Terraform"
+   ],
+   "near": {
+    "api_throttling": "This isn't control-plane API throttling. It's the table's own write capacity, set to 5 units by the refactor.",
+    "vcpu_quota": "Account quotas are nowhere near their limits. The limit that's being hit is a table setting."
+   }
+  },
+  {
+   "id": "cl-0080",
+   "dx": "blob_archived",
+   "from": "Data science team",
+   "subj": "Retraining pipeline fails reading last year's training data",
+   "body": "Our monthly model retraining job failed last night. It reads every Parquet file under training/ in the 'mldata' storage account. This month's and last month's files load, but anything older errors out. Same job, same identity, same code as last month, when it worked.",
+   "c": {
+    "error": "Pipeline log: azure.core.exceptions.HttpResponseError: (BlobArchived) This operation is not permitted on an archived blob. Status 409, blob training/2026-02/part-0004.parquet",
+    "config": "Blob properties of training/2026-02/part-0004.parquet: Access tier Archive (inferred: false), Archive status: none, last modified 2026-03-01.\ntraining/2026-11/part-0001.parquet: Access tier Hot.",
+    "policy": "Storage account 'mldata' lifecycle management rule 'cost-tidy' (added 3 weeks ago): move blobs to Archive tier when last modified > 90 days. Filter: none (applies to all containers).",
+    "iam": "Pipeline managed identity has Storage Blob Data Reader on the account.",
+    "nsg": "Storage firewall: the pipeline subnet is allowed; newer files download fine from the same job."
+   },
+   "key": [
+    "error",
+    "config",
+    "policy"
+   ],
+   "why": "A cost-saving lifecycle rule moved every blob older than 90 days, training data included, to the Archive tier. Archived blobs are offline: reading one returns 409 BlobArchived until it's rehydrated to Hot or Cool, which can take hours. Rehydrate the training set and scope the rule with a prefix filter so it skips training/.",
+   "lesson": "409 BlobArchived means the blob is offline in the Archive tier, not missing or forbidden. Lifecycle rules without a filter hit every container; check them when old data suddenly 'breaks'.",
+   "topics": [
+    "Azure Storage",
+    "Lifecycle management"
+   ],
+   "near": {
+    "storage_firewall": "The same job reads the newer files through the same firewall. Only the old blobs fail, and with 409, not 403.",
+    "rbac_missing": "The identity can read: it reads the Hot blobs fine. The old ones are offline in Archive."
+   }
+  },
+  {
+   "id": "cl-0081",
+   "dx": "configmap_subpath",
+   "set": "k8s",
+   "from": "Payments team",
+   "subj": "Turned off the new checkout flag, half the services still use it",
+   "body": "We disabled 'new_checkout' in the feature-flags ConfigMap 40 minutes ago because it was causing failed payments. The cart service picked it up within a minute, but the payments service still has it on. Both services hot-reload the flags file. We didn't restart anything because the docs say we don't need to.",
+   "c": {
+    "spec": "payments deployment:\n  volumeMounts:\n  - name: flags\n    mountPath: /app/config/flags.yaml\n    subPath: flags.yaml\ncart deployment:\n  volumeMounts:\n  - name: flags\n    mountPath: /app/config",
+    "logs": "cart: 'flags reloaded: new_checkout=false' 10:02:14.\npayments: last 'flags reloaded' at startup 3 days ago.\n\nChecking the files directly:\nkubectl exec payments-7c… -- cat /app/config/flags.yaml → new_checkout: true\nkubectl exec cart-5d… -- cat /app/config/flags.yaml → new_checkout: false\nkubectl get cm feature-flags -o yaml → new_checkout: false",
+    "rollout": "No new revision for either deployment in 3 days. The ConfigMap was edited at 10:01.",
+    "events": "Only Normal events. No warnings."
+   },
+   "key": [
+    "spec",
+    "logs"
+   ],
+   "why": "The payments deployment mounts the flags file with subPath. A subPath mount is a copy made when the container starts, so kubelet never updates it when the ConfigMap changes. The cart service mounts the whole directory, which kubelet updates via a symlink swap, so it reloaded. Restart payments to pick up the change, and switch it to a directory mount.",
+   "lesson": "ConfigMap volumes update in place, but subPath mounts never do. If one consumer sees an edit and another doesn't, compare their volumeMounts.",
+   "topics": [
+    "ConfigMaps",
+    "Kubernetes"
+   ],
+   "near": {
+    "config_not_reloaded": "Payments would reload if the file changed, but the file inside its container still says true. The mount never got the update."
+   }
+  },
+  {
+   "id": "cl-0082",
+   "dx": "volume_zone_conflict",
+   "set": "k8s",
+   "from": "Billing platform",
+   "subj": "billing-db-1 stuck Pending since the node group cost change",
+   "body": "After this morning's cost-optimisation change to our node groups, the billing database StatefulSet came back with billing-db-0 Running but billing-db-1 Pending for two hours. The cluster has plenty of spare nodes and the scheduler isn't complaining about CPU or memory.",
+   "c": {
+    "describe": "Events:\n  Warning  FailedScheduling  default-scheduler  0/6 nodes are available: 6 node(s) had volume node affinity conflict. preemption: 0/6 nodes are available: 6 Preemption is not helpful for scheduling.",
+    "storage": "PVC data-billing-db-1 Bound → pv-7f21 (gp3, 200Gi).\nkubectl get pv pv-7f21 -o yaml: nodeAffinity: topology.ebs.csi.aws.com/zone In [eu-west-1b]\nPVC data-billing-db-0 → zone eu-west-1a.",
+    "node": "kubectl get nodes -L topology.kubernetes.io/zone: 3 nodes eu-west-1a, 3 nodes eu-west-1c, 0 in eu-west-1b. All Ready, 30-45% used.",
+    "change": "\"We cut the node group to two subnets (1a and 1c) to save NAT gateway costs. Done at 08:00.\"",
+    "top": "Nodes have plenty of free CPU and memory."
+   },
+   "key": [
+    "describe",
+    "storage",
+    "node"
+   ],
+   "why": "billing-db-1's EBS volume lives in eu-west-1b, and an EBS volume can only attach to a node in its own zone. The node-group change removed every node in 1b, so no node can mount it and the pod stays Pending with 'volume node affinity conflict'. Add a node in 1b back (or move the data to a volume in a remaining zone).",
+   "lesson": "'volume node affinity conflict' means the pod's PersistentVolume is in a zone where no suitable node exists. Zonal block storage ties stateful pods to a zone, so check PV zones before shrinking node groups' zones.",
+   "topics": [
+    "Persistent volumes",
+    "AWS EKS"
+   ],
+   "near": {
+    "insufficient_resources": "The scheduler reports a volume affinity conflict on all 6 nodes, not a lack of CPU or memory.",
+    "rwo_multiattach": "The volume isn't attached anywhere else. There's just no node in its zone to attach to."
+   }
   }
  ]
 }

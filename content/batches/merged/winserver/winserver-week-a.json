@@ -1,0 +1,224 @@
+{
+  "pack": "winserver",
+  "new_diagnoses": {
+    "rds_lic_server_unreachable": {
+      "name": "RD license server not reachable or not configured",
+      "cat": "srv",
+      "aka": [
+        "rds",
+        "license server",
+        "licensing",
+        "cal",
+        "cals",
+        "discovery"
+      ]
+    },
+    "rds_cals_exhausted": {
+      "name": "All RDS CALs already issued",
+      "cat": "srv",
+      "aka": [
+        "rds",
+        "cal",
+        "cals",
+        "licenses",
+        "exhausted",
+        "out of cals",
+        "issued"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "dx": "dfs_target_priority",
+      "from": "Leeds office manager",
+      "subj": "Leeds: opening drawings from the P: drive takes forever",
+      "body": "Since about two weeks ago, opening anything from P:\\ (Projects) in the Leeds office is painfully slow. A 40 MB drawing takes a minute. The Leeds server is right there in the comms room and IT says it's fine. Head office people say P: is quick for them.",
+      "c": {
+        "shares": "DFS Management, \\\\corp.example\\shares\\Projects, folder targets:\n  \\\\FILES-HQ\\Projects   Site: HQ    Referral ordering: First among all targets\n  \\\\FILES-LDS\\Projects  Site: LDS   Referral ordering: (none)\nNamespace ordering method: Lowest cost. DFSR backlog HQ↔LDS: 0.",
+        "ask": "On a Leeds PC: dfsutil cache referral shows \\\\corp.example\\shares\\Projects → \\\\FILES-HQ\\Projects [ACTIVE, TARGETSET]  \\\\FILES-LDS\\Projects. Explorer's DFS tab also shows FILES-HQ as active.",
+        "change": "Change log, 3 weeks ago: 'FILES-LDS disk replacement. Temporarily set FILES-HQ as first target so Leeds users keep working.' Closed as complete, no follow-up task.",
+        "nltest": "On a Leeds PC: nltest /dsgetsite → LDS. Subnet 10.40.0.0/16 is mapped to site LDS.",
+        "net": "Leeds → HQ WAN: 30 ms, 100 Mbit/s, about 70% used during the day. FILES-LDS reachable on 445 from every Leeds PC."
+      },
+      "key": [
+        "shares",
+        "ask"
+      ],
+      "why": "During a disk swap someone set the HQ target to 'First among all targets' so Leeds users would fail over to it, and never put it back. That setting overrides site costing, so every client, including Leeds, gets FILES-HQ first and opens files over the WAN. Clear the override so Leeds gets its local target again.",
+      "lesson": "If a branch uses a remote DFS target while its site mapping is correct, check target referral ordering. 'First among all targets' beats site cost for every client.",
+      "topics": [
+        "DFS Namespaces",
+        "AD Sites"
+      ],
+      "near": {
+        "subnet_missing": "The Leeds subnet is mapped to site LDS and nltest confirms it. The client knows its site; the referral ordering ignores it.",
+        "dfs_target_offline": "FILES-LDS is online and reachable. Clients just aren't sent to it first."
+      }
+    },
+    {
+      "dx": "rds_lic_mode",
+      "from": "Service desk",
+      "subj": "Remote desktop farm refusing everyone this morning",
+      "body": "All users connecting to the remote apps farm (RDSH01-04) get 'The remote session was disconnected because there are no Remote Desktop client access licenses available for this computer.' The farm went live about four months ago. We bought 250 CALs at the time and the license server shows them installed.",
+      "c": {
+        "svc": "RD Licensing Diagnoser on RDSH01: Licensing mode: Per Device. License server: LIC01 (reachable). Warning: the license server LIC01 does not have any Per Device CALs installed for this RD Session Host. Grace period: expired.",
+        "events": "RDSH01 System log: TerminalServices-RemoteConnectionManager warnings since 07:02 that the RD Licensing grace period has expired and the server cannot obtain a license.",
+        "pki": "Not relevant: RDP certificate on RDSH01-04 valid until 2027 and trusted by clients.",
+        "gpresult": "GPO 'RDS - Session Hosts' applied: 'Set the Remote Desktop licensing mode' = Per Device; 'Use the specified Remote Desktop license servers' = LIC01.corp.example.",
+        "change": "Purchase record: '250 x RDS User CALs' activated on LIC01 in August. The RDS GPO was copied from the old 2012 farm."
+      },
+      "key": [
+        "svc",
+        "gpresult",
+        "change"
+      ],
+      "why": "The license server holds Per User CALs, but the session hosts are set to Per Device by a GPO copied from the old farm. A Per Device host can't use Per User CALs, so the hosts ran on the 120-day grace period and stopped accepting connections when it expired this morning. Set the licensing mode to Per User to match the CALs.",
+      "lesson": "Licensing mode on the session host must match the CAL type on the license server. The RD Licensing Diagnoser shows both. A farm that works for ~120 days and then refuses everyone is a grace period that ended because licensing never actually worked.",
+      "topics": [
+        "Remote Desktop Services",
+        "Group Policy"
+      ],
+      "near": {
+        "rds_license_grace": "The grace period did expire, but that's the symptom. Why couldn't the hosts get a license from a server with 250 CALs?",
+        "rds_lic_server_unreachable": "LIC01 is configured and reachable. The diagnoser finds it; it just has no CALs of the type the hosts ask for.",
+        "rds_cals_exhausted": "None of the 250 CALs can be issued to these hosts at all: they're User CALs and the hosts ask for Device CALs."
+      }
+    },
+    {
+      "dx": "cluster_cno_perms",
+      "from": "Storage & Windows team",
+      "subj": "New clustered file server won't come online",
+      "body": "I'm adding a clustered file server, FS-FINANCE, to our two-node cluster CLU01. The wizard finishes with warnings and its network name resource fails. Everything already on the cluster is fine. Both nodes look healthy.",
+      "c": {
+        "events": "CLU01 System log: Event 1194 FailoverClustering: Cluster network name resource 'FS-FINANCE' failed to create its associated computer object in domain 'corp.example' during: Resource online. ... The associated error code is: -1073741790. Ensure the cluster identity 'CLU01$' has Create Computer Objects permissions.",
+        "adobj": "Get-ADComputer CLU01 → OU=Clusters,OU=Servers,DC=corp,DC=example, Enabled: True.\n(Get-Acl 'AD:OU=Clusters,OU=Servers,DC=corp,DC=example').Access: Domain Admins Full Control; CORP\\Server-Admins Create/Delete Computer objects. No entry for CLU01$.",
+        "change": "Change log, last month: 'Rebuilt OU=Servers structure with least-privilege delegation (security audit).'",
+        "svc": "Failover Cluster Manager: nodes NODE1 and NODE2 Up, quorum (disk witness) healthy, existing roles FS-HR and SQL-AG online.",
+        "dns": "No A record for FS-FINANCE yet. Records for CLU01, FS-HR and SQL-AG correct."
+      },
+      "key": [
+        "events",
+        "adobj"
+      ],
+      "why": "To bring a new role online, the cluster's computer account (CLU01$) creates a computer object for the role's network name in its own OU. The OU was rebuilt last month without the ACE that let CLU01$ create computer objects, so the creation fails with access denied (-1073741790 = 0xC0000022) and the network name stays offline. Grant CLU01$ Create Computer objects on the OU, or prestage FS-FINANCE and give CLU01$ full control of it.",
+      "lesson": "Event 1194 means the cluster name object (CNO) couldn't create or update the role's computer object. Check the CNO's permissions on its OU, or prestage the object, especially after OU or delegation changes.",
+      "topics": [
+        "Failover Clustering",
+        "Active Directory"
+      ],
+      "near": {
+        "cluster_quorum": "Quorum is healthy and the other roles are online. Only creating the new role's AD object fails."
+      }
+    },
+    {
+      "dx": "pending_reboot",
+      "from": "Femi, DBA",
+      "subj": "SQL Server update setup stops at the rules check on SQL03",
+      "body": "I'm trying to apply the latest cumulative update to SQL03. Setup stops on the rules page with a failed rule and won't go further. The same CU went on SQL01 and SQL02 last night without a problem. I have local admin and the account works.",
+      "c": {
+        "svc": "SQL03: Server Manager shows 'Pending restart'. HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending exists. PendingFileRenameOperations has 14 entries. Last boot 37 days ago.",
+        "ask": "Setup rule list: 'Restart computer: Failed. A computer restart is required. You must restart this computer before installing SQL Server.' Other rules passed.",
+        "change": "SQL03 is tagged 'no automatic restart' in the patch tool (month-end batch jobs). November's Windows updates installed on SQL03 on the 12th and have been waiting for a restart since.",
+        "adobj": "Femi's admin account: enabled, member of SQL03\\Administrators via SQL-Admins.",
+        "events": "Only informational events. Disk C: 61 GB free."
+      },
+      "key": [
+        "svc",
+        "ask",
+        "change"
+      ],
+      "why": "SQL03 is excluded from automatic restarts, so last month's Windows updates are still waiting to finish. SQL Server setup checks for a pending restart and refuses to continue until there isn't one. Schedule a restart, then run the CU.",
+      "lesson": "Installers that refuse to start on one server out of many often hit a pending restart. Check RebootPending and PendingFileRenameOperations, and remember that 'no automatic restart' servers pile up pending changes.",
+      "topics": [
+        "Windows Update",
+        "SQL Server"
+      ],
+      "near": {
+        "wsus_not_approved": "Updates did install on SQL03. They're just waiting for a restart to finish."
+      }
+    },
+    {
+      "dx": "wsus_not_approved",
+      "from": "Security operations",
+      "subj": "Vulnerability scan: 41 servers still missing the November cumulative update",
+      "body": "Our scanner reports 41 servers without the November cumulative update. It came out three weeks ago and the update dashboard is green. We checked one, APP22, and Windows Update says 'You're up to date'. Most other servers have it.",
+      "c": {
+        "svc": "WSUS console (WSUS01), update '2026-11 Cumulative Update for Windows Server 2022': Approval: Install for 'Servers-Wave1', 'Workstations'. 'Servers-Wave2': Not approved. Servers-Wave2 has 41 members, all 'Needed'.",
+        "gpresult": "APP22: GPO 'WSUS - Servers Wave 2' applied: WUServer http://wsus01.corp.example:8530, client-side targeting group 'Servers-Wave2'.",
+        "change": "Last month: new computer group Servers-Wave2 created to stagger patching; 41 servers moved into it via client-side targeting. Automatic approval rule 'Security updates' still targets only Servers-Wave1 and Workstations.",
+        "net": "APP22 → wsus01:8530 reachable; last status report to WSUS 2 hours ago.",
+        "events": "APP22 Windows Update log: scan against wsus01 succeeded, 0 updates applicable."
+      },
+      "key": [
+        "svc",
+        "change"
+      ],
+      "why": "The 41 servers were moved to a new WSUS group, Servers-Wave2, but the automatic approval rule was never updated to include it, and nobody approved the CU for that group by hand. The servers scan WSUS fine and correctly see nothing approved for them, so they report 'up to date'. Approve the update for Servers-Wave2 and add the group to the rule.",
+      "lesson": "'Up to date' only means up to date with what WSUS approved for that computer's group. When a group misses patches, check approvals per group, including auto-approval rules after creating groups.",
+      "topics": [
+        "WSUS",
+        "Patching"
+      ],
+      "near": {
+        "wsus_retired_server": "The servers reach WSUS01 and reported two hours ago. The server is fine; the approvals aren't.",
+        "pending_reboot": "Nothing is waiting to finish: the scan found 0 applicable updates, so nothing was ever installed."
+      }
+    },
+    {
+      "dx": "svc_acct_password",
+      "from": "Payroll team lead",
+      "subj": "Payroll sync hasn't run since the weekend patching",
+      "body": "The payroll interface that pushes hours into the payroll system every night hasn't run since Sunday. Monday's and Tuesday's hours are missing. The app vendor says their software 'must not be running' on APP07. Nobody on our side changed anything.",
+      "c": {
+        "events": "APP07 System log since Sunday 03:12 (after patch restart):\nEvent 7038: The PayrollSync service was unable to log on as CORP\\svc-payroll with the currently configured password due to the following error: The user name or password is incorrect.\nEvent 7000: The PayrollSync service failed to start due to the following error: The service did not start due to a logon failure.",
+        "adobj": "Get-ADUser svc-payroll -Properties *: Enabled True, LockedOut False, PasswordLastSet 19 days ago, PasswordNeverExpires True. Description: 'Rotated per audit 2026-Q4'.",
+        "seclog": "DC01: Event 4771, svc-payroll, client 10.20.7.17 (APP07), failure code 0x18, at each start attempt.",
+        "change": "Security project 19 days ago: rotated passwords for all service accounts older than 2 years. The ticket lists svc-payroll; the task to update APP07 was not done.",
+        "svc": "APP07: PayrollSync stopped (Automatic). Log On As: CORP\\svc-payroll. 'Log on as a service' still granted to svc-payroll via GPO."
+      },
+      "key": [
+        "events",
+        "change"
+      ],
+      "why": "The svc-payroll password was rotated 19 days ago, but the service on APP07 still had the old password stored. The running service kept working until the patch restart on Sunday; at startup Windows tried the stored password, the DC rejected it (4771 0x18) and the service failed with 7038/7000. Update the password in the service settings (or move to a gMSA).",
+      "lesson": "Event 7038 'password is incorrect' after a restart points to a stored service password that no longer matches AD. A service can run for weeks after a rotation and only break at the next restart.",
+      "topics": [
+        "Service accounts",
+        "Event logs"
+      ],
+      "near": {
+        "svc_logon_right": "The 'Log on as a service' right is still granted, and 7038 says the password is wrong, not that the right is missing.",
+        "password_expired": "The password is set never to expire. It was deliberately changed 19 days ago."
+      }
+    },
+    {
+      "dx": "datastore_full",
+      "set": "virt",
+      "from": "Hyper-V on-call",
+      "subj": "Seven guests on the Hyper-V cluster went 'Paused-Critical' overnight",
+      "body": "At 02:40 seven virtual machines on HVCLU02 froze: Hyper-V Manager shows them as 'Paused-Critical' and resuming one just pauses it again a few seconds later. The rest of the cluster's workloads are running. Both nodes are up and nobody was working on the cluster last night.",
+      "c": {
+        "events": "Hyper-V-Worker, 02:40-02:44: '<VM>' has been paused because it has run out of disk space on 'C:\\ClusterStorage\\Volume2\\'. One event per affected VM.",
+        "datastore": "Get-ClusterSharedVolume: Volume1 4 TB, 41% used. Volume2 4 TB, 0 bytes free. Largest folder on Volume2: C:\\ClusterStorage\\Volume2\\Exports\\ERP-OLD (1.12 TB), created yesterday 22:05.",
+        "change": "\"Yesterday evening I exported the old ERP VM before we decommission it. I picked Volume2 because it had the most free space.\" (junior admin)",
+        "snap": "No checkpoints on any VM; no .avhdx files on Volume2.",
+        "cluster": "Both nodes Up, all CSVs Online (direct access), quorum healthy."
+      },
+      "key": [
+        "events",
+        "datastore",
+        "change"
+      ],
+      "why": "An Export-VM of a 1.1 TB VM landed on Volume2 and used its free space. The dynamically expanding disks of the VMs on that CSV then couldn't grow, so Hyper-V paused them (Paused-Critical) to protect their data. Move the export off the CSV, then resume the VMs.",
+      "lesson": "Paused-Critical means the VM's storage ran out of space. Check free space on the CSV first, and keep exports, ISOs and backups off production CSVs, especially when VMs use dynamically expanding disks.",
+      "topics": [
+        "Hyper-V",
+        "Cluster Shared Volumes"
+      ],
+      "near": {
+        "avhdx_merge_stuck": "There are no checkpoints or .avhdx files. The space went to an export folder.",
+        "thin_overcommit": "The VMs' disks fit easily on their own. A one-off export used the free space they needed to grow."
+      }
+    }
+  ]
+}

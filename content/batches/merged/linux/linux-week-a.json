@@ -1,0 +1,198 @@
+{
+  "pack": "linux",
+  "cases": [
+    {
+      "dx": "lxb_unit_masked",
+      "from": "Storage admin",
+      "subj": "No backups from files03 since the data migration",
+      "body": "The backup report says files03 hasn't produced an archive in 12 days. That's when we migrated its data to the new disks. The backup script works if I run it by hand. Other servers using the same timer setup are fine.",
+      "c": {
+        "systemctl": "$ systemctl status backup.timer\n○ backup.timer\n     Loaded: masked (Reason: Unit backup.timer is masked.)\n     Active: inactive (dead)\n$ systemctl start backup.timer\nFailed to start backup.timer: Unit backup.timer is masked.",
+        "perms": "$ ls -l /etc/systemd/system/backup.timer\nlrwxrwxrwx 1 root root 9 Dec  4 21:12 /etc/systemd/system/backup.timer -> /dev/null",
+        "history": "root's history on files03, 4 Dec:\n  systemctl stop backup.timer\n  systemctl mask backup.timer   # no backups during the rsync\n  rsync -aHAX /srv/data/ /mnt/newdata/\nNo matching 'unmask' afterwards.",
+        "df": "/srv/data 48% used. Backup repository on backup01: 61% used.",
+        "journal": "No backup.service runs since 4 Dec. Before that: daily at 01:30, all successful."
+      },
+      "key": [
+        "systemctl",
+        "history"
+      ],
+      "why": "During the migration someone masked backup.timer so backups wouldn't run during the copy, and never unmasked it. Masking links the unit to /dev/null, so systemd won't start it at all, by timer or by hand. Running the script directly bypasses systemd, which is why that works. Run systemctl unmask backup.timer and start it.",
+      "lesson": "'Loaded: masked' (a unit symlinked to /dev/null) is stronger than disabled: nothing can start it. 'Temporarily' masked units need an unmask on the change checklist.",
+      "topics": [
+        "systemd",
+        "Backups"
+      ],
+      "near": {
+        "not_enabled": "It's not just disabled: a disabled timer can still be started by hand. This one refuses because it's masked.",
+        "crond_stopped": "The schedule comes from a systemd timer, not cron, and the timer unit is masked."
+      }
+    },
+    {
+      "dx": "lxd_selinux_port",
+      "from": "Helen, Web team",
+      "subj": "nginx won't start after I added the admin site on 8090",
+      "body": "I added a small admin vhost to nginx on web05 listening on port 8090, ran nginx -t (syntax is ok), and restarted. Now nginx won't start at all, so the main site is down too! I've already checked that nothing else is on 8090. RHEL 9, same nginx config works on my Ubuntu VM.",
+      "c": {
+        "systemctl": "× nginx.service - The nginx HTTP and reverse proxy server\n     Active: failed (Result: exit-code)\nnginx[41822]: nginx: [emerg] bind() to 0.0.0.0:8090 failed (13: Permission denied)",
+        "selinux": "type=AVC msg=audit(1765961022.114:812): avc:  denied  { name_bind } for  pid=41822 comm=\"nginx\" src=8090 scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:unreserved_port_t:s0 tclass=tcp_socket permissive=0\n$ semanage port -l | grep http_port_t\nhttp_port_t   tcp   80, 81, 443, 488, 8008, 8009, 8443, 9000",
+        "ss": "Nothing listening on 8090. Ports 80/443 free now that nginx is down.",
+        "fw": "firewalld public zone: services http https; ports 8090/tcp (added this morning).",
+        "perms": "nginx runs its master process as root; /etc/nginx/conf.d/admin.conf root:root 0644."
+      },
+      "key": [
+        "systemctl",
+        "selinux"
+      ],
+      "why": "On RHEL, nginx runs as the SELinux domain httpd_t, which may only bind ports labelled http_port_t. 8090 isn't one, so the bind fails with EACCES (13) even though nginx starts as root, and the whole service fails. Ubuntu doesn't enforce SELinux, so the same config works there. Fix: semanage port -a -t http_port_t -p tcp 8090.",
+      "lesson": "bind() 'Permission denied' as root on an SELinux system means the port's label isn't allowed for that domain. Check AVCs for name_bind and label the port with semanage. Don't disable SELinux.",
+      "topics": [
+        "SELinux",
+        "nginx"
+      ],
+      "near": {
+        "port_in_use": "Error 13 is 'Permission denied'. A port already in use gives error 98, 'Address already in use', and ss shows 8090 free.",
+        "lxd_selinux_bool": "No boolean is the fix here: httpd_t needs the port itself labelled http_port_t.",
+        "fw_block": "The firewall only affects incoming traffic. nginx can't even open the socket."
+      }
+    },
+    {
+      "dx": "lxa_noexec_mount",
+      "from": "Backup vendor support (via Raj)",
+      "subj": "Backup agent installer dies even when run as root",
+      "body": "Raj here. The vendor's backup agent installer (agent-installer.run) fails on our three new app servers, but worked fine on the old ones. I'm running it with sudo. The vendor says 'your server must be broken'. Output is below.",
+      "c": {
+        "error": "$ sudo ./agent-installer.run\nVerifying archive integrity... All good.\nUncompressing Backup Agent 9.2...\n./agent-installer.run: line 412: /tmp/selfgz30218/install.sh: Permission denied",
+        "perms": "$ sudo ls -l /tmp/selfgz30218/install.sh\n-rwxr-xr-x. 1 root root 18233 Dec 17 10:41 /tmp/selfgz30218/install.sh\n$ findmnt /tmp\nTARGET SOURCE FSTYPE OPTIONS\n/tmp   tmpfs  tmpfs  rw,nosuid,nodev,noexec,relatime",
+        "history": "New servers built with the CIS hardening role last week. /etc/fstab: 'tmpfs /tmp tmpfs defaults,nosuid,nodev,noexec 0 0'. The old servers predate the role.",
+        "selinux": "No AVC denials during the install attempt.",
+        "df": "/tmp tmpfs 3.9G, 2% used."
+      },
+      "key": [
+        "error",
+        "perms"
+      ],
+      "why": "The self-extracting installer unpacks into /tmp and then runs install.sh from there. The CIS hardening mounts /tmp with noexec, so the kernel refuses to execute anything on it, even a root-owned 755 file run by root. Point the installer at another directory (most accept TMPDIR or --target) instead of removing noexec.",
+      "lesson": "'Permission denied' on an executable file with correct mode and owner, even as root: check the mount options for noexec. Hardened builds often mount /tmp, /var/tmp and /dev/shm noexec.",
+      "topics": [
+        "Mount options",
+        "Hardening"
+      ],
+      "near": {
+        "script_not_exec": "The file is mode 755 and owned by root. The filesystem forbids executing it.",
+        "selinux_context": "There are no AVC denials. The refusal comes from the mount's noexec option."
+      }
+    },
+    {
+      "dx": "lxc_pg_max_conn",
+      "from": "E-commerce on-call",
+      "subj": "Random 500 errors since we added app servers for the holiday rush",
+      "body": "Yesterday we scaled the shop from 4 to 10 app servers for the holiday traffic. Since then, a few percent of page loads return a 500 error, more at busy times. The database server barely breaks a sweat, CPU 20%. Rolling back the app version didn't help.",
+      "c": {
+        "error": "App log (several servers): psycopg2.OperationalError: connection to server at \"db01\" (10.0.3.10), port 5432 failed: FATAL:  sorry, too many clients already",
+        "proc": "db01: postgres=# SHOW max_connections; → 100\npostgres=# SELECT state, count(*) FROM pg_stat_activity GROUP BY 1; → idle 91, active 6, (null) 3\nCPU 20%, memory 45%.",
+        "change": "\"Each app server keeps a pool of 20 connections. That was fine with 4 servers.\" No PgBouncer in front of db01.",
+        "journal": "postgresql journal: repeated 'FATAL:  sorry, too many clients already' since yesterday 14:10.",
+        "fw": "db01 firewall allows 5432 from the app subnet 10.0.2.0/24; all 10 app servers are in it."
+      },
+      "key": [
+        "error",
+        "proc",
+        "change"
+      ],
+      "why": "Ten app servers × a pool of 20 means up to 200 connections, but PostgreSQL allows 100. Most of those connections sit idle in pools, yet each one uses a slot, so new connections are refused with 'too many clients already' and those requests fail. Shrink the pools, add PgBouncer, or raise max_connections carefully.",
+      "lesson": "Count connections: app instances × pool size must stay under max_connections, with headroom for admin and jobs. Scaling out the app tier multiplies database connections even when the load doesn't.",
+      "topics": [
+        "PostgreSQL",
+        "Capacity"
+      ],
+      "near": {
+        "pg_hba_reject": "pg_hba rejection says 'no pg_hba.conf entry' and fails every time. This fails only when the slots are full.",
+        "fd_limit": "PostgreSQL itself refuses at its configured max_connections; no 'Too many open files' anywhere."
+      }
+    },
+    {
+      "dx": "lxb_tasksmax",
+      "from": "Integration team",
+      "subj": "Message broker bridge falls over at the 9 o'clock peak",
+      "body": "Our Java bridge service (bridge.service on int02) moves messages between two brokers. Every weekday around 09:00, when partners connect, it starts failing and has to be restarted. It's been doing this since the server rebuild last month. Memory looks fine, there's 10 GB free.",
+      "c": {
+        "journal": "bridge[2214]: [ERROR] java.lang.OutOfMemoryError: unable to create native thread: possibly out of memory or process/resource limits reached\nbridge[2214]: [WARN] Failed to start consumer thread for partner-137",
+        "systemctl": "● bridge.service - Message bridge\n     Loaded: loaded (/etc/systemd/system/bridge.service; enabled)\n    Drop-In: /etc/systemd/system/bridge.service.d\n             └─hardening.conf\n     Active: active (running) since Wed 08:31\n      Tasks: 512 (limit: 512)\n     Memory: 2.1G",
+        "history": "/etc/systemd/system/bridge.service.d/hardening.conf (added by the rebuild playbook):\n[Service]\nTasksMax=512\nNoNewPrivileges=yes",
+        "proc": "free -m: 16 GB total, 5.6 GB used. JVM heap -Xmx4g, 2.1 GB in use. ulimit -u for user bridge: 4096. kernel.pid_max 4194304.",
+        "others": "\"Only the bridge. Partners connect more at 9, each one gets its own consumer threads.\""
+      },
+      "key": [
+        "journal",
+        "systemctl",
+        "history"
+      ],
+      "why": "The rebuild playbook added a drop-in that caps the service at TasksMax=512. Every Java thread counts as a task, so when partners connect at 09:00 the JVM reaches 512 and can't create more threads. Java reports that as OutOfMemoryError 'unable to create native thread' even though memory is plentiful. Raise TasksMax for this service.",
+      "lesson": "'unable to create native thread' with free memory is a thread/process limit. Check the systemd 'Tasks: N (limit: N)' line before ulimits or heap settings.",
+      "topics": [
+        "systemd",
+        "Java"
+      ],
+      "near": {
+        "oom": "Nothing was killed and 10 GB is free. The Java error mentions memory, but the cause is the thread limit.",
+        "nproc_limit": "The user's nproc ulimit is 4096. The service stops at exactly 512, the cgroup's TasksMax."
+      }
+    },
+    {
+      "dx": "lxc_ssh_hostkey_changed",
+      "from": "Backup operator",
+      "subj": "Nightly rsync to web02 failing since it was reinstalled",
+      "body": "web02 was reinstalled on Monday (same name, same IP). Since then the nightly rsync from backup01 to web02 fails. The ops team copied our backup user's public key back onto web02, and I checked authorized_keys myself. When I ssh to web02 from my laptop it works.",
+      "c": {
+        "error": "backup01 cron mail:\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n...\nOffending ED25519 key in /home/backup/.ssh/known_hosts:14\nHost key verification failed.\nrsync: connection unexpectedly closed (0 bytes received so far) [sender]",
+        "journal": "web02 sshd journal at the backup time: 'Connection closed by 10.0.9.5 port 51244 [preauth]'. No authentication attempt logged.",
+        "perms": "web02: /home/backup/.ssh 700, authorized_keys 600, owned by backup. Key matches backup01's id_ed25519.pub.",
+        "others": "\"I ssh'd to web02 from my laptop on Monday and just typed 'yes' at the fingerprint prompt.\"",
+        "change": "Monday: web02 reinstalled from the standard image; new SSH host keys generated at first boot."
+      },
+      "key": [
+        "error",
+        "change"
+      ],
+      "why": "Reinstalling web02 generated new SSH host keys. backup01's known_hosts still holds the old key, so ssh aborts the connection with 'REMOTE HOST IDENTIFICATION HAS CHANGED' before it even tries the backup user's key. The laptop worked because it had never connected before and the operator accepted the new key. Verify the new fingerprint, then ssh-keygen -R web02 on backup01 and reconnect.",
+      "lesson": "'Host key verification failed' is about the server's identity, not your login key. After a rebuild, check the new fingerprint and update known_hosts, or keep host keys across rebuilds. Never turn off StrictHostKeyChecking to make it go away.",
+      "topics": [
+        "SSH",
+        "Rebuilds"
+      ],
+      "near": {
+        "ssh_key_missing": "The key is in authorized_keys with correct permissions. The client never gets as far as offering it.",
+        "sshd_no_pubkey": "sshd logs no authentication attempt at all. The client disconnects during the host key check."
+      }
+    },
+    {
+      "dx": "cache_battery",
+      "set": "virt",
+      "from": "DBA team",
+      "subj": "Every database VM on the SAS datastore slow to commit since Saturday",
+      "body": "Since Saturday morning, commits on all our database VMs that live on datastore DS-SAS02 take ages: SQL transaction log flushes went from 1 ms to 30-50 ms. Queries that only read seem OK. VMs on the other datastores are normal. The storage team says no disks have failed.",
+      "c": {
+        "perf": "esxtop (disk device for DS-SAS02): DAVG/cmd writes 38 ms, reads 4 ms, KAVG 0.02 ms, QUED 0. CPU ready <1% on all VMs, no ballooning.",
+        "array": "Array SAS-ARR02: Controller A: cache battery 'Failed' (since Sat 06:14). Write cache: Disabled (write-through mode, battery protection unavailable). Controller B: cache mirroring offline. All 24 disks Online, no rebuilds.",
+        "events": "vmkernel.log: no path or SCSI sense errors. vCenter alarm: 'Datastore DS-SAS02 latency high' since Saturday.",
+        "paths": "DS-SAS02: 4 paths, 2 Active (I/O), 2 Active, Round Robin as recommended. No dead paths.",
+        "scope": "\"Only DS-SAS02. DS-SSD01 on the other array is fine.\""
+      },
+      "key": [
+        "perf",
+        "array"
+      ],
+      "why": "The array's cache battery failed on Saturday, so the controllers turned write cache off to protect data and switched to write-through. Every write now waits for the spinning disks instead of being acknowledged from cache, so write latency jumped to ~38 ms while reads barely changed. Replace the battery; write-back caching comes back once it's charged.",
+      "lesson": "A sudden jump in write latency (high DAVG, low KAVG) with normal reads and healthy disks: check whether the array or RAID controller dropped to write-through because of a failed or learning cache battery.",
+      "topics": [
+        "Storage arrays",
+        "vSphere"
+      ],
+      "near": {
+        "raid_rebuild": "All 24 disks are online and no rebuild is running. The write cache is off.",
+        "queue_depth": "Nothing is queuing on the host (KAVG ~0, QUED 0). The array itself is slow to acknowledge writes."
+      }
+    }
+  ]
+}

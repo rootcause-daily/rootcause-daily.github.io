@@ -1,0 +1,201 @@
+{
+  "pack": "helpdesk",
+  "cases": [
+    {
+      "dx": "hdc_dock",
+      "from": "Oliver, Sales",
+      "subj": "Big screens and network cable dead at my desk",
+      "body": "When I plug my laptop in at my desk, neither of the big monitors comes on and the wired network doesn't work. The laptop screen is fine and I'm on Wi-Fi for now. I've unplugged and replugged everything twice. This is desk 4.12, it was fine on Friday.",
+      "c": {
+        "remote": "With the USB-C cable plugged in: Display settings shows 1 display. Device Manager: no 'Realtek USB GbE Family Controller'; 'Unknown USB Device (Device Descriptor Request Failed)' appears under USB controllers and disappears when unplugged. Charging icon: 'Plugged in, charging' (slowly).",
+        "others": "\"My colleague tried her laptop at my desk: same thing, nothing on the screens. I took mine to desk 4.14 and everything works there.\"",
+        "ipcfg": "Wi-Fi: 10.30.12.88/22, gateway and DNS from corporate DHCP. Ethernet: 'Media disconnected' (no adapter present when docked).",
+        "change": "\"The cleaners moved all the desks over the weekend to hoover. Everything was plugged back in.\"",
+        "logs": "System log: Kernel-PnP 'Device USB\\VID_0000&PID_0002 had a problem starting' each time the cable is connected at desk 4.12. Nothing on Friday."
+      },
+      "key": [
+        "others",
+        "remote"
+      ],
+      "why": "The laptop works on another desk's docking station, and a different laptop fails on this one, so the fault follows the dock at desk 4.12, not the laptop. Windows sees only an unknown USB device that fails enumeration, so the dock's display and network chips never appear. Power-cycle the dock from the wall (check its power brick after the desk move) and replace it if it still fails.",
+      "lesson": "Swap to isolate: if two laptops fail on one docking station and one laptop works on another, it's the dock. When displays and wired network fail together, suspect the thing they share.",
+      "topics": [
+        "Docking stations",
+        "Troubleshooting method"
+      ],
+      "near": {
+        "display_cable": "The network fails too, and so does a colleague's laptop. Monitor cables can't explain that; the shared box can.",
+        "driver": "The same laptop works fine at desk 4.14 with the same drivers."
+      }
+    },
+    {
+      "dx": "hdd_fast_startup",
+      "from": "Brenda, Accounts",
+      "subj": "VPN keeps saying I need to restart, I turn my PC off every night!",
+      "body": "For a week now the new VPN client says 'A restart is required to complete the installation' and won't connect. IT told me to restart, but I shut my computer down EVERY evening and turn it on every morning. It still says it. I don't know what else you want me to do.",
+      "c": {
+        "res": "Task Manager > Performance > CPU: Up time 9:02:41:17 (9 days), even though the user shut down every evening.",
+        "logs": "System log, each morning: Kernel-Boot Event 27 'The boot type was 0x1.' (hybrid boot). Kernel-General shows the last full start 9 days ago. VPN installer: 'Restart required to finish driver installation' since then.",
+        "remote": "Control Panel > Power Options > Choose what the power buttons do: 'Turn on fast startup (recommended)' is ticked. Her routine: Start > Power > Shut down.",
+        "chg": "VPN client v7 pushed to all laptops last Monday. Most users finished the install after their next restart.",
+        "ad": "Account enabled, VPN group membership correct."
+      },
+      "key": [
+        "res",
+        "logs",
+        "remote"
+      ],
+      "why": "With Fast Startup on, 'Shut down' hibernates the Windows kernel and drivers instead of really shutting down, so the next power-on resumes the same session (boot type 0x1) and the uptime keeps growing. The VPN installer needs a real restart to load its new driver, so it never finishes. Use Restart, which always does a full restart, or turn off Fast Startup.",
+      "lesson": "Shut down ≠ restart with Fast Startup on. Check uptime when someone says they 'turn it off every night'. Restart (or shutdown /s /t 0) does a full restart and clears pending installs.",
+      "topics": [
+        "Windows",
+        "Power management"
+      ],
+      "near": {
+        "pending_reboot": "There is a pending restart, but why do nine nightly shutdowns not clear it? Look at the uptime and the boot type."
+      }
+    },
+    {
+      "dx": "hdb_mfa_fatigue",
+      "from": "Andrzej, Logistics",
+      "subj": "Authenticator app has gone mad, please fix it",
+      "body": "My Authenticator app is broken. Last night it kept popping up sign-in requests I wasn't doing, maybe 30 times, from about 1 am. I was trying to sleep. This morning my Outlook looks normal. Can you reinstall the app or something so it stops?",
+      "c": {
+        "logs": "Entra sign-in log for Andrzej, 01:02-02:14: 31 sign-ins from 203.0.113.77 (unfamiliar location, Windows/Chrome). Password: correct each time. MFA: 'Denied by user' x9, 'Timed out' x21, then 02:14 'MFA completed in the cloud: approved via Authenticator notification'. Session issued.",
+        "error": "\"Hmm... I might have pressed approve once just to make it stop. I was half asleep.\"",
+        "remote": "Outlook on the web > Rules: new rule 'x' created 02:19: move messages containing 'invoice' or 'payment' to RSS Feeds and mark as read.",
+        "ad": "Account enabled, not locked. Password last changed 4 months ago. MFA method: Authenticator push without number matching (legacy policy).",
+        "others": "\"Nobody else mentioned it.\""
+      },
+      "key": [
+        "logs",
+        "error"
+      ],
+      "why": "An attacker already had Andrzej's password and kept triggering sign-ins until he approved a push just to make the prompts stop. That approval gave them a session, and they immediately set up a rule to hide invoice emails, a classic preparation for payment fraud. Revoke sessions, reset the password, remove the rule, and turn on number matching.",
+      "lesson": "A flood of MFA prompts the user didn't start means their password is compromised and someone is trying to wear them down. Treat it as an incident. Number matching and 'report suspicious activity' stop this.",
+      "topics": [
+        "MFA",
+        "Account compromise"
+      ],
+      "near": {
+        "phish": "The password may well have been phished at some point, but what got the attacker in was the push approved at 02:14. That's the step to fix.",
+        "mfa_old_phone": "The Authenticator app works fine. It reliably delivered every prompt the attacker caused."
+      }
+    },
+    {
+      "dx": "timezone_wrong",
+      "from": "Henrik, Projects",
+      "subj": "My calendar shows every meeting an hour early",
+      "body": "Since I got back from the Lisbon site visit, my laptop's clock is an hour behind and Outlook shows all meetings an hour early. I nearly joined a call 60 minutes early yesterday. I changed the time back by hand yesterday, and this morning it's wrong again! Everyone else's is fine.",
+      "c": {
+        "clock": "w32tm /query /status: synced with DC01 2 minutes ago, offset 0.002 s. UTC time correct. Time zone: (UTC+00:00) Dublin, Edinburgh, Lisbon, London. Office standard: (UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna.",
+        "remote": "Settings > Time & language > Date & time: 'Set time zone automatically' Off. Time zone chosen manually. 'Set time automatically' On.",
+        "change": "\"In Lisbon I changed the time zone so my clock matched the hotel. Then yesterday I just set the clock forward an hour.\"",
+        "ad": "Account fine. Sign-ins, Teams and VPN all work normally.",
+        "others": "\"Colleagues who came on the trip didn't touch their settings and they're fine.\""
+      },
+      "key": [
+        "clock",
+        "remote",
+        "change"
+      ],
+      "why": "Henrik set his laptop to the Lisbon time zone on the trip and never changed it back. Underlying (UTC) time is correct and synced from the DC, so everything that depends on time works, but every local time is shown an hour behind. Setting the clock forward by hand only lasted until the next time sync corrected it. Set the time zone back (or turn on automatic time zone).",
+      "lesson": "Exactly one hour off (or a whole number of hours) with correct sync is a time zone problem, not a clock problem. Fix the zone and leave the clock to NTP; manual time changes are just overwritten.",
+      "topics": [
+        "Windows",
+        "Time"
+      ],
+      "near": {
+        "clock_skew": "Time sync is fine: offset 0.002 s, and sign-ins work. Only the zone used to display the time is wrong.",
+        "ntp_broken": "Sync works perfectly. It's what undid the manual change overnight."
+      }
+    },
+    {
+      "dx": "fan_noise",
+      "set": "aplus",
+      "from": "Front desk, vet clinic",
+      "subj": "Reception PC makes a horrible noise in the mornings",
+      "body": "The reception computer makes a horrible growling, buzzing sound when we switch it on in the morning. After half an hour or so it mostly goes quiet. Clients waiting in reception have commented on it. It still works fine otherwise.",
+      "c": {
+        "bios": "Hardware monitor at cold start: CPU 36 °C, CPU fan 1,180 RPM steady. SYS_FAN1 (rear case fan) jumping between 420 and 900 RPM; its usual reading is ~1,000 RPM.",
+        "visual": "Case open: the 80 mm rear case fan wobbles visibly as it spins and is caked in dust. The noise stops for a moment when the fan's hub is gently held still with a plastic spudger. CPU cooler and PSU fan spin smoothly.",
+        "swap": "Hard drive's power and data cables disconnected for a test boot to BIOS: the noise is unchanged.",
+        "symptom": "\"It's worst on cold mornings. It's a sort of grinding hum that changes pitch.\"",
+        "eventvwr": "No disk, WHEA or Kernel-Power errors."
+      },
+      "key": [
+        "bios",
+        "visual"
+      ],
+      "why": "The rear case fan's bearing is worn: it wobbles, its speed jumps around, and the noise stops when the hub is held still. Worn sleeve bearings are loudest when cold and quieten as the lubricant warms up, which matches the mornings. Replace the 80 mm fan (and clean the dust). Temperatures are fine for now, but a fan that stops will cause overheating.",
+      "lesson": "Isolate a noise to one component: unplug or briefly hold still each suspect safely, and read fan RPMs in the BIOS. An unsteady RPM reading plus a wobble means a bearing on its way out; replace it before it stops.",
+      "topics": [
+        "Hardware",
+        "Cooling"
+      ],
+      "near": {
+        "failed_disk": "The noise is the same with the hard drive disconnected, and there are no disk errors.",
+        "overheating": "Temperatures are normal for now. The problem is a worn fan, before it causes overheating."
+      }
+    },
+    {
+      "dx": "head_alignment",
+      "set": "aplus",
+      "from": "Office manager, architect's studio",
+      "subj": "Drawings from the inkjet look jagged and slightly fuzzy",
+      "body": "Since our inkjet came back from the repair shop with a new printhead, our drawings look wrong. Straight vertical lines look stepped or doubled, and small text is a bit fuzzy, like it's printed twice. Colours look normal and there are no gaps or streaks. We're using genuine ink.",
+      "c": {
+        "visual": "Nozzle-check page: every pattern complete, no gaps in any colour. Print of a test drawing: vertical lines have a sawtooth edge, offset by about 0.3 mm between alternate passes. Horizontal lines are clean.",
+        "change": "\"The repair shop replaced the printhead last week. They gave it back and said it's ready to use.\"",
+        "symptom": "\"If I set the print quality to the slowest 'high quality' mode, it looks almost OK.\"",
+        "swap": "Genuine replacement cartridges: no change.",
+        "post": "Printer powers on, initialises without errors and shows Ready.",
+        "bios": "Not applicable: this is a printer problem."
+      },
+      "key": [
+        "visual",
+        "change",
+        "symptom"
+      ],
+      "why": "After a new printhead is fitted, the printer has to be re-aligned so the left-to-right and right-to-left passes line up. That step was skipped, so the two passes land about 0.3 mm apart and vertical lines and text look doubled. The slow quality mode prints in one direction only, which is why it looks better. Run the printhead alignment utility.",
+      "lesson": "Doubled or jagged vertical lines with a perfect nozzle check mean the printhead is misaligned, not clogged. Always run alignment after replacing or reseating a printhead or moving the printer.",
+      "topics": [
+        "Printers",
+        "Inkjet"
+      ],
+      "near": {
+        "printhead_clog": "The nozzle check is complete in every colour. Clogs cause gaps and white lines, not doubled edges.",
+        "encoder_strip": "The offset is the same across the whole page and better in one-direction mode. A dirty encoder strip causes position errors in one area of the page or carriage errors."
+      }
+    },
+    {
+      "dx": "storage_full",
+      "set": "aplus",
+      "from": "Site supervisor (company phone)",
+      "subj": "Work phone won't take site photos and apps won't update",
+      "body": "My company phone won't take photos anymore, the camera just shows an error when I press the button. The site inspection app also says it couldn't save my report photos, and the app store has had 'updates pending' for weeks. I restarted it twice. Need it working for the site audit tomorrow.",
+      "c": {
+        "symptom": "Camera app: 'Not enough storage. Free up space to take photos.' Inspection app: 'Error saving attachment (storage unavailable).'",
+        "visual": "Settings > Storage: 127.6 GB of 128 GB used. Messaging app 61 GB (site group chats with auto-download of videos on), Photos 48 GB, apps 14 GB.",
+        "change": "\"I joined about ten site WhatsApp groups this year, everyone sends videos of the pours.\"",
+        "safemode": "Safe mode: camera gives the same storage error.",
+        "others": "\"The other supervisors' phones are fine, but they don't use the group chats much.\"",
+        "bios": "Not applicable: this is a phone.",
+        "post": "Phone boots normally to the lock screen."
+      },
+      "key": [
+        "symptom",
+        "visual"
+      ],
+      "why": "The phone's 128 GB is almost completely full, mostly with videos auto-downloaded by group chats and old photos. The camera, the inspection app and app updates all need free space to write, so they fail. Turn off media auto-download, clear chat media and back up and remove old photos (company cloud), then install the pending updates.",
+      "lesson": "When several unrelated apps fail to save or update at once, check device storage first. Chat apps' auto-downloaded media is the usual hidden hog.",
+      "topics": [
+        "Mobile devices",
+        "Storage"
+      ],
+      "near": {
+        "battery_worn": "The battery isn't the problem: every error is about saving, and Settings shows the storage at 127.6 of 128 GB."
+      }
+    }
+  ]
+}

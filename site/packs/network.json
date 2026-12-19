@@ -6892,6 +6892,551 @@
     "arp_spoof": "Nobody's attacking: the clone just booted with the same static IP. Check what was powered on at 15:09."
    },
    "from": "Infrastructure on-call"
+  },
+  {
+   "id": "nw-0076",
+   "dx": "win_scale",
+   "from": "Backup admin",
+   "subj": "Offsite backup crawls at 6 Mbit/s on a 500 Mbit line",
+   "body": "Our nightly copy to the offsite backup provider (about 90 ms away) used to finish by 3 am. Since last month it runs into the working day. We have a 500 Mbit internet line and the provider swears their side can take 1 Gbit. Speed tests from the same server are fine. It's the same flat speed every night, never faster or slower.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.30.1.50",
+       "198.51.100.70",
+       "TCP",
+       74,
+       "41022 → 6160 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=301911 TSecr=0 WS=128"
+      ],
+      [
+       "0.090211",
+       "198.51.100.70",
+       "10.30.1.50",
+       "TCP",
+       74,
+       "6160 → 41022 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1380 SACK_PERM TSval=881023 TSecr=301911"
+      ],
+      [
+       "0.090304",
+       "10.30.1.50",
+       "198.51.100.70",
+       "TCP",
+       66,
+       "41022 → 6160 [ACK] Seq=1 Ack=1 Win=64256 Len=0 TSval=302001 TSecr=881023"
+      ]
+     ],
+     "note": "Local capture on the backup server: our SYN carries WS=128, but the SYN/ACK has no window scale option, so scaling is off for the connection."
+    },
+    "far": "Provider's capture of the same connection: our SYN arrives with MSS=1380 and NO window scale option (it left our server with WS=128). Their stack supports scaling, but only offers it in the SYN/ACK when the SYN does, so the connection runs unscaled.",
+    "io": "Throughput flat at ~5.8 Mbit/s all night. Bytes in flight never exceed 65,535. RTT steady at 90 ms. No gaps.",
+    "expert": "No retransmissions, no duplicate ACKs, no zero windows. Only Chat-level notes.",
+    "change": "\"Last month the provider link was moved onto the new SD-WAN edge box.\"",
+    "device": "SD-WAN edge: TCP optimisation profile 'legacy-default' applied to the backup traffic class: MSS clamp 1380, 'strip TCP options: window-scale, timestamps' = enabled."
+   },
+   "key": [
+    "far",
+    "io",
+    "device"
+   ],
+   "why": "The new SD-WAN box strips the window scale option from our SYN, so neither side can scale its window and the receive window is stuck at 64 KB. At 90 ms RTT that caps one TCP stream at about 65,535 B / 0.09 s ≈ 5.8 Mbit/s, no matter how fast the line is. There is no loss, which is why it's perfectly flat.",
+   "lesson": "Flat throughput, no loss, and bytes in flight stuck at 65,535 means window scaling is gone. Max throughput ≈ window ÷ RTT. Compare the SYN at both ends to find the device stripping options.",
+   "topics": [
+    "TCP",
+    "WAN"
+   ],
+   "near": {
+    "link_saturated": "The line is mostly idle: one stream tops out at 5.8 Mbit/s with no loss or queuing, which is a window limit, not a full link.",
+    "zero_window": "The window never drops to zero. It just can't grow past 64 KB because scaling is off."
+   }
+  },
+  {
+   "id": "nw-0077",
+   "dx": "fw_idle_timeout",
+   "from": "Grace, BI team",
+   "subj": "Month-end report query never comes back",
+   "body": "The big month-end reconciliation query runs for about 40 minutes on the SQL server. Since the network refresh it never returns: the report tool just keeps spinning until someone cancels it hours later. The DBA says the query finishes on the server in 41 minutes. Shorter reports are fine.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.50.8.31",
+       "10.1.4.20",
+       "TDS",
+       1514,
+       "SQL batch"
+      ],
+      [
+       "0.001902",
+       "10.1.4.20",
+       "10.50.8.31",
+       "TCP",
+       60,
+       "1433 → 52211 [ACK] Seq=1 Ack=6213 Win=2101248 Len=0"
+      ],
+      [
+       "0.002110",
+       "10.1.4.20",
+       "10.50.8.31",
+       "TDS",
+       120,
+       "Response (in progress, DONEINPROC)"
+      ]
+     ],
+     "note": "Client capture on the report server. After frame 3, nothing more arrives on this connection for the next 3 hours."
+    },
+    "far": {
+     "pcap": [
+      [
+       "2461.880120",
+       "10.1.4.20",
+       "10.50.8.31",
+       "TDS",
+       1514,
+       "Response"
+      ],
+      [
+       "2462.181554",
+       "10.1.4.20",
+       "10.50.8.31",
+       "TCP",
+       1514,
+       "[TCP Retransmission] 1433 → 52211 [ACK] Seq=73 Ack=6213 Len=1460"
+      ],
+      [
+       "2462.783011",
+       "10.1.4.20",
+       "10.50.8.31",
+       "TCP",
+       1514,
+       "[TCP Retransmission] 1433 → 52211 [ACK] Seq=73 Ack=6213 Len=1460"
+      ],
+      [
+       "2463.985340",
+       "10.1.4.20",
+       "10.50.8.31",
+       "TCP",
+       1514,
+       "[TCP Retransmission] 1433 → 52211 [ACK] Seq=73 Ack=6213 Len=1460"
+      ]
+     ],
+     "note": "Capture on the SQL server. At 41 minutes the results are sent; none are ever ACKed."
+    },
+    "device": "Core firewall: %ASA-6-302014: Teardown TCP connection 812433 for dc:10.1.4.20/1433 to users:10.50.8.31/52211 duration 0:30:00 bytes 6421 Conn-timeout\nNew platform default idle timeout: 30 minutes. No TCP keepalives seen on the connection.",
+    "io": "One request, then a silent gap of 2,461 s on the connection before the server tries to send. Short reports finish in under a minute.",
+    "change": "\"The datacentre firewall pair was replaced three weeks ago during the network refresh.\""
+   },
+   "key": [
+    "far",
+    "device"
+   ],
+   "why": "The connection carries no packets while the server works on the query. After 30 idle minutes the new firewall deletes the session. When the results come at 41 minutes, the firewall has no state for them and drops them, so the server retransmits into a void and the client waits forever.",
+   "lesson": "Something that fails only past a fixed duration, with silence on the wire beforehand, points to an idle timeout. Compare the firewall's timeout with the longest quiet period, then enable TCP keepalives or raise the timeout for that flow.",
+   "topics": [
+    "Firewalls",
+    "TCP"
+   ],
+   "near": {
+    "slow_server": "The server finishes in 41 minutes and sends the results. They just never reach the client.",
+    "keepalive_race": "Nothing is racing here: the firewall removed an idle session, and there were no keepalives at all."
+   }
+  },
+  {
+   "id": "nw-0078",
+   "dx": "dns_aaaa",
+   "from": "Platform team",
+   "subj": "CI jobs take 3 minutes longer since the firewall migration",
+   "body": "Our build agents (ci-agent01..06) used to fetch dependencies from the artifact mirror in about 20 seconds. Since the firewall migration on Saturday, every job spends ages in 'Downloading...' and then carries on as if nothing happened. No errors, it's just slow. The mirror team says their response times are normal.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "2001:db8:20:5::31",
+       "2001:db8:4::10",
+       "TCP",
+       94,
+       "39812 → 443 [SYN] Seq=0 Win=64800 Len=0 MSS=1440 SACK_PERM WS=128"
+      ],
+      [
+       "1.031220",
+       "2001:db8:20:5::31",
+       "2001:db8:4::10",
+       "TCP",
+       94,
+       "[TCP Retransmission] 39812 → 443 [SYN] Seq=0 Win=64800 Len=0 MSS=1440 SACK_PERM WS=128"
+      ],
+      [
+       "3.079301",
+       "2001:db8:20:5::31",
+       "2001:db8:4::10",
+       "TCP",
+       94,
+       "[TCP Retransmission] 39812 → 443 [SYN] Seq=0 Win=64800 Len=0 MSS=1440 SACK_PERM WS=128"
+      ],
+      [
+       "7.175410",
+       "2001:db8:20:5::31",
+       "2001:db8:4::10",
+       "TCP",
+       94,
+       "[TCP Retransmission] 39812 → 443 [SYN] Seq=0 Win=64800 Len=0 MSS=1440 SACK_PERM WS=128"
+      ],
+      [
+       "15.367884",
+       "10.20.5.31",
+       "192.0.2.80",
+       "TCP",
+       74,
+       "51002 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM WS=128"
+      ],
+      [
+       "15.369120",
+       "192.0.2.80",
+       "10.20.5.31",
+       "TCP",
+       74,
+       "443 → 51002 [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0 MSS=1460 SACK_PERM WS=128"
+      ]
+     ],
+     "note": "ci-agent01 fetching one package. Every new connection repeats this pattern."
+    },
+    "f_dns": "mirror.example.com: A 192.0.2.80 and AAAA 2001:db8:4::10, both answered in 3 ms.",
+    "device": "New firewall: IPv4 policy migrated (CI → mirror tcp/443 allowed). IPv6 policy table: empty, default deny. Router still sends RAs with prefix 2001:db8:20:5::/64 on the CI VLAN.",
+    "io": "Each new HTTPS connection stalls ~15 s before data flows; once connected, transfers are fast.",
+    "change": "\"Saturday: old firewall replaced. The migration tool converted the IPv4 rules; IPv6 was 'phase 2'.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "The agents have IPv6 addresses from router advertisements and the mirror has an AAAA record, so they try IPv6 first. The new firewall has no IPv6 rules, so those SYNs are silently dropped. The download tool waits about 15 s before falling back to IPv4, which works. Add the IPv6 rules (or stop advertising IPv6 until they exist).",
+   "lesson": "Slow-but-successful first connections with SYNs to an IPv6 address retransmitted, then an IPv4 connection that works instantly, mean the IPv6 path is broken. Firewall migrations often miss the v6 policy.",
+   "topics": [
+    "IPv6",
+    "DNS"
+   ],
+   "near": {
+    "slow_server": "Once connected, the mirror answers in milliseconds. The delay is all before the IPv4 SYN is sent.",
+    "fw_drop_syn": "The firewall is dropping SYNs, but only IPv6 ones, and the client falls back to IPv4. That's why it's slow instead of failing."
+   }
+  },
+  {
+   "id": "nw-0079",
+   "dx": "wrong_mask",
+   "from": "Diego, Facilities IT",
+   "subj": "New badge server reaches the cloud but not half the door controllers",
+   "body": "We set up the new badge server (BADGE02, 10.20.5.77) on Friday. It syncs with the vendor cloud fine and talks to the door controllers in its own room. But the controllers in building B and the canteen show 'server offline'. Those are on different VLANs, but the old server could reach them.",
+   "c": {
+    "f_arp": {
+     "pcap": [
+      [
+       "0.000000",
+       "Dell_4e:12:9a",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.9.15? Tell 10.20.5.77"
+      ],
+      [
+       "1.002411",
+       "Dell_4e:12:9a",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.9.15? Tell 10.20.5.77"
+      ],
+      [
+       "2.004118",
+       "Dell_4e:12:9a",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.9.15? Tell 10.20.5.77"
+      ],
+      [
+       "5.330210",
+       "Dell_4e:12:9a",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.12.40? Tell 10.20.5.77"
+      ],
+      [
+       "6.331022",
+       "Dell_4e:12:9a",
+       "Broadcast",
+       "ARP",
+       42,
+       "Who has 10.20.12.40? Tell 10.20.5.77"
+      ]
+     ],
+     "note": "Captured on BADGE02. 10.20.9.15 (building B) and 10.20.12.40 (canteen) are in other VLANs behind the router 10.20.5.1. No replies."
+    },
+    "device": "BADGE02 ipconfig: IPv4 10.20.5.77, Subnet Mask 255.255.0.0, Default Gateway 10.20.5.1.\nOther servers in VLAN 205: mask 255.255.255.0.",
+    "capture": "Traffic to the vendor cloud (198.51.100.20) goes to the router's MAC and completes normally. Traffic to 10.20.5.x controllers in the server room also works.",
+    "f_syn": "SYNs to 198.51.100.20:443 and to 10.20.5.x controllers answered in a few ms. No SYN is ever sent to 10.20.9.15 or 10.20.12.40.",
+    "change": "\"BADGE02 is a fresh install. I typed the IP settings in by hand from the old server's sheet.\""
+   },
+   "key": [
+    "f_arp",
+    "device"
+   ],
+   "why": "BADGE02 was given a /16 mask instead of /24, so it thinks every 10.20.x.x address is on its own segment. Instead of sending traffic for other VLANs to the gateway, it ARPs for those hosts directly, and nobody answers. Internet traffic works because it's outside 10.20.0.0/16 and goes to the gateway.",
+   "lesson": "ARP requests for addresses in another subnet mean the host thinks they're local: check the subnet mask. A mask that's too wide breaks only the 'nearby' remote subnets, which makes it look selective.",
+   "topics": [
+    "Subnetting",
+    "ARP"
+   ],
+   "near": {
+    "wrong_gw": "The gateway is right and works for the internet. The host never uses it for 10.20.x.x because of the mask.",
+    "wrong_vlan": "It's in the right VLAN: its neighbours in 10.20.5.x answer fine."
+   }
+  },
+  {
+   "id": "nw-0080",
+   "dx": "krb_skew",
+   "from": "Lab technician, Science block",
+   "subj": "Lab PCs refuse every login after the network upgrade",
+   "body": "All 24 PCs in Lab 3 say 'The system cannot log you on due to the following error: There is a time and/or date difference between the client and server.' or just 'username or password incorrect' for everyone. Teachers' laptops in the same room work fine. The network team upgraded the lab switches and firewall over half-term.",
+   "c": {
+    "f_auth": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.60.3.21",
+       "10.10.1.10",
+       "KRB5",
+       318,
+       "AS-REQ"
+      ],
+      [
+       "0.001833",
+       "10.10.1.10",
+       "10.60.3.21",
+       "KRB5",
+       190,
+       "KRB Error: KRB5KRB_AP_ERR_SKEW"
+      ],
+      [
+       "0.214110",
+       "10.60.3.21",
+       "10.10.1.11",
+       "KRB5",
+       318,
+       "AS-REQ"
+      ],
+      [
+       "0.215974",
+       "10.10.1.11",
+       "10.60.3.21",
+       "KRB5",
+       190,
+       "KRB Error: KRB5KRB_AP_ERR_SKEW"
+      ]
+     ],
+     "note": "Lab PC LAB3-21 at login. KRB-ERROR stime 2026-11-30 08:14:02Z; client time in the request 08:31:47Z (about 18 minutes ahead)."
+    },
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.60.3.21",
+       "10.10.1.10",
+       "NTP",
+       90,
+       "NTP Version 3, client"
+      ],
+      [
+       "8.000412",
+       "10.60.3.21",
+       "10.10.1.10",
+       "NTP",
+       90,
+       "NTP Version 3, client"
+      ],
+      [
+       "16.001190",
+       "10.60.3.21",
+       "10.10.1.10",
+       "NTP",
+       90,
+       "NTP Version 3, client"
+      ]
+     ],
+     "note": "No NTP replies from the DC in 30 minutes of capture."
+    },
+    "device": "New lab firewall, policy LAB3 → SERVERS: allow tcp/88, udp/88, tcp/389, tcp/445, tcp/135, udp/53. Deny log: 10.60.3.21:123 → 10.10.1.10:123 udp, denied (implicit). Old firewall had 'allow udp/123'.",
+    "f_dns": "_kerberos._udp.corp.example SRV records return dc01 and dc02 correctly.",
+    "scope": "\"Only the lab PCs. The teachers' laptops are on the staff Wi-Fi, which goes through the other firewall.\""
+   },
+   "key": [
+    "f_auth",
+    "capture",
+    "device"
+   ],
+   "why": "The new firewall rules for the lab omitted NTP (udp/123), so the lab PCs stopped syncing time with the DCs. Over half-term their clocks drifted about 18 minutes ahead, past Kerberos's 5-minute tolerance, so the DCs reject every AS-REQ with KRB_AP_ERR_SKEW. Allow udp/123 and resync.",
+   "lesson": "KRB_AP_ERR_SKEW is a time problem, not a password problem. When a whole subnet drifts at once, look for blocked NTP, not individual bad clocks.",
+   "topics": [
+    "Kerberos",
+    "NTP"
+   ],
+   "near": {
+    "fw_drop_syn": "Kerberos, LDAP and SMB all get through. Only NTP is dropped, and the symptom comes from the clock drift that followed."
+   }
+  },
+  {
+   "id": "nw-0081",
+   "dx": "tls_sni",
+   "from": "Priya, Finance systems",
+   "subj": "Nightly settlement upload fails, but curl from the same box works",
+   "body": "Since Monday the nightly settlement job on batch02 (our old Java app) fails when it uploads to the partner's API. The log says 'java.security.cert.CertificateException: No subject alternative DNS name matching api.partner.example found'. If I curl the same URL from batch02 it works fine and shows a valid certificate. The partner says nothing is wrong on their side.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.40.2.15",
+       "203.0.113.40",
+       "TLSv1.2",
+       214,
+       "Client Hello"
+      ],
+      [
+       "0.031822",
+       "203.0.113.40",
+       "10.40.2.15",
+       "TLSv1.2",
+       1514,
+       "Server Hello"
+      ],
+      [
+       "0.031901",
+       "203.0.113.40",
+       "10.40.2.15",
+       "TLSv1.2",
+       1302,
+       "Certificate, Server Key Exchange, Server Hello Done"
+      ],
+      [
+       "0.033410",
+       "10.40.2.15",
+       "203.0.113.40",
+       "TCP",
+       54,
+       "48812 → 443 [FIN, ACK] Seq=161 Ack=2709 Win=63000 Len=0"
+      ],
+      [
+       "9.120004",
+       "10.40.2.15",
+       "203.0.113.40",
+       "TLSv1.3",
+       571,
+       "Client Hello (SNI=api.partner.example)"
+      ],
+      [
+       "9.151230",
+       "203.0.113.40",
+       "10.40.2.15",
+       "TLSv1.3",
+       1514,
+       "Server Hello, Change Cipher Spec, Application Data"
+      ]
+     ],
+     "note": "Frames 1-4: the Java job (JRE 1.6.0_45). Its Client Hello has no server_name extension; the certificate returned is CN=lb-default.hosting.example. Frames 5-6: curl from the same host, which sends SNI and gets CN=api.partner.example."
+    },
+    "change": "\"The partner moved their API behind a new shared cloud load balancer last weekend. Same name, new IP 203.0.113.40.\"",
+    "f_syn": "All handshakes to 203.0.113.40:443 complete in ~31 ms. No retransmissions.",
+    "scope": "\"Only the Java job. Browsers and curl from batch02 and from my laptop are fine.\"",
+    "device": "Firewall: outbound 10.40.2.15 → 203.0.113.40 tcp/443 allowed, no TLS inspection policy on this rule."
+   },
+   "key": [
+    "capture"
+   ],
+   "why": "The partner's new load balancer hosts many sites on one IP and chooses the certificate from the SNI in the Client Hello. Java 6 never sends SNI, so the balancer returns its default certificate and Java's hostname check fails. curl sends SNI and gets the right certificate. Fix: run the job on a supported JRE (Java 7+ sends SNI), or ask the partner for a dedicated IP.",
+   "lesson": "A certificate error from one client while others to the same URL are fine: compare the Client Hellos. No server_name extension on a shared-IP host means you get the default certificate.",
+   "topics": [
+    "TLS",
+    "SNI"
+   ],
+   "near": {
+    "cert_name": "The partner's real certificate does cover api.partner.example. The server sent a different one because the client never said which site it wanted.",
+    "tls_inspection": "The firewall rule has no TLS inspection, and curl through the same path gets the right certificate."
+   }
+  },
+  {
+   "id": "nw-0082",
+   "dx": "nat_hairpin",
+   "from": "Tomasz, Marketing (website owner)",
+   "subj": "WordPress Site Health: 'could not complete a loopback request'",
+   "body": "Since we moved our WordPress site to a server in our own office, Site Health shows a critical error: 'Your site could not complete a loopback request'. Scheduled posts don't publish on time either. Visitors can see the site fine. The hosting guy says the server is healthy.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.0.10.5",
+       "10.0.10.53",
+       "DNS",
+       76,
+       "Standard query 0x5d21 A www.example.com"
+      ],
+      [
+       "0.000412",
+       "10.0.10.53",
+       "10.0.10.5",
+       "DNS",
+       92,
+       "Standard query response 0x5d21 A www.example.com A 203.0.113.25"
+      ],
+      [
+       "0.000990",
+       "10.0.10.5",
+       "203.0.113.25",
+       "TCP",
+       74,
+       "51544 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM WS=128"
+      ],
+      [
+       "1.024107",
+       "10.0.10.5",
+       "203.0.113.25",
+       "TCP",
+       74,
+       "[TCP Retransmission] 51544 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM WS=128"
+      ],
+      [
+       "3.072226",
+       "10.0.10.5",
+       "203.0.113.25",
+       "TCP",
+       74,
+       "[TCP Retransmission] 51544 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM WS=128"
+      ]
+     ],
+     "note": "Captured on the web server itself (10.0.10.5) while WordPress runs its loopback test and wp-cron. 203.0.113.25 is the firewall's public address."
+    },
+    "device": "Firewall NAT table: DNAT 203.0.113.25:443 → 10.0.10.5:443, match: ingress interface wan1 only. No reflection/hairpin rule for traffic arriving on the LAN interface. Log: 10.0.10.5 → 203.0.113.25:443 lan1, implicit deny.",
+    "scope": "\"Outside visitors are fine. Come to think of it, editors in the office can't open the public site either; they use the server's IP.\"",
+    "f_dns": "www.example.com A 203.0.113.25 from the office resolver (public answer). No internal record for the name.",
+    "change": "\"Two weeks ago we moved the site from a hosting company to our own server behind the office firewall.\""
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "WordPress calls its own public URL for the loopback check and wp-cron. Inside the office that name resolves to the firewall's public IP, and the port forward only matches traffic arriving from the internet. The firewall drops LAN traffic aimed at its own WAN address. Fix: add a NAT reflection (hairpin) rule, or split DNS so the name resolves to 10.0.10.5 inside.",
+   "lesson": "A server that can't reach itself by its public name while the internet can is usually missing NAT hairpin. Inside clients need either a reflection rule or an internal DNS answer.",
+   "topics": [
+    "NAT",
+    "Web servers"
+   ],
+   "near": {
+    "host_fw": "The SYNs never come back to the server at all. The firewall's log shows it dropping them, not the server's own firewall.",
+    "dns_split": "Split DNS would be the fix, but nothing is wrong with DNS today: the public answer is correct. What fails is the firewall's handling of LAN-to-WAN-address traffic."
+   }
   }
  ]
 }

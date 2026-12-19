@@ -338,3 +338,15 @@ Writers flag details they weren't certain of. Check these before using the ticke
 - Skim: AADSTS 53003/53000/50076; WAS 5021/5057/5011/5002; User Profile Service 1508/1500/1542; disk 7/51/153;
   NDR "550 5.1.8 Access denied, bad outbound sender".
 - failed_disk "no bootable device": firmware/diagnostics output generic.
+
+## Week batch, all packs (2026-12-19: 7 tickets per pack, 35 total)
+- Network: Wireshark "Client Hello (SNI=…)" info-column format is Wireshark 4.2+; SD-WAN "strip TCP options" profile is generic,
+  not a real product's setting; Windows NTP client shown as "NTP Version 3, client".
+- Windows Server: RD Licensing Diagnoser warning text paraphrased (RemoteConnectionManager grace-expired events cited without IDs);
+  Hyper-V-Worker "paused because it has run out of disk space" wording from memory, no event ID; Event 1194 text shortened
+  (-1073741790 = 0xC0000022, access denied); SQL Setup "Restart computer" rule wording believed correct.
+  New look-alikes: rds_lic_server_unreachable, rds_cals_exhausted.
+- Linux: default http_port_t list (80, 81, 443, 488, 8008, 8009, 8443, 9000) from memory; makeself "selfgz" temp dir name;
+  array GUI battery/write-through wording generic.
+- Helpdesk: Kernel-Boot Event 27 boot type 0x1 = hybrid boot / Fast Startup (fairly sure); phone camera and app storage
+  messages paraphrased; Kernel-PnP dock message illustrative.
