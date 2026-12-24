@@ -19,6 +19,7 @@ ID_RE = re.compile(r"^[a-z0-9_]+$")
 CASE_ID_RE = re.compile(r"^[a-z0-9]+-\d{4}$")
 CASE_FIELDS = {"id", "set", "dx", "from", "subj", "body", "c", "why", "key", "lesson", "topics", "p1", "accept", "near"}
 REQUIRED_CASE = ("id", "dx", "from", "subj", "body", "c", "why")
+REPEAT_DAYS = 7   # the same root cause should not be the answer twice within this many days
 TOP_FIELDS = ("id", "id_prefix", "title", "blurb", "start_date", "categories", "diagnoses", "cases")
 SIMILAR = 0.55          # Jaccard similarity of ticket wording that counts as a near-duplicate
 
@@ -58,6 +59,17 @@ def check_clue(v, where, k):
     if "note" in v and not isinstance(v["note"], str):
         errs.append(f"{where}: clue '{k}' note must be text")
     return errs
+
+
+def repeats(cases):
+    """[(day, days since the last time, dx)] for answers that come back within REPEAT_DAYS."""
+    last, out = {}, []
+    for i, c in enumerate(cases):
+        dx = c.get("dx")
+        if dx in last and i - last[dx] <= REPEAT_DAYS:
+            out.append((i + 1, i - last[dx], dx))
+        last[dx] = i
+    return out
 
 
 def check_pack(p, name=None, only=None):
@@ -219,6 +231,10 @@ def check_pack(p, name=None, only=None):
         if ahead < 14:
             warns.append(f"only {ahead} days of tickets queued ahead (today is day #{today_no}); add more tickets soon")
     if only is None:
+        reps = repeats(p["cases"])
+        if reps:
+            warns.append(f"{len(reps)} root cause(s) repeat within {REPEAT_DAYS} days: "
+                         + ", ".join(f"day {n} ({dx}, {gap} days after the last)" for n, gap, dx in reps[:5]))
         cat_n = {}
         for d in p["diagnoses"].values():
             cat_n[d["cat"]] = cat_n.get(d["cat"], 0) + 1

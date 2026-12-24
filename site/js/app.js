@@ -118,6 +118,19 @@ function migratePractice(){
   store.set(daysKey(P.id), days); store.del(key);
 }
 
+// Saved games follow their ticket. If a ticket has moved to another day, move its game there too.
+function migrateMoved(){
+  const days = loadDays(P.id), byId = new Map(P.cases.map((c, i) => [c.id, i + 1])), out = {}, moved = [];
+  for(const [no, s] of Object.entries(days)){
+    const to = byId.get(s?.cid);
+    if(to === undefined || P.cases[caseForDay(P, +no)]?.id === s.cid) out[no] = s;
+    else moved.push([to, s]);
+  }
+  if(!moved.length) return;
+  for(const [to, s] of moved) if(!savedFor(out[to], s.cid)?.done) out[to] = s;
+  store.set(daysKey(P.id), out);
+}
+
 async function fetchJSON(url){
   const r = await fetch(url, { cache: "no-cache" });
   if(!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
@@ -141,6 +154,7 @@ async function selectPack(id, no = null){
   P = await loadPack(id);
   store.set("ticketdle:lastPack", P.id);
   migratePractice();
+  migrateMoved();
   $("disclaimer").textContent = P.disclaimer || "";
   $("helpCats").textContent = "Categories in this pack: " + Object.values(P.categories).join(" · ");
   buildDxList();

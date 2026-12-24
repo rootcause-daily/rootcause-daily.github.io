@@ -29,7 +29,10 @@ Each pack has `"start_date": "YYYY-MM-DD"`: the date of its day #1. Day N is the
 Today and every earlier day are playable; later tickets stay hidden until their day. New batches are
 appended to the end, so they extend the queue of upcoming days. `tools/validate.py` prints how many
 days each pack has queued ahead and warns when it drops below 14: that's when to add tickets.
-Never change start_date or reorder cases on a live pack: it would move every player's past days.
+Never change start_date on a live pack, and avoid reordering cases: it changes which ticket a past day (and any
+shared day link) shows. Saved games do follow their ticket to its new day (`migrateMoved` in app.js).
+The same root cause shouldn't be the answer twice within 7 days: `tools/merge_batch.py` spreads new batches
+that way and `tools/validate.py` warns about repeats.
 
 ## Button sets (packs that cover more than one area)
 A pack can have several sets of troubleshooting buttons instead of one `actions` list:

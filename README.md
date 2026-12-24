@@ -13,11 +13,11 @@ After each ticket the game shows the **key evidence** (and which of it you check
 
 | Pack | Days | Covers |
 |---|---|---|
-| Helpdesk & Desktop Support | 577 | End users, PCs, printers, Microsoft 365, office network, A+-style bench tickets |
-| Linux & vSphere | 413 | Linux servers, plus VMware vSphere hosts, datastores and storage paths |
-| Windows Server, AD & Hyper-V | 102 | AD, Group Policy, Kerberos, PKI, file services, Hyper-V clusters |
-| Packet Captures | 75 | Network troubleshooting from Wireshark-style captures |
-| Cloud & Kubernetes | 150 | Azure, AWS and Kubernetes |
+| Helpdesk & Desktop Support | 594 | End users, PCs, printers, Microsoft 365, office network, A+-style bench tickets |
+| Linux & vSphere | 430 | Linux servers, plus VMware vSphere hosts, datastores and storage paths |
+| Windows Server, AD & Hyper-V | 119 | AD, Group Policy, Kerberos, PKI, file services, Hyper-V clusters |
+| Packet Captures | 92 | Network troubleshooting from Wireshark-style captures |
+| Cloud & Kubernetes | 167 | Azure, AWS and Kubernetes |
 
 Every ticket is a day. ☰ lists every day so far by month: play today's or catch up on past days.
 Future tickets stay hidden until their day (each pack keeps about a month queued ahead). Only today's
@@ -74,5 +74,5 @@ Easiest: **GitHub Pages**. Push this repo to a public GitHub repo, enable Pages 
 "GitHub Actions", and every push to `main` that passes the tests goes live. Free, nothing to bill.
 Steps in **[docs/DEPLOY.md](docs/DEPLOY.md)**, which also covers the optional Azure + Terraform setup.
 
-The daily ticket for each pack is a seeded shuffle of its cases, so **adding cases changes the future
-rotation**. Add new tickets in batches.
+Day N of a pack is its Nth ticket. New tickets are appended with `tools/merge_batch.py`, so **adding them
+never changes existing days**. Add more before a pack's queue runs out: after its last ticket a pack repeats.

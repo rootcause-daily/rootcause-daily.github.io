@@ -7437,6 +7437,692 @@
     "host_fw": "The SYNs never come back to the server at all. The firewall's log shows it dropping them, not the server's own firewall.",
     "dns_split": "Split DNS would be the fix, but nothing is wrong with DNS today: the public answer is correct. What fails is the firewall's handling of LAN-to-WAN-address traffic."
    }
+  },
+  {
+   "id": "nw-0083",
+   "dx": "dhcp_no_relay",
+   "from": "Clinic IT",
+   "subj": "Phones in the new wing stuck on 'Configuring IP'",
+   "body": "We opened the new wing today. All the desk phones there sit at 'Configuring IP'. PCs plugged into the back of those phones work normally. Phones in the old building are fine.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       346,
+       "DHCP Discover - Transaction ID 0x5be1a7c2"
+      ],
+      [
+       "4.011200",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       346,
+       "DHCP Discover - Transaction ID 0x5be1a7c2"
+      ],
+      [
+       "12.020500",
+       "0.0.0.0",
+       "255.255.255.255",
+       "DHCP",
+       346,
+       "DHCP Discover - Transaction ID 0x5be1a7c2"
+      ]
+     ],
+     "note": "Mirror port of one phone, voice VLAN 250."
+    },
+    "device": "New wing's layer 3 switch:\ninterface Vlan50 (data): ip address 10.44.50.1/24, ip helper-address 10.44.1.10\ninterface Vlan250 (voice): ip address 10.44.250.1/24\nVLAN 250 is allowed on all uplinks.",
+    "far": "On the DHCP server 10.44.1.10: no packets from 10.44.250.x. Scope 10.44.250.0/24 active, 0 of 200 addresses in use.",
+    "f_dhcp": "Only Discovers. No Offer, no NAK.",
+    "scope": "\"All 46 phones in the new wing. If I set an address by hand, the phone registers.\""
+   },
+   "key": [
+    "device",
+    "far"
+   ],
+   "why": "DHCP Discovers are broadcasts and stop at the router. The data VLAN has a helper address that forwards them, but the voice VLAN's interface doesn't, so the server never hears the phones. Adding ip helper-address 10.44.1.10 to Vlan250 fixes it.",
+   "lesson": "Every VLAN without its own DHCP server needs a relay. If the server sees nothing and the scope is empty, compare the gateway interface with a VLAN that works.",
+   "topics": [
+    "DHCP",
+    "VLANs"
+   ],
+   "near": {
+    "dhcp_exhausted": "None of the 200 addresses is in use.",
+    "wrong_vlan": "The Discovers are in the right VLAN, and a manual address works there. Who should pass them on?"
+   }
+  },
+  {
+   "id": "nw-0084",
+   "dx": "duplex_mismatch",
+   "from": "Production IT",
+   "subj": "Machine data upload from the milling cell takes hours",
+   "body": "The milling machine's controller sends its logs to the file server every night. It used to take ten minutes and now it isn't finished by morning. Ping looks perfect. It started when the electricians moved the cabinet.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.33.0.17",
+       "10.33.9.5",
+       "TCP",
+       1514,
+       "49200 → 445 [ACK] Seq=1 Ack=1 Win=8192 Len=1460"
+      ],
+      [
+       "0.000140",
+       "10.33.9.5",
+       "10.33.0.17",
+       "TCP",
+       60,
+       "445 → 49200 [ACK] Seq=1 Ack=1461 Win=65535 Len=0"
+      ],
+      [
+       "0.214000",
+       "10.33.0.17",
+       "10.33.9.5",
+       "TCP",
+       1514,
+       "[TCP Retransmission] 49200 → 445 [ACK] Seq=1461 Ack=1 Win=8192 Len=1460"
+      ],
+      [
+       "0.640210",
+       "10.33.0.17",
+       "10.33.9.5",
+       "TCP",
+       1514,
+       "[TCP Retransmission] 49200 → 445 [ACK] Seq=2921 Ack=1 Win=8192 Len=1460"
+      ]
+     ]
+    },
+    "device": "Switch port Gi1/0/9: 100 Mb/s, half-duplex (auto-negotiated). Late collisions 18,204, rising.\nController's network settings: 100 Mb/s full duplex, fixed.",
+    "change": "\"The cabinet moved to another wall outlet, so it's on a different switch port now. The cable was tested and passed.\" Old port's config: speed 100, duplex full.",
+    "expert": "Warnings: 1,120 retransmissions in 60 s, only in segments from the controller. No zero windows.",
+    "scope": "\"Only this machine. The PC on the port beside it copies at full speed.\""
+   },
+   "key": [
+    "device",
+    "change"
+   ],
+   "why": "The controller is fixed at 100/full and doesn't negotiate. Its old switch port was fixed the same way, but the new one is on auto, and without negotiation the switch has to assume half duplex. Under load the two talk over each other and frames are lost. Small pings rarely collide. Set both ends the same.",
+   "lesson": "Fixed on one side and auto on the other gives half duplex on the auto side. Late collisions are the giveaway.",
+   "topics": [
+    "Ethernet",
+    "Performance"
+   ],
+   "near": {
+    "packet_loss": "Frames are being lost, yes. The port counters say why."
+   }
+  },
+  {
+   "id": "nw-0085",
+   "dx": "dns_stale",
+   "from": "Helpdesk",
+   "subj": "Intranet shows last year's version for some people, new one for others",
+   "body": "We launched the new intranet yesterday. Around half the staff still get the old pages with the old logo, even after restarting the browser. It seems to be random who gets what.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.8.3.44",
+       "10.0.0.11",
+       "DNS",
+       82,
+       "Standard query 0x3a11 A intranet.corp.example"
+      ],
+      [
+       "0.000820",
+       "10.0.0.11",
+       "10.8.3.44",
+       "DNS",
+       98,
+       "Standard query response 0x3a11 A intranet.corp.example A 10.0.7.20"
+      ],
+      [
+       "0.001900",
+       "10.8.3.44",
+       "10.0.7.20",
+       "TCP",
+       66,
+       "49811 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "0.002411",
+       "10.0.7.20",
+       "10.8.3.44",
+       "TCP",
+       66,
+       "443 → 49811 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=1460"
+      ]
+     ],
+     "note": "From a PC that sees the old pages."
+    },
+    "f_dns": {
+     "table": {
+      "columns": [
+       "Asked",
+       "Answer"
+      ],
+      "rows": [
+       [
+        "10.0.0.10 (dns1)",
+        "A 10.0.7.35 (new server)"
+       ],
+       [
+        "10.0.0.11 (dns2)",
+        "A 10.0.7.20 (old server)"
+       ],
+       [
+        "10.0.0.10 (dns1), zone serial",
+        "2027011201"
+       ],
+       [
+        "10.0.0.11 (dns2), zone serial",
+        "2026112703"
+       ]
+      ]
+     }
+    },
+    "change": "\"We changed the record on dns1 yesterday. The old web server stays on for another week, just in case.\"",
+    "scope": "\"All who see the old one have 10.0.0.11 as their first DNS server.\"",
+    "device": "Firewall log: zone transfers dns2 → dns1 tcp/53 denied since a rule clean-up in December."
+   },
+   "key": [
+    "f_dns",
+    "capture"
+   ],
+   "why": "dns2 is a secondary that hasn't received a zone transfer since a December firewall change, so it still gives out the old address. Whoever asks dns2 reaches the old server, which is still running. Allow the transfer and dns2 picks up the new serial.",
+   "lesson": "If results depend on who asks, query every DNS server separately and compare the answers and zone serials.",
+   "topics": [
+    "DNS",
+    "Zone transfers"
+   ],
+   "near": {
+    "dns_split": "Both servers are meant to serve the same zone to the same people. Compare the serials."
+   }
+  },
+  {
+   "id": "nw-0086",
+   "dx": "wrong_gw",
+   "from": "Site engineer",
+   "subj": "New door controller only reachable from the same floor",
+   "body": "We put in a replacement door controller and I can open its web page from the laptop next to it. From head office it times out. The old one worked from head office. The VPN guys see nothing wrong.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.1.5.30",
+       "10.72.4.60",
+       "TCP",
+       66,
+       "61022 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "0.000390",
+       "02:42:0a:48:04:3c",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.72.4.1? Tell 10.72.4.60"
+      ],
+      [
+       "1.001200",
+       "10.1.5.30",
+       "10.72.4.60",
+       "TCP",
+       66,
+       "[TCP Retransmission] 61022 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "1.001655",
+       "02:42:0a:48:04:3c",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.72.4.1? Tell 10.72.4.60"
+      ],
+      [
+       "2.002310",
+       "02:42:0a:48:04:3c",
+       "Broadcast",
+       "ARP",
+       60,
+       "Who has 10.72.4.1? Tell 10.72.4.60"
+      ]
+     ],
+     "note": "Mirror port of the controller, 10.72.4.60."
+    },
+    "f_arp": "The controller asks for 10.72.4.1 again and again, with no reply. The laptop 10.72.4.25 resolves 10.72.4.254 at once.",
+    "device": "Site router: interface VLAN 4 is 10.72.4.254/24. There is no 10.72.4.1. DHCP option 3 for this VLAN: 10.72.4.254.",
+    "change": "\"I typed the address, mask and router into the new controller by hand. Our other sites all use .1.\"",
+    "far": "Head office firewall: SYNs to 10.72.4.60 leave through the VPN. Nothing comes back."
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "The SYN from head office arrives, but to reply the controller needs its default gateway. It was set to .1 out of habit, while this site's router is .254, so its ARP requests go unanswered and no reply leaves the subnet. The laptop is on the same subnet and needs no router.",
+   "lesson": "Reachable from the same subnet but not from elsewhere: watch which gateway the device ARPs for.",
+   "topics": [
+    "IP addressing",
+    "ARP"
+   ],
+   "near": {
+    "no_return_route": "The routers know the way back. Does the controller ever manage to hand over its reply?"
+   }
+  },
+  {
+   "id": "nw-0087",
+   "dx": "dns_truncated",
+   "from": "Mail admin",
+   "subj": "Mail to one large customer stuck in the queue, everyone else gets theirs",
+   "body": "Messages to nordwerk.example have sat in our outbound queue since yesterday with a DNS lookup error. All other destinations go out. Looking them up with a public web tool works, so their side seems OK.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.5.0.25",
+       "10.5.0.2",
+       "DNS",
+       76,
+       "Standard query 0x77c0 TXT nordwerk.example"
+      ],
+      [
+       "0.031000",
+       "10.5.0.2",
+       "10.5.0.25",
+       "DNS",
+       76,
+       "Standard query response 0x77c0 TXT nordwerk.example [Truncated]"
+      ],
+      [
+       "0.031600",
+       "10.5.0.25",
+       "10.5.0.2",
+       "TCP",
+       74,
+       "40512 → 53 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "1.044000",
+       "10.5.0.25",
+       "10.5.0.2",
+       "TCP",
+       74,
+       "[TCP Retransmission] 40512 → 53 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "3.060000",
+       "10.5.0.25",
+       "10.5.0.2",
+       "TCP",
+       74,
+       "[TCP Retransmission] 40512 → 53 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ]
+     ],
+     "note": "10.5.0.25 is the mail relay, 10.5.0.2 the resolver. Our relay looks up the TXT records before it delivers."
+    },
+    "device": "Firewall between the mail zone and the resolver: permit udp/53. tcp/53: denied by default rule, 340 hits today.",
+    "scope": "\"Only this customer. They have a very long list of TXT records, someone there told me they added a few more this week.\"",
+    "far": "On the resolver: the UDP query and reply are there, no TCP from 10.5.0.25.",
+    "f_dns": "All other queries from the relay are answered in full over UDP."
+   },
+   "key": [
+    "capture",
+    "device"
+   ],
+   "why": "The customer's TXT records have grown too big for the UDP reply, so the resolver sets the truncated flag and the relay asks again over TCP. The firewall allows only UDP/53, so that retry gets no answer and delivery waits. Permit TCP/53 too.",
+   "lesson": "DNS needs both UDP and TCP on port 53. If one domain fails and the reply is marked truncated, check TCP/53.",
+   "topics": [
+    "DNS",
+    "Firewalls"
+   ],
+   "near": {
+    "dns_unreach": "The resolver answers over UDP. Look at the flag in its reply."
+   }
+  },
+  {
+   "id": "nw-0088",
+   "dx": "nat_exhaust",
+   "from": "University IT",
+   "subj": "Dormitory internet falls apart every evening, light speed at noon",
+   "body": "From about eight in the evening students in the dorms say pages half load and games drop. Existing video calls keep going. The line is only 40% used. In the daytime there's no problem at all.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.90.14.77",
+       "203.0.113.99",
+       "TCP",
+       66,
+       "51544 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "1.012030",
+       "10.90.14.77",
+       "203.0.113.99",
+       "TCP",
+       66,
+       "[TCP Retransmission] 51544 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "3.020118",
+       "10.90.14.77",
+       "203.0.113.99",
+       "TCP",
+       66,
+       "[TCP Retransmission] 51544 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "3.104400",
+       "10.90.14.77",
+       "198.51.100.61",
+       "UDP",
+       1120,
+       "50033 → 3478 Len=1078"
+      ],
+      [
+       "3.121950",
+       "198.51.100.61",
+       "10.90.14.77",
+       "UDP",
+       1096,
+       "3478 → 50033 Len=1054"
+      ]
+     ],
+     "note": "Student PC at 20:40. The UDP rows are a video call that has been running since 19:30."
+    },
+    "device": "Edge firewall, 20:40: 'PAT pool 192.0.2.10: no free translation' 1,900/min. Active translations 64,400 on 1 address. At noon: 11,000.\nCPU 31%, session table 12% full.",
+    "far": "Outside interface of the firewall: the failing SYNs never leave.",
+    "scope": "\"All dorm buildings, 2,300 students. Staff offices use another public address and are fine.\"",
+    "io": "WAN: 410 Mbit/s of 1 Gbit/s at peak, no drops on the interface."
+   },
+   "key": [
+    "device",
+    "far"
+   ],
+   "why": "All dorms share one public address. In the evening its source ports are used up, so the firewall can't create translations for new connections and drops them. Calls that already have a translation continue. Adding more addresses to the pool solves it.",
+   "lesson": "Old sessions survive, new ones fail and bandwidth is free: check the NAT table before buying a bigger line.",
+   "topics": [
+    "NAT",
+    "Capacity planning"
+   ],
+   "near": {
+    "link_saturated": "The line has plenty of room. What else does each new connection need from the firewall?",
+    "fw_drop_syn": "No rule denies this traffic, and it works at noon. Why would the firewall fail only at peak?"
+   }
+  },
+  {
+   "id": "nw-0089",
+   "dx": "cert_expired",
+   "from": "Retail support",
+   "subj": "Card terminals in all shops offline since opening time",
+   "body": "No shop can take cards this morning. The terminals say 'secure connection failed'. Our payment gateway is up and I can ping it from the shops. Yesterday evening everything was fine.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.110.3.12",
+       "10.0.40.7",
+       "TLSv1.2",
+       260,
+       "Client Hello (SNI=pay-gw.corp.example)"
+      ],
+      [
+       "0.018300",
+       "10.0.40.7",
+       "10.110.3.12",
+       "TLSv1.2",
+       1514,
+       "Server Hello, Certificate, Server Key Exchange, Server Hello Done"
+      ],
+      [
+       "0.061200",
+       "10.110.3.12",
+       "10.0.40.7",
+       "TLSv1.2",
+       61,
+       "Alert (Level: Fatal, Description: Certificate Expired)"
+      ],
+      [
+       "0.061900",
+       "10.110.3.12",
+       "10.0.40.7",
+       "TCP",
+       54,
+       "40110 → 443 [FIN, ACK] Seq=214 Ack=2920 Win=64128 Len=0"
+      ]
+     ]
+    },
+    "f_tls": "Certificate in frame 2: CN=pay-gw.corp.example, issuer CN=Corp Issuing CA. Not Before: one year ago. Not After: today 05:00:00 UTC. The full chain is sent.",
+    "change": "\"Nothing was changed.\" In the certificate inventory, the owner of pay-gw is a colleague who left in the summer; the reminder mails went to their mailbox.",
+    "scope": "\"All 38 shops, every terminal model.\"",
+    "device": "Terminal clock: correct to the second, synced with NTP. Firewall allows shops → 10.0.40.7:443."
+   },
+   "key": [
+    "capture",
+    "f_tls"
+   ],
+   "why": "The gateway's certificate ran out at 05:00 UTC, so every terminal ends the handshake with a Certificate Expired alert. The renewal reminders went to somebody who had left. Issue a new certificate, install it, and send reminders to a team address.",
+   "lesson": "The TLS alert's description often names the fault. When everything fails at the same moment with no change, look at Not After.",
+   "topics": [
+    "TLS",
+    "Certificate management"
+   ],
+   "near": {
+    "cert_chain": "The full chain is there, and the client names a different complaint in its alert."
+   }
+  },
+  {
+   "id": "nw-0090",
+   "dx": "svc_down",
+   "from": "Marta, Lab supervisor",
+   "subj": "Label printers all went quiet at once, print server answers ping",
+   "body": "None of the label printers in the lab get jobs since the print server was patched last night. I can ping it and remote into it. The vendor thinks our network is blocking port 9150.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.60.2.21",
+       "10.60.1.8",
+       "TCP",
+       66,
+       "50112 → 9150 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "0.000412",
+       "10.60.1.8",
+       "10.60.2.21",
+       "TCP",
+       54,
+       "9150 → 50112 [RST, ACK] Seq=1 Ack=1 Win=0 Len=0"
+      ],
+      [
+       "0.512044",
+       "10.60.2.21",
+       "10.60.1.8",
+       "TCP",
+       66,
+       "[TCP Retransmission] 50112 → 9150 [SYN] Seq=0 Win=64240 Len=0 MSS=1460"
+      ],
+      [
+       "0.512391",
+       "10.60.1.8",
+       "10.60.2.21",
+       "TCP",
+       54,
+       "9150 → 50112 [RST, ACK] Seq=1 Ack=1 Win=0 Len=0"
+      ]
+     ],
+     "note": "Taken on lab PC 10.60.2.21."
+    },
+    "far": "Capture on the print server 10.60.1.8: the SYNs arrive and the RSTs leave from its own network card. netstat -ano: nothing listening on 9150. Services: 'LabelSpool' Stopped, startup type Automatic; it depends on a database service that started later.",
+    "scope": "\"Every lab PC. Normal office printers on the same server still work.\"",
+    "device": "Firewall between lab and server VLAN: permit tcp/9150, hits increasing, no denies.",
+    "change": "\"Windows updates and a reboot at 23:00. No network changes.\""
+   },
+   "key": [
+    "capture",
+    "far"
+   ],
+   "why": "Each SYN reaches the server and its own TCP stack answers with a reset, because no program is listening on 9150. The label service failed to start after the patch reboot as it tried before its database was up. Starting it, and setting it to delayed start, solves the problem.",
+   "lesson": "An immediate RST from the server itself means the path works and the port is closed. Look at the service, not the network.",
+   "topics": [
+    "TCP",
+    "Services"
+   ],
+   "near": {
+    "fw_reject": "The far-end capture shows the resets leaving the server's own network card."
+   }
+  },
+  {
+   "id": "nw-0091",
+   "dx": "mtls_missing",
+   "from": "Integration team",
+   "subj": "Partner feed rejected since our client was reinstalled",
+   "body": "We reinstalled the integration server on Tuesday. Since then the parcel partner's feed drops the connection right after connecting. Their website opens fine in a browser on the same machine.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "10.15.1.9",
+       "198.51.100.24",
+       "TLSv1.2",
+       571,
+       "Client Hello (SNI=feed.parcel.example)"
+      ],
+      [
+       "0.024110",
+       "198.51.100.24",
+       "10.15.1.9",
+       "TLSv1.2",
+       1514,
+       "Server Hello, Certificate"
+      ],
+      [
+       "0.024180",
+       "198.51.100.24",
+       "10.15.1.9",
+       "TLSv1.2",
+       890,
+       "Server Key Exchange, Certificate Request, Server Hello Done"
+      ],
+      [
+       "0.026900",
+       "10.15.1.9",
+       "198.51.100.24",
+       "TLSv1.2",
+       192,
+       "Certificate, Client Key Exchange, Change Cipher Spec, Encrypted Handshake Message"
+      ],
+      [
+       "0.050630",
+       "198.51.100.24",
+       "10.15.1.9",
+       "TLSv1.2",
+       61,
+       "Alert (Level: Fatal, Description: Handshake Failure)"
+      ]
+     ]
+    },
+    "f_tls": "Frame 4 expanded: Certificate message, Certificates Length: 0.\nFrame 3: Certificate Request, acceptable CA: CN=Parcel Partner Client CA.",
+    "change": "\"Fresh OS, restored the application folder and its config from backup. The Windows certificate store isn't part of that backup.\"",
+    "f_syn": "All handshakes to 198.51.100.24:443 complete in 24 ms.",
+    "device": "Firewall: outbound allowed, no TLS inspection for this destination."
+   },
+   "key": [
+    "capture",
+    "f_tls"
+   ],
+   "why": "The partner asks for a client certificate, and our server answers with an empty one. It lived in the Windows certificate store, which wasn't in the backup, so the reinstall lost it. Import the certificate with its private key and give the service account access to the key.",
+   "lesson": "A Certificate Request followed by a certificate length of 0 means the server wants to know who you are and the client has nothing to show.",
+   "topics": [
+    "TLS",
+    "Mutual authentication"
+   ],
+   "near": {
+    "tls_cipher": "The server had already picked a cipher suite in its Server Hello. What did it ask for next?"
+   }
+  },
+  {
+   "id": "nw-0092",
+   "dx": "redirect_loop",
+   "from": "Webshop team",
+   "subj": "Login page keeps reloading after we put a CDN in front",
+   "body": "Since the CDN went live this morning, shop.example.com never finishes loading and the browser gives up after a while. If I add the server's own address to my PC and skip the CDN, the shop works.",
+   "c": {
+    "capture": {
+     "pcap": [
+      [
+       "0.000000",
+       "198.51.100.200",
+       "192.0.2.44",
+       "HTTP",
+       412,
+       "GET /login HTTP/1.1"
+      ],
+      [
+       "0.003100",
+       "192.0.2.44",
+       "198.51.100.200",
+       "HTTP",
+       380,
+       "HTTP/1.1 301 Moved Permanently (Location: https://shop.example.com/login)"
+      ],
+      [
+       "0.088400",
+       "198.51.100.200",
+       "192.0.2.44",
+       "HTTP",
+       412,
+       "GET /login HTTP/1.1"
+      ],
+      [
+       "0.091000",
+       "192.0.2.44",
+       "198.51.100.200",
+       "HTTP",
+       380,
+       "HTTP/1.1 301 Moved Permanently (Location: https://shop.example.com/login)"
+      ],
+      [
+       "0.176900",
+       "198.51.100.200",
+       "192.0.2.44",
+       "HTTP",
+       412,
+       "GET /login HTTP/1.1"
+      ]
+     ],
+     "note": "On the web server 192.0.2.44, port 80. 198.51.100.200 is a CDN edge."
+    },
+    "far": "Browser's network tab: https://shop.example.com/login → 301 → https://shop.example.com/login, 20 times, then ERR_TOO_MANY_REDIRECTS.",
+    "change": "\"CDN switched on at 08:00. In its panel, origin encryption is on 'Flexible': visitor to CDN is HTTPS, CDN to our server is HTTP. We didn't change the web server.\"",
+    "follow": "Web server rule: if the request came in on port 80, answer 301 to https://.",
+    "f_tls": "No TLS packets between the CDN and the web server at all."
+   },
+   "key": [
+    "capture",
+    "change"
+   ],
+   "why": "Visitors reach the CDN over HTTPS, but the CDN fetches from the web server over plain HTTP. The server sends every HTTP request to HTTPS, the browser asks the CDN again, and it goes round forever. Have the CDN connect to the origin over HTTPS with certificate checks.",
+   "lesson": "If a page redirects to its own address, find where HTTPS ends. A proxy that speaks HTTP to a server that insists on HTTPS makes a loop.",
+   "topics": [
+    "HTTP",
+    "CDN"
+   ],
+   "near": {
+    "bad_redirect": "The target address is the right one. Why does the server think the visitor isn't there yet?"
+   }
   }
  ]
 }

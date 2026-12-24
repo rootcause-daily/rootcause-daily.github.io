@@ -1,0 +1,352 @@
+{
+ "pack": "linux",
+ "cases": [
+  {
+   "dx": "lxa_dns_search",
+   "from": "Noor, App support",
+   "subj": "Scripts fail to find the database on the three new boxes",
+   "body": "On app21, app22 and app23 our scripts can't reach 'db05'. The same scripts run fine on app11 to app20. If I type out db05.corp.example it works, but we have hundreds of scripts.",
+   "c": {
+    "error": "psql: error: could not translate host name \"db05\" to address: Name or service not known",
+    "dig": "getent hosts db05 → (nothing)\ngetent hosts db05.corp.example → 10.20.5.15\nresolvectl status: DNS Servers: 10.20.0.10 10.20.0.11 / DNS Domain: crop.example",
+    "change": "\"The new ones were built from the updated template. The old ones are from last year.\"",
+    "ip": "10.20.4.21/24, default via 10.20.4.1. Pings to the gateway, both DNS servers and 10.20.5.15 succeed.",
+    "others": "All three machines from the new template. Nothing older."
+   },
+   "key": [
+    "dig",
+    "error"
+   ],
+   "why": "The resolver completes a short name with the search domain. The new template has it misspelled as crop.example, so 'db05' is looked up as db05.crop.example, which doesn't exist. The DNS servers work, as the full name shows.",
+   "lesson": "Full name resolves but the short name doesn't: the DNS server is fine, so check the search domain on the client.",
+   "topics": [
+    "DNS",
+    "Templates"
+   ],
+   "near": {
+    "dns_resolver": "The configured servers answer correctly for the full name. What gets added to a short one?"
+   }
+  },
+  {
+   "dx": "lxa_tz_wrong",
+   "from": "Warehouse operations",
+   "subj": "Pick lists print an hour late since the server was replaced",
+   "body": "The 06:00 pick lists come out at 07:00 since the weekend. The old server did this right for years. IT says the time on the new one is 'perfectly synced', so I don't know what to tell the morning shift.",
+   "c": {
+    "change": "\"New VM from the cloud image on Saturday. We copied the application and the crontab over unchanged.\"",
+    "history": "crontab -l: 0 6 * * * /opt/wms/print_picklists.sh\nNo CRON_TZ or TZ lines, same as on the old server.",
+    "journal": "CRON[8841]: (wms) CMD (/opt/wms/print_picklists.sh) at 06:00:01 UTC",
+    "error": "timedatectl\n  Local time: 05:12:40 UTC\n  Universal time: 05:12:40 UTC\n  Time zone: Etc/UTC (UTC, +0000)\n  System clock synchronized: yes\n(The warehouse is in Berlin: wall clock 06:12.)",
+    "systemctl": "● cron.service: active (running). ● chrony.service: active (running)."
+   },
+   "key": [
+    "error",
+    "journal"
+   ],
+   "why": "The clock is correct, but the cloud image runs in UTC and the old server ran in Europe/Berlin. Cron does its job at 06:00 UTC, which is 07:00 in Berlin in winter. Setting the zone with timedatectl set-timezone Europe/Berlin and restarting cron fixes it.",
+   "lesson": "'Synced' and 'right zone' are different things. If jobs are off by a whole number of hours, compare timedatectl's zone with the old host.",
+   "topics": [
+    "Time",
+    "cron"
+   ],
+   "near": {
+    "clock_wrong": "NTP is in sync and UTC is right. What about the offset?",
+    "cron_timezone": "The crontab is the same as on the old server, which did it right. What differs in the system underneath?"
+   }
+  },
+  {
+   "dx": "lxb_nfs_stale",
+   "from": "Render farm team",
+   "subj": "Two render nodes can't read the project share after last night",
+   "body": "node07 and node12 throw errors on everything under /mnt/projects. The other 14 nodes are working. We haven't touched them, though storage did some migration work overnight.",
+   "c": {
+    "error": "ls: cannot access '/mnt/projects': Stale file handle",
+    "change": "Storage team: \"We recreated the projects filesystem on the new pool and restored the data at 02:00. Same server, same path, same export options. We told everybody to stop their jobs and unmount.\"",
+    "others": "14 nodes were rebooted at 03:00 by the patch schedule. node07 and node12 were excluded because of long-running jobs.",
+    "ip": "Ping to nas02 0.3 ms. Port 2049 reachable.",
+    "df": "df: /mnt/projects: Stale file handle\nAll local filesystems below 60%."
+   },
+   "key": [
+    "error",
+    "change"
+   ],
+   "why": "NFS clients refer to files by handles that belong to a specific filesystem. The storage team replaced that filesystem, so handles held by nodes that never unmounted no longer mean anything to the server. The rebooted nodes mounted again and got new ones. A umount (lazy if busy) and mount fixes these two.",
+   "lesson": "'Stale file handle' means the server answered but the object behind the handle is gone. Remount the client; the network isn't the problem.",
+   "topics": [
+    "NFS",
+    "Storage migration"
+   ],
+   "near": {
+    "nfs_hang": "The commands fail immediately instead of hanging, so the server is answering. What is it saying?"
+   }
+  },
+  {
+   "dx": "lxb_nfs_export",
+   "from": "Julien, Data science",
+   "subj": "New analysis server can't mount the datasets share",
+   "body": "ds04 is meant to be a copy of ds03. ds03 mounts the datasets share without trouble, ds04 is refused. I copied the fstab line exactly and I'm root on both.",
+   "c": {
+    "error": "mount.nfs: access denied by server while mounting nas01:/export/datasets",
+    "ip": "ds04: 10.30.8.14/24. ds03: 10.30.7.13/24. Ping to nas01 fine, nc -zv nas01 2049 succeeds from both.",
+    "perms": "On nas01, cat /etc/exports:\n/export/datasets 10.30.7.0/24(ro,sync,no_subtree_check)\n\nls -ld /export/datasets: drwxr-xr-x root root",
+    "change": "\"The .7 rack was full, so ds04 went into the next one.\"",
+    "fw": "nas01 firewalld: service nfs allowed from 10.30.0.0/16."
+   },
+   "key": [
+    "error",
+    "perms"
+   ],
+   "why": "The export only lists 10.30.7.0/24. ds04 sits in 10.30.8.0/24, so the server refuses the mount even though the network and firewall let the traffic through. Add the new subnet or host to /etc/exports and run exportfs -ra.",
+   "lesson": "'Access denied by server while mounting' comes from the export list. Compare the client's IP with /etc/exports before touching file permissions.",
+   "topics": [
+    "NFS",
+    "Access control"
+   ],
+   "near": {
+    "fw_block": "Port 2049 connects, and the error is a reply from the server. Which list does the server check?"
+   }
+  },
+  {
+   "dx": "lxc_duplicate_ip",
+   "from": "Monitoring + Dev team",
+   "subj": "git01 flaps up and down, SSH sometimes greets us with another machine",
+   "body": "git01 has been going red and green every few minutes since lunch. When it's red, pushes hang. Twice SSH warned me the host key had changed, then a minute later it was normal again.",
+   "c": {
+    "ip": "From another host on the LAN:\narping -c 4 10.20.6.40\nUnicast reply from 10.20.6.40 [52:54:00:1A:7C:02]  0.71ms\nUnicast reply from 10.20.6.40 [00:11:32:9B:44:E1]  0.94ms",
+    "journal": "sshd on git01: no restarts, no key changes. Gaps in the access log match the red periods.",
+    "change": "\"Facilities plugged in a new camera recorder around noon. Nothing to do with Git.\"",
+    "proc": "git01: load 0.4, memory 40% used, up 212 days.",
+    "perms": "ls -l /etc/ssh/ssh_host_*: all dated three years ago, unchanged."
+   },
+   "key": [
+    "ip",
+    "change"
+   ],
+   "why": "Two different MAC addresses answer for 10.20.6.40: git01 and the camera recorder, which was given the same static address at noon. Neighbours' ARP caches switch between them, so connections sometimes land on the recorder, which has a different host key.",
+   "lesson": "A host that flaps while its own logs stay clean, with a host key that changes and changes back: arping its address and count the MACs that reply.",
+   "topics": [
+    "Networking",
+    "ARP"
+   ],
+   "near": {
+    "lxc_ssh_hostkey_changed": "The key on git01 is three years old. So who is presenting the other one?"
+   }
+  },
+  {
+   "dx": "lxd_initramfs",
+   "from": "Infrastructure",
+   "subj": "Converted server stops at a bare prompt after the boot menu",
+   "body": "We converted app30 from a physical machine to a VM over the weekend. The conversion finished cleanly, the boot menu appears, but then it waits a few minutes and drops to a prompt with hardly any commands. The rescue entry in the menu does boot.",
+   "c": {
+    "error": "dracut-initqueue: Warning: dracut-initqueue timeout - starting timeout scripts\nWarning: /dev/mapper/rhel-root does not exist\nEntering emergency mode.",
+    "dmesg": "At the dracut prompt: no sd* or vd* devices are listed. lspci -k shows the virtio SCSI controller with no 'Kernel driver in use'.",
+    "history": "lsinitrd /boot/initramfs-$(uname -r).img | grep virtio → nothing\nlsinitrd on the rescue image → virtio_blk, virtio_scsi, virtio_pci present",
+    "change": "\"Same disk contents, block for block. The old machine had a hardware RAID card, the VM uses virtio.\"",
+    "df": "From the rescue boot: root 38% used, /boot 45% used, filesystems clean."
+   },
+   "key": [
+    "dmesg",
+    "history"
+   ],
+   "why": "The normal initramfs was built on the physical machine, in host-only mode, with just the RAID card's driver. In the VM the disk sits on a virtio controller, so the early boot image can't see it and never finds the root volume. The rescue image contains all drivers. Boot it, then run dracut -f with the virtio drivers added.",
+   "lesson": "If the boot menu works but root 'does not exist', the kernel can't see the disk yet. After changing a storage controller, rebuild the initramfs.",
+   "topics": [
+    "Boot",
+    "P2V"
+   ],
+   "near": {
+    "grub_broken": "The menu loads and starts the kernel, so that stage did its part.",
+    "fstab_bad": "The root device itself is missing, before /etc/fstab is read."
+   }
+  },
+  {
+   "dx": "lxd_mem_leak",
+   "from": "On-call",
+   "subj": "report-api gets slower through the week, fine again after Sunday's reboot",
+   "body": "Every Thursday or Friday this box starts to crawl, and after the scheduled Sunday reboot it's quick again. Traffic is the same every day. Can we simply reboot it twice a week?",
+   "c": {
+    "proc": {
+     "table": {
+      "columns": [
+       "Day",
+       "RSS of report-api",
+       "Requests/day",
+       "Swap used"
+      ],
+      "rows": [
+       [
+        "Mon",
+        "610 MB",
+        "41k",
+        "0"
+       ],
+       [
+        "Tue",
+        "1.9 GB",
+        "40k",
+        "0"
+       ],
+       [
+        "Wed",
+        "3.2 GB",
+        "42k",
+        "0"
+       ],
+       [
+        "Thu",
+        "4.6 GB",
+        "41k",
+        "0.8 GB"
+       ],
+       [
+        "Fri",
+        "5.8 GB",
+        "40k",
+        "2.1 GB"
+       ]
+      ]
+     },
+     "note": "8 GB server. All other processes together stay at about 1.6 GB."
+    },
+    "change": "\"Version 5.2 of report-api went out three weeks ago. The slow Fridays began around then.\"",
+    "journal": "No errors from report-api. No OOM kills so far.",
+    "df": "All filesystems below 60% space and 10% inodes.",
+    "history": "systemctl restart report-api last Thursday: memory back to 600 MB, box fast again without a reboot."
+   },
+   "key": [
+    "proc",
+    "history"
+   ],
+   "why": "The report-api process grows by more than 1 GB a day while its workload stays flat, and it never gives the memory back until restarted. By Thursday the server starts swapping, which is why everything slows. Version 5.2 needs a fix or a rollback; a scheduled service restart is only a stopgap.",
+   "lesson": "Memory that climbs steadily under a steady workload and resets on restart is a leak. Plot RSS per process over days to prove it.",
+   "topics": [
+    "Memory",
+    "Performance"
+   ],
+   "near": {
+    "swap_thrash": "The swapping is real, but it starts on Thursday. What fills the memory until then?"
+   }
+  },
+  {
+   "dx": "lxd_selinux_bool",
+   "from": "Web team",
+   "subj": "Reverse proxy gives 502 on the new RHEL server only",
+   "body": "We set up nginx on web12 to pass requests to the app on app05 port 8080. Browser gets 502 Bad Gateway. If I curl app05:8080 from a shell on web12 it answers right away. The same config works on our old Debian server.",
+   "c": {
+    "journal": "nginx error.log: connect() to 10.20.4.5:8080 failed (13: Permission denied) while connecting to upstream",
+    "selinux": "type=AVC msg=audit(...): avc: denied { name_connect } for pid=2211 comm=\"nginx\" dest=8080 scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:http_cache_port_t:s0 tclass=tcp_socket permissive=0\n\ngetsebool httpd_can_network_connect → off",
+    "fw": "web12: outbound unrestricted. app05: 8080 allowed from 10.20.4.0/24.",
+    "ss": "web12: nginx listening on 0.0.0.0:443.\napp05: java listening on 0.0.0.0:8080.",
+    "perms": "/etc/nginx and certificates: normal ownership, labels as in the default policy."
+   },
+   "key": [
+    "selinux",
+    "journal"
+   ],
+   "why": "On RHEL, SELinux stops web server processes from opening network connections by default. An administrator's curl runs in an unconfined context, so it works. Turning on the switch made for this, setsebool -P httpd_can_network_connect on, fixes the proxy without disabling SELinux.",
+   "lesson": "'13: Permission denied' on a connect() isn't a firewall error, which would be a timeout or refusal. Check for an AVC and a matching boolean.",
+   "topics": [
+    "SELinux",
+    "nginx"
+   ],
+   "near": {
+    "selinux_context": "The file labels are right. The denial is about a network connection, name_connect.",
+    "fw_block": "curl from the same server gets through on the same port."
+   }
+  },
+  {
+   "dx": "lxb_account_locked",
+   "from": "Tariq, contractor",
+   "subj": "Can't log in to any server since this morning, my key hasn't changed",
+   "body": "Yesterday evening everything was normal. Today every server closes my session right after I connect. Same laptop, same key. My colleague from the same agency has the identical problem.",
+   "c": {
+    "error": "ssh -v (excerpt)\ndebug1: Server accepts key: /home/tariq/.ssh/id_ed25519 ED25519\nYour account has expired; please contact your system administrator.\nConnection closed by 10.20.1.15 port 22",
+    "journal": "sshd[7712]: pam_unix(sshd:account): account tariq has expired (account expired)\nsshd[7712]: fatal: Access denied for user tariq by PAM account configuration [preauth]",
+    "perms": "chage -l tariq\nLast password change: never\nPassword expires: never\nAccount expires: yesterday",
+    "change": "HR: \"The agency's contract was extended by six months last week.\" Nobody told IT.",
+    "others": "Both people from this agency. Employees log in normally."
+   },
+   "key": [
+    "journal",
+    "perms"
+   ],
+   "why": "The accounts were created with an end date matching the original contract. SSH accepts the key, then PAM's account check refuses the login because that date has passed. The extension never reached IT. Setting a new date with chage -E fixes it.",
+   "lesson": "A working key doesn't override an expired account. If login fails after the key is accepted, check chage -l.",
+   "topics": [
+    "User management",
+    "SSH"
+   ],
+   "near": {
+    "ssh_key_missing": "The client's output says the server accepts the key. Which check comes next?"
+   }
+  },
+  {
+   "dx": "vlan_mismatch",
+   "set": "virt",
+   "from": "Server team",
+   "subj": "VMs lose the network whenever they land on the newest host",
+   "body": "Since esx05 joined the cluster, some VMs go offline after DRS moves them there. Move them back and they're fine. Funny thing: others work on esx05 with no trouble at all.",
+   "c": {
+    "scope": {
+     "table": {
+      "columns": [
+       "VM",
+       "Port group",
+       "VLAN",
+       "On esx05"
+      ],
+      "rows": [
+       [
+        "web07",
+        "Prod-Web",
+        "110",
+        "works"
+       ],
+       [
+        "web09",
+        "Prod-Web",
+        "110",
+        "works"
+       ],
+       [
+        "db03",
+        "Prod-DB",
+        "120",
+        "no network"
+       ],
+       [
+        "db06",
+        "Prod-DB",
+        "120",
+        "no network"
+       ],
+       [
+        "mgmt2",
+        "Mgmt",
+        "10",
+        "works"
+       ]
+      ]
+     }
+    },
+    "vnet": "vSwitch1 on esx05: port groups Prod-Web (110), Prod-DB (120), Mgmt (10). Names, IDs and teaming identical to esx01-04.",
+    "change": "\"The network team set up two new switch ports for esx05 on Monday.\" Switch config, ports to esx05: switchport trunk allowed vlan 10,110\nPorts to esx01-04: switchport trunk allowed vlan 10,110,120",
+    "events": "vMotion of db03 to esx05 completed successfully. Link state of vmnic2 and vmnic3: up, 25 Gbps.",
+    "vmkping": "vMotion and storage vmkernel ports: all peers reply."
+   },
+   "key": [
+    "scope",
+    "change"
+   ],
+   "why": "Only VMs in VLAN 120 fail on esx05. The host's port groups are right, but its physical switch ports don't allow VLAN 120 on the trunk, so the switch drops that traffic. Adding 120 to the allowed list on both ports fixes it.",
+   "lesson": "When a VM loses its network on one host only, group the victims by VLAN. If one VLAN fails, compare the trunk's allowed list with a working host's.",
+   "topics": [
+    "vSphere networking",
+    "VLANs"
+   ],
+   "near": {
+    "port_group_missing": "The port group exists on esx05 with the right ID. Follow the frame one hop further."
+   }
+  }
+ ]
+}

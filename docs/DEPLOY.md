@@ -17,7 +17,7 @@ Free for public repos; there is nothing that can bill you.
 
 ```bash
 cd ~/ticketdle
-gh auth login                      # once, as krichards64 (owner of the rootcause-daily org)
+gh auth login                      # once, as an owner of the rootcause-daily org
 gh auth setup-git                  # once: lets plain `git push` use your gh login
 gh repo create rootcause-daily/rootcause-daily.github.io --public --source . --remote origin --push
 gh api -X POST "repos/rootcause-daily/rootcause-daily.github.io/pages" -f build_type=workflow

@@ -350,3 +350,12 @@ Writers flag details they weren't certain of. Check these before using the ticke
   array GUI battery/write-through wording generic.
 - Helpdesk: Kernel-Boot Event 27 boot type 0x1 = hybrid boot / Fast Startup (fairly sure); phone camera and app storage
   messages paraphrased; Kernel-PnP dock message illustrative.
+
+## January batch, all packs (2026-12-24: 10 tickets per pack, 50 total)
+- Helpdesk: vendor names for charge thresholds ("Custom 75/80%") differ per laptop brand; beep code (1 long, 2 short = video) is
+  board-specific; WLAN-AutoConfig failure reason paraphrased.
+- Linux: dracut and lsinitrd output shortened; http_cache_port_t as the label for 8080 from memory.
+- Windows Server: 90-day temporary Per Device RDS licence and the licensing error texts from memory; RD Licensing Diagnoser text
+  paraphrased; "% Processor Performance" figures illustrative; LBFO static-team MAC flapping generic.
+- Network: Wireshark info columns shortened, "[Truncated]" marker simplified; PAT pool log line generic, not a real product's.
+- Cloud: S3 BlockPublicPolicy error text shortened; expired role session shown as "ExpiredToken" for presigned URLs.

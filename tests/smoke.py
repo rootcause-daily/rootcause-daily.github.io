@@ -216,6 +216,15 @@ def main():
         rows = b.js("return [...document.querySelectorAll('#guesses .g')].map(g => g.className)")
         check(rows == ["g green"], f"saved guess with retired id '{old_id}' shows as one correct answer ({rows})")
 
+        # a ticket that moved to another day takes its saved game along, without disturbing other days
+        cs = hd["cases"]
+        game = lambda i: {"cid": cs[i]["id"], "used": [], "free": [], "guesses": [cs[i]["dx"]], "unlocks": [], "done": True, "won": True}
+        b.js("localStorage.setItem('ticketdle:v2:helpdesk:days', arguments[0])", json.dumps({"3": game(4), "5": game(2), "7": game(6), "9": game(10)}))
+        b.go(f"{base}?pack=helpdesk&day=2"); b.wait(SUBJ)
+        got = b.js("return JSON.parse(localStorage.getItem('ticketdle:v2:helpdesk:days'))")
+        check({k: v["cid"] for k, v in got.items()} == {str(i + 1): cs[i]["id"] for i in (2, 4, 6, 10)},
+              f"saved games follow tickets that moved ({sorted(got)})")
+
         # search: synonyms, word forms, grouped browse, empty state
         def search(q):
             return b.js("const i=document.getElementById('guessInput'); i.focus(); i.value=arguments[0]; i.dispatchEvent(new Event('input'));"

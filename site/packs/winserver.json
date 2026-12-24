@@ -5265,6 +5265,314 @@
     "rds_lic_server_unreachable": "LIC01 is configured and reachable. The diagnoser finds it; it just has no CALs of the type the hosts ask for.",
     "rds_cals_exhausted": "None of the 250 CALs can be issued to these hosts at all: they're User CALs and the hosts ask for Device CALs."
    }
+  },
+  {
+   "id": "ad-0083",
+   "dx": "fc_zoning",
+   "set": "virt",
+   "from": "Virtualization team",
+   "subj": "Replacement node can't see any of the cluster disks",
+   "body": "HV03's mainboard and adapters were replaced under warranty. Windows is back up and it's in the domain, but it sees none of the shared disks. HV01 and HV02 see all six.",
+   "c": {
+    "change": "\"The technician swapped the mainboard and both storage adapters. We didn't change anything on the storage side, it's the same server.\"",
+    "paths": "HV03: both HBA ports online at 32 Gb. mpclaim -s -d: no disks. New WWPNs 21:00:34:80:0d:aa:10:01 and :02.\nHV01/HV02: 6 disks, 4 paths each.",
+    "array": "Host object 'HV03': 6 volumes mapped. Its two initiators, 21:00:00:24:ff:3b:71:08 and :09, show 'offline'.",
+    "cluster": "Validation: 'Disks visible from HV01, HV02 only'. Network tests passed.",
+    "vmkping": "HV03 reaches HV01 and HV02 on all cluster networks."
+   },
+   "key": [
+    "paths",
+    "array"
+   ],
+   "why": "Fabric zones and array mappings identify a server by its adapters' WWPNs. The new adapters have new ones, but the zones and the array's host object still list the old pair, now offline. Updating both with the new WWPNs brings the disks back.",
+   "lesson": "After replacing an HBA, update the zoning and the array's host entry. The storage network knows the adapter, not the server name.",
+   "topics": [
+    "Fibre Channel",
+    "Failover clustering"
+   ],
+   "near": {
+    "single_path_down": "No path at all works, and both ports have link. Does the array recognise this host?"
+   }
+  },
+  {
+   "id": "ad-0084",
+   "dx": "dhcp_scope_full",
+   "from": "Warehouse manager",
+   "subj": "Half of the new handheld scanners won't connect in Hall 3",
+   "body": "We got 60 new scanners on Monday. About half of them connect, the others say 'obtaining address' forever. If I switch a working one off for the night, another one works the next morning!",
+   "c": {
+    "dhcp": "Scope 10.40.3.0 'Hall 3': range 10.40.3.50 - 10.40.3.149, 100 addresses, 100% in use, 0 available. Lease duration 8 hours. Server authorized, failover state Normal.",
+    "events": "DHCP-Server Event 1063: There are no IP addresses available for lease in the scope or superscope \"Hall 3\".",
+    "change": "60 new scanners delivered on Monday. The existing 70 devices in Hall 3 stay in use. Nobody asked for a network change.",
+    "net": "The access points in Hall 3 are healthy. Devices with an address reach everything.",
+    "dns": "dhcp01.corp.example resolves correctly."
+   },
+   "key": [
+    "dhcp",
+    "events"
+   ],
+   "why": "Hall 3 now has 130 devices and a range of 100 addresses. Whoever asks after the hundredth gets nothing, and switching one off frees its lease only after it expires. Extending the range fixes it.",
+   "lesson": "'Some connect, some don't, and it changes when others leave' is a full pool. Count addresses before every device rollout.",
+   "topics": [
+    "DHCP",
+    "Capacity planning"
+   ],
+   "near": {
+    "dhcp_relay_missing": "If requests didn't reach the server, no scanner would get an address. Some do."
+   }
+  },
+  {
+   "id": "ad-0085",
+   "dx": "power_policy",
+   "set": "virt",
+   "from": "Application owner",
+   "subj": "Order processing is 30% slower on the new servers than on the old ones",
+   "body": "We moved the order VMs to brand-new hosts with faster processors, and the batch now takes 52 minutes instead of 40. CPU usage in the guest looks normal. The vendor says buy more cores.",
+   "c": {
+    "perf": "Host CPU 22% busy. '% Processor Performance' averages 58 during the batch. Processor frequency 1.7 GHz on a part rated for 2.9 GHz base. No CPU wait on the VMs.",
+    "events": "powercfg /getactivescheme on the new hosts: Balanced.\nOld hosts: High performance.\nServer firmware profile on the new hosts: 'Power saver (balanced)', factory default.",
+    "vmcfg": "8 vCPU, 64 GB, no limits. Same as before the move.",
+    "array": "Latency under 1 ms during the batch.",
+    "change": "\"Only the hardware. The VMs were live-migrated as they were.\""
+   },
+   "key": [
+    "perf",
+    "events"
+   ],
+   "why": "The new hosts were left on power-saving defaults in both Windows and the firmware. The batch is mostly single-threaded, so the host looks lightly loaded and keeps its clock low. Setting the firmware profile and Windows plan to high performance lets the processors run at full speed.",
+   "lesson": "New host slower than the old one? Check the actual clock speed and the firmware power profile before adding vCPUs.",
+   "topics": [
+    "Hyper-V",
+    "CPU"
+   ],
+   "near": {
+    "cpu_overcommit": "The hosts are only 22% busy and the VMs don't wait for CPU. How fast are the cores running?"
+   }
+  },
+  {
+   "id": "ad-0086",
+   "dx": "rds_cals_exhausted",
+   "from": "Service desk",
+   "subj": "Remote desktop farm turned away the whole packing hall this morning",
+   "body": "None of the twelve thin clients in the packing hall can open a session today. They've worked since we set the hall up in the autumn. The offices get in as usual, and packing staff can log in from an office PC.",
+   "c": {
+    "ask": "\"It says the remote session was disconnected because there are no Remote Desktop client access licenses available for this computer.\"",
+    "svc": "RD Licensing Manager on RDLIC01: Windows Server 2022, RDS Per Device CAL: Total 50, Issued 50, Available 0.\nTemporary licenses (Per Device): 12, all issued 91 days ago, expired yesterday.\nLicense server activated and reachable from all session hosts. Licensing mode on hosts: Per Device.",
+    "change": "No changes in the last 14 days. Three months ago: packing hall opened, 12 thin clients added.",
+    "adobj": "Packing hall accounts are enabled and in the same groups as office staff, including 'RDS Users'.",
+    "seclog": "4624 successes for the packing hall accounts on the broker. No failures."
+   },
+   "key": [
+    "svc",
+    "ask"
+   ],
+   "why": "The farm uses Per Device licences and all 50 were already issued when the hall opened. A new device first gets a temporary licence for 90 days, so the shortage stayed hidden until those ran out. Buying and installing more CALs fixes it. A few can be revoked from retired devices in the meantime.",
+   "lesson": "Per Device licence shortages show up about 90 days after new devices arrive, when temporary licences expire. Compare Issued with Total whenever you add devices.",
+   "topics": [
+    "Remote Desktop Services",
+    "Licensing"
+   ],
+   "near": {
+    "rds_lic_mode": "The mode matches the type of CAL installed. How many are left?"
+   }
+  },
+  {
+   "id": "ad-0087",
+   "dx": "crl_expired",
+   "from": "Identity team",
+   "subj": "Smart card logon broken for everybody at once",
+   "body": "From about 09:30 nobody can sign in with a smart card, on any PC. Password sign-in works. The cards aren't expired, I checked mine: good for another two years.",
+   "c": {
+    "ask": "\"The revocation status of the authentication certificate could not be determined.\"",
+    "pki": "pkiview.msc, issuing CA: CA certificate OK (6 years left). CDP location http://pki.corp.example/CorpIssuing.crl: Expired. Next Update: today 09:25.",
+    "net": "http://pki.corp.example/CorpIssuing.crl downloads with 200 OK from clients and DCs.",
+    "svc": "SUBCA01: 'Active Directory Certificate Services' stopped since the update restart six days ago (service start type: Manual).",
+    "seclog": "4771 / 4768 failures for smart card users on all DCs since 09:26. Password logons succeed."
+   },
+   "key": [
+    "pki",
+    "svc"
+   ],
+   "why": "The CA service hasn't run for six days, so it didn't publish a new revocation list, and the last one ran out at 09:25. The web server still delivers the file, but it's out of date, so domain controllers can't confirm that any card is still valid. Start the service, set it to Automatic and run certutil -crl.",
+   "lesson": "When all certificate logons fail at the same minute, check the CRL's Next Update time. An expired CRL looks like every certificate broke at once.",
+   "topics": [
+    "PKI",
+    "Smart cards"
+   ],
+   "near": {
+    "cdp_unreachable": "The file downloads without trouble. Look at its dates.",
+    "ca_cert_expired": "The CA certificate has six years left. What else must be renewed regularly?"
+   }
+  },
+  {
+   "id": "ad-0088",
+   "dx": "nic_teaming_wrong",
+   "set": "virt",
+   "from": "Network operations",
+   "subj": "Core logs full of MAC moves since HV04 was rebuilt",
+   "body": "Since HV04 went back into service our network core logs hundreds of MAC address moves an hour, and connections to VMs on that host stutter at random. The other hosts are cabled the same way and quiet.",
+   "c": {
+    "vnet": "HV04: LBFO team 'Uplinks', two members, teaming mode Static, load balancing Address Hash.\nHV01-03: teaming mode Switch Independent, Hyper-V Port.",
+    "events": "Switch: MAC 00-15-5D-0A-04-11 moved from port 1/14 to port 1/15, then back (repeated).\nPorts 1/14 and 1/15: two separate trunk ports, no port-channel. Same for all other hosts.",
+    "change": "\"HV04 was reinstalled by hand last week, the deployment script was broken.\"",
+    "vmkping": "HV04 to HV01: 6% loss, varies from second to second.",
+    "scope": "All VMs on HV04. No loss after moving a VM to HV02."
+   },
+   "key": [
+    "vnet",
+    "events"
+   ],
+   "why": "Static teaming with address hashing sends one VM's traffic out of both adapters and relies on the switch treating them as one port-channel. The switch has two ordinary ports, so it sees the same MAC on both and keeps moving it. Use Switch Independent mode like the other hosts, or configure a port-channel.",
+   "lesson": "A team's mode and the switch must match. MAC flapping between two ports of one host means the host thinks it has a port-channel and the switch doesn't.",
+   "topics": [
+    "Hyper-V networking",
+    "NIC teaming"
+   ],
+   "near": {
+    "mac_conflict": "It's the same VM showing up on two ports of one host, not two VMs sharing an address."
+   }
+  },
+  {
+   "id": "ad-0089",
+   "dx": "rds_lic_server_unreachable",
+   "from": "Accounting",
+   "subj": "Nobody can start a remote desktop session on RDSH03 since the clean-up",
+   "body": "RDSH01 and RDSH02 are fine, but RDSH03 turns us all away. It had worked since we installed it last spring. Administrators can still get on with the /admin switch.",
+   "c": {
+    "ask": "\"The remote session was disconnected because there are no Remote Desktop License Servers available to provide a license.\"",
+    "svc": "RD Licensing Diagnoser on RDSH03: 'The licensing mode for the Remote Desktop Session Host server is configured as Per User. License server specified: RDLIC-OLD.corp.example: not available.'\nRDLIC01: running, 200 Per User CALs, 131 issued.",
+    "dns": "RDLIC-OLD.corp.example: Non-existent domain.\nRDLIC01.corp.example: 10.10.2.31.",
+    "change": "Last Friday: retired server RDLIC-OLD switched off and its AD and DNS records removed.",
+    "gpresult": "RDSH01/02: GPO 'RDS Hosts' applied, license server RDLIC01.\nRDSH03: computer object is in the default Computers container, 'RDS Hosts' not applied. Setting entered locally."
+   },
+   "key": [
+    "svc",
+    "change"
+   ],
+   "why": "RDSH03 was set by hand to use RDLIC-OLD, which was retired on Friday, so it has nowhere to get a licence. The other hosts get RDLIC01 from Group Policy. Moving RDSH03 into the right OU fixes it and stops the setting drifting again. There are plenty of licences left.",
+   "lesson": "Session hosts must be told which license server to use. Run the RD Licensing Diagnoser on the failing host and compare it with a working one.",
+   "topics": [
+    "Remote Desktop Services",
+    "Decommissioning"
+   ],
+   "near": {
+    "rds_cals_exhausted": "There are 69 free CALs. Can this host reach the server that hands them out?",
+    "rds_license_grace": "The grace period ended long ago, but this host was working last week. What did it lose on Friday?"
+   }
+  },
+  {
+   "id": "ad-0090",
+   "dx": "noisy_neighbor",
+   "set": "virt",
+   "from": "Database team",
+   "subj": "SQL02 crawls between 13:00 and 15:00, nothing unusual on our side",
+   "body": "Every weekday after lunch SQL02's queries take ten times longer. Our own load is flat all day and we've tuned everything we can. At three o'clock it's suddenly quick again.",
+   "c": {
+    "perf": {
+     "table": {
+      "columns": [
+       "VM on CSV1",
+       "IOPS 11:00",
+       "IOPS 14:00",
+       "Latency 14:00"
+      ],
+      "rows": [
+       [
+        "SQL02",
+        "1,900",
+        "1,700",
+        "48 ms"
+       ],
+       [
+        "FILE04",
+        "300",
+        "280",
+        "45 ms"
+       ],
+       [
+        "BI-TEST",
+        "150",
+        "21,400",
+        "47 ms"
+       ]
+      ]
+     }
+    },
+    "array": "Volume behind CSV1: 24,000 IOPS at 14:00, its rated maximum. Controllers healthy, cache enabled, no rebuild running.",
+    "change": "\"The BI people have been testing a new nightly load. They run it after lunch so they can watch it.\"",
+    "vmcfg": "No Storage QoS policy on any VM on CSV1.",
+    "paths": "All paths active, balanced."
+   },
+   "key": [
+    "perf",
+    "array"
+   ],
+   "why": "One test VM, BI-TEST, uses about 21,000 of the 24,000 IOPS the volume can deliver, so every other VM on it waits. SQL02's own load hasn't changed. Give BI-TEST a Storage QoS maximum, or move it to other storage.",
+   "lesson": "If a VM slows down while its own load is flat, look at everything that shares its storage. Similar high latency on all VMs of a volume points to a neighbour.",
+   "topics": [
+    "Hyper-V",
+    "Storage performance"
+   ],
+   "near": {
+    "cache_battery": "The array is healthy and its cache is on. Who is using all of it?"
+   }
+  },
+  {
+   "id": "ad-0091",
+   "dx": "iscsi_mtu_mismatch",
+   "set": "virt",
+   "from": "Backup admin",
+   "subj": "Copying to the new storage hangs, but small files go through",
+   "body": "Since we moved the storage network to the new switches, large copies on HV02's iSCSI disks stall and the disk drops out for a while. Tiny files are fine and the disks do show up. HV01 on the old switch is quick.",
+   "c": {
+    "vmkping": "From HV02 to the array, 10.50.0.20:\nping 10.50.0.20 → reply, <1 ms\nping -f -l 8972 10.50.0.20 → Request timed out.\nFrom HV01: both succeed.",
+    "vnet": "HV01 and HV02 storage adapters: jumbo packet 9014. Array ports: MTU 9000.",
+    "change": "\"Two new storage switches on Saturday. HV02 is the first host on them. The config was typed in from the documentation.\" show interface: MTU 1500 bytes on every port.",
+    "paths": "HV02: iSCSI sessions connect, then log 'target did not respond in time' under load. HV01: stable.",
+    "array": "Controllers healthy, latency under 2 ms for HV01."
+   },
+   "key": [
+    "vmkping",
+    "change"
+   ],
+   "why": "Hosts and array send 9000-byte frames, but the new switches are still at 1500, so they drop every large frame. Logins and small files fit into normal frames, which is why the disks appear and then stall. The switch ports need jumbo frames enabled.",
+   "lesson": "Jumbo frames must be enabled on every hop. Test with a large ping that can't be fragmented: ping -f -l 8972.",
+   "topics": [
+    "iSCSI",
+    "Jumbo frames"
+   ],
+   "near": {
+    "single_path_down": "The sessions come up and small transfers work. Which size stops working?"
+   }
+  },
+  {
+   "id": "ad-0092",
+   "dx": "snap_chain_growth",
+   "set": "virt",
+   "from": "Monitoring",
+   "subj": "Hyper-V volume filling up although nobody added anything",
+   "body": "CSV2 has gone from 60% to 88% since the summer. We compared the inventory and there isn't one new VM on it. The owners all say their guests are the same size as before.",
+   "c": {
+    "datastore": "CSV2: 4.0 TB, 88% used. Largest file: ERP01_7C1D...avhdx, 1.1 TB, modified a minute ago. Parent ERP01.vhdx: 900 GB, last modified five months ago.",
+    "snap": "ERP01: 1 checkpoint, 'before ERP upgrade', created five months ago. All other VMs: none.",
+    "change": "\"The ERP vendor did an upgrade in the summer. They asked for a safety copy first and it all went well.\"",
+    "guestlog": "ERP01's guest: D: 610 GB used, about the same as in the summer.",
+    "backup": "Nightly backups succeed. No backup checkpoints left behind."
+   },
+   "key": [
+    "snap",
+    "datastore"
+   ],
+   "why": "The checkpoint taken before the ERP upgrade was never deleted. Since then every changed block has been written to the .avhdx file, which grows even when the guest's own usage stays level. Deleting the checkpoint in Hyper-V Manager merges it. Plan that for a quiet time, as merging 1.1 TB creates a lot of I/O.",
+   "lesson": "A checkpoint is a temporary undo point. Give each one an owner and an expiry date, and alert on any older than a few days.",
+   "topics": [
+    "Hyper-V",
+    "Capacity"
+   ],
+   "near": {
+    "avhdx_merge_stuck": "No merge was ever started: the checkpoint is still listed.",
+    "thin_overcommit": "The growth is all in one file. What kind of file is it?"
+   }
   }
  ]
 }

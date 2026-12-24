@@ -1,0 +1,314 @@
+{
+ "pack": "cloud",
+ "cases": [
+  {
+   "dx": "block_public_access",
+   "from": "Open data team",
+   "subj": "Published dataset gives 403 to everybody outside, fine for us",
+   "body": "We published the air quality files in an S3 bucket for the public. Colleagues logged in to the AWS console can open them. Journalists get AccessDenied. We followed the same guide as for our 2022 bucket.",
+   "c": {
+    "error": "curl https://<bucket>.s3.eu-central-1.amazonaws.com/jan.csv\n<Code>AccessDenied</Code><Message>Access Denied</Message>",
+    "respol": "put-bucket-policy with Principal \"*\", s3:GetObject:\nAn error occurred (AccessDenied) when calling the PutBucketPolicy operation: ... because public policies are prevented by the BlockPublicPolicy setting in S3 Block Public Access.\nCurrent bucket policy: none.",
+    "config": "airdata-2027: BlockPublicAcls, IgnorePublicAcls, BlockPublicPolicy, RestrictPublicBuckets all true (default for new buckets).\nairdata-2022: all false.",
+    "iam": "The team's role: AdministratorAccess.",
+    "policy": "No SCP denies S3 actions. Account-level Block Public Access: off."
+   },
+   "key": [
+    "respol",
+    "config"
+   ],
+   "why": "New S3 buckets have had all four Block Public Access settings on by default since April 2023. They rejected the public policy, so the bucket has none, and anonymous readers are denied while the team gets in through its own role. As this data is meant to be public, turn the settings off for this bucket only, then add the policy.",
+   "lesson": "New buckets are private by default, whatever an old guide says. Test public access from a session that isn't logged in.",
+   "topics": [
+    "S3",
+    "Public access"
+   ],
+   "near": {
+    "bucket_policy_deny": "There is no bucket policy at all. What stopped it from being saved?"
+   }
+  },
+  {
+   "dx": "lambda_timeout",
+   "from": "Finance systems",
+   "subj": "Month report never arrives, the small weekly one does",
+   "body": "Our AWS report job mails a PDF. The weekly report comes every Monday. The monthly one, same code with more data, hasn't shown up for two months. No error mail either.",
+   "c": {
+    "activity": "Log group for report-builder, run of the 1st:\nSTART RequestId ...\nLoaded 412,000 rows\nRendering page 180 of 260\nTask timed out after 60.00 seconds",
+    "metrics": "Weekly runs: 21-26 s, max memory 610 of 2048 MB. Monthly runs: 60.0 s, max memory 1,240 of 2048 MB. Asynchronous retries: 2, same result.",
+    "config": "Timeout: 60 seconds. Memory: 2048 MB. Trigger: EventBridge schedule. No dead-letter queue or failure destination.",
+    "change": "\"Nothing in the code. We took over two more subsidiaries in autumn, so there are more bookings now.\"",
+    "iam": "Execution role can read the bucket, query the database and send mail."
+   },
+   "key": [
+    "activity",
+    "metrics"
+   ],
+   "why": "The monthly run now has more data than it can process in 60 seconds, so Lambda stops it during rendering, on each retry too. Memory is well below its limit. Raise the timeout (up to 15 minutes) and add a failure destination so that somebody hears about it.",
+   "lesson": "A duration that is exactly the configured limit means the platform stopped the function. Watch duration against the timeout as the data grows.",
+   "topics": [
+    "Lambda",
+    "Monitoring"
+   ],
+   "near": {
+    "fn_out_of_memory": "Memory peaks at about 60% of the limit. Look at the last log line."
+   }
+  },
+  {
+   "dx": "no_nat_gateway",
+   "from": "Platform team",
+   "subj": "New batch instances can't download updates, the web servers can",
+   "body": "We added a second set of machines for batch work. They start but the setup script hangs while fetching packages. The web servers in the same VPC download the same packages in seconds.",
+   "c": {
+    "error": "Cloud-init output: Could not connect to packages.example.com:443, connection timed out",
+    "routes": "subnet-web: 10.6.0.0/16 local, 0.0.0.0/0 → igw-0a1. Instances have public IPs.\nsubnet-batch: 10.6.0.0/16 local. No other routes.",
+    "nsg": "Security group sg-batch: all outbound allowed. NACLs: default, allow all.",
+    "dns": "packages.example.com resolves to 203.0.113.150 from the batch instances.",
+    "config": "subnet-batch: private by design, auto-assign public IP off. NAT gateways in this VPC: none."
+   },
+   "key": [
+    "routes",
+    "config"
+   ],
+   "why": "The batch subnet is private and only has the local route, so packets for the internet have nowhere to go. The web servers get out through the internet gateway with their own public IPs. A NAT gateway in the public subnet and a default route to it fixes this.",
+   "lesson": "Outbound timeouts from a private subnet with open security groups: read the subnet's route table and look for a default route.",
+   "topics": [
+    "VPC",
+    "Routing"
+   ],
+   "near": {
+    "sg_missing_rule": "All outbound traffic is permitted. Once a packet leaves the instance, which route does it match?"
+   }
+  },
+  {
+   "dx": "presigned_expired",
+   "from": "Video production",
+   "subj": "Video downloads in the client portal die after an hour, we set them to a week",
+   "body": "Clients get a web address for their finished video that should be good for seven days. They say it stops after roughly an hour. The code clearly says 604800 seconds, I've checked it three times.",
+   "c": {
+    "error": "<Error><Code>ExpiredToken</Code><Message>The provided token has expired.</Message></Error>",
+    "config": "Link: ...?X-Amz-Date=...T090000Z&X-Amz-Expires=604800&X-Amz-Credential=ASIA.../s3/aws4_request&X-Amz-Security-Token=...",
+    "iam": "The portal signs links with the credentials of role portal-app, assumed with a session of 1 hour.",
+    "respol": "Bucket policy allows portal-app to read. No deny statements.",
+    "change": "\"Security made us get rid of the access key last week. Now the app uses a role. The links code is the same.\""
+   },
+   "key": [
+    "error",
+    "iam"
+   ],
+   "why": "A presigned URL only works as long as the credentials that signed it. The app used to sign with a permanent key. Now it signs with a role session that ends after an hour, and the links end with it, whatever X-Amz-Expires says. Create the link when the client clicks, or put a CDN with signed URLs in front.",
+   "lesson": "A presigned URL lasts for its own expiry or the signer's session, whichever ends first. A key starting with ASIA is temporary.",
+   "topics": [
+    "S3",
+    "Temporary credentials"
+   ],
+   "near": {
+    "sts_token_expired": "That's the mechanism. What does it do to the thing the client was sent?",
+    "bucket_policy_deny": "The links work for the first hour, so the policy allows them."
+   }
+  },
+  {
+   "dx": "nsg_deny",
+   "from": "App team",
+   "subj": "Cache connection fails from the new app subnet in Azure",
+   "body": "We moved the API to its own subnet. Now it can't reach our Redis VM on 6379: connection timed out. From the old subnet it still works, so Redis itself is OK.",
+   "c": {
+    "nsg": {
+     "table": {
+      "columns": [
+       "Priority",
+       "Name",
+       "Source",
+       "Port",
+       "Action"
+      ],
+      "rows": [
+       [
+        "200",
+        "allow-old-app",
+        "10.12.1.0/24",
+        "6379",
+        "Allow"
+       ],
+       [
+        "300",
+        "allow-ssh-bastion",
+        "10.12.9.0/27",
+        "22",
+        "Allow"
+       ],
+       [
+        "4000",
+        "deny-vnet-inbound",
+        "VirtualNetwork",
+        "*",
+        "Deny"
+       ],
+       [
+        "65000",
+        "AllowVnetInBound",
+        "VirtualNetwork",
+        "*",
+        "Allow"
+       ]
+      ]
+     },
+     "note": "Inbound rules of nsg-cache, on the Redis VM's subnet."
+    },
+    "config": "New API subnet: snet-api2, 10.12.4.0/24. Redis VM: 10.12.2.10, listening on 0.0.0.0:6379.",
+    "routes": "Next hop from 10.12.4.5 to 10.12.2.10: VirtualNetwork.",
+    "dns": "redis01.internal.example → 10.12.2.10 from both subnets.",
+    "activity": "Network Watcher IP flow verify, 10.12.4.5 → 10.12.2.10:6379: Access denied, rule deny-vnet-inbound."
+   },
+   "key": [
+    "nsg",
+    "activity"
+   ],
+   "why": "The rule on the cache subnet allows only the old app subnet, 10.12.1.0/24. The new one, 10.12.4.0/24, falls through to the team's own deny rule at 4000, which comes before Azure's default allow. Add the new subnet to the allow rule.",
+   "lesson": "After moving a workload, look for its old address range in every rule. IP flow verify tells you which rule decided.",
+   "topics": [
+    "Azure networking",
+    "NSG"
+   ],
+   "near": {
+    "udr_wrong_hop": "The next hop is right. The packet gets to the subnet's door."
+   }
+  },
+  {
+   "dx": "image_tag_wrong",
+   "set": "k8s",
+   "from": "Dev team",
+   "subj": "Rollback made it worse: pods won't start with last month's release",
+   "body": "Friday's release had a bug, so we set the deployment back to last month's version. The new pods never come up. That version ran in production for weeks, so it can't be broken!",
+   "c": {
+    "pods": "orders-6c9f7-2xk8p   0/1   ImagePullBackOff   0   14m\norders-85d4b-q7wzn   1/1   Running   0   3d   (Friday's release)",
+    "describe": "Failed to pull image \"registry.corp.example/orders:3.8.1\": ... registry.corp.example/orders:3.8.1: not found",
+    "change": "\"Only the tag in the manifest, 3.9.0 back to 3.8.1.\" Registry team: \"We switched on a retention rule two weeks ago. It keeps the last 5 tags per repository.\"",
+    "node": "All nodes Ready. orders:3.9.0 pulls fine from the same registry.",
+    "spec": "image: registry.corp.example/orders:3.8.1, imagePullPolicy: IfNotPresent, imagePullSecrets: regcred"
+   },
+   "key": [
+    "describe",
+    "change"
+   ],
+   "why": "The registry's new retention rule deleted 3.8.1, so the tag no longer exists. The registry says 'not found', which isn't a login or network error. Rebuild 3.8.1 from its Git tag and push it, and exempt release tags from the clean-up.",
+   "lesson": "A rollback needs the old image to still exist. Make sure retention rules never delete anything you might have to go back to.",
+   "topics": [
+    "Kubernetes",
+    "Registries"
+   ],
+   "near": {
+    "pull_secret_missing": "The same secret pulls 3.9.0 without trouble. Read the registry's exact answer."
+   }
+  },
+  {
+   "dx": "missing_configmap",
+   "set": "k8s",
+   "from": "QA",
+   "subj": "Test environment copy: one service never gets going",
+   "body": "I made a second test namespace by applying all our YAML files with -n test2. Everything came up except the notifier. In the first test namespace the same file works.",
+   "c": {
+    "pods": "notifier-5f7d9-hk2lm   0/1   CreateContainerConfigError   0   22m",
+    "describe": "Warning  Failed  kubelet  Error: configmap \"notifier-settings\" not found",
+    "auth": "The default service account in test2 has the same bindings as in test1.",
+    "rollout": "Git has deployment.yaml and service.yaml for notifier. kubectl get configmap -n test1 shows notifier-settings, created by hand 8 months ago (manager: kubectl-create).",
+    "node": "All nodes Ready, image already present on the node."
+   },
+   "key": [
+    "describe",
+    "rollout"
+   ],
+   "why": "The notifier reads its settings from a ConfigMap that somebody created by hand in the first namespace and never put in Git. ConfigMaps belong to one namespace, so the copy doesn't have it and the kubelet can't create the container. Export it, commit it and apply it to test2.",
+   "lesson": "CreateContainerConfigError means that something the pod refers to is missing. Building a second environment from Git quickly shows what was only ever made by hand.",
+   "topics": [
+    "Kubernetes",
+    "Configuration"
+   ],
+   "near": {
+    "missing_secret_key": "The event names the kind of object that's missing."
+   }
+  },
+  {
+   "dx": "nodeselector_mismatch",
+   "set": "k8s",
+   "from": "Data science",
+   "subj": "Training job waits forever although the GPU machines are idle",
+   "body": "My training job has been waiting for three hours. The two GPU nodes are doing nothing, I can see it on the dashboard. The same job ran last month before the cluster upgrade.",
+   "c": {
+    "pods": "train-v7-0   0/1   Pending   0   3h12m",
+    "describe": "Warning  FailedScheduling  0/9 nodes are available: 9 node(s) didn't match Pod's node affinity/selector.",
+    "spec": "nodeSelector:\n  accelerator: nvidia-a100\ntolerations: gpu=true:NoSchedule\nresources.limits: nvidia.com/gpu: 1",
+    "node": "gpu-1, gpu-2: Ready, taint gpu=true:NoSchedule, allocatable nvidia.com/gpu: 4, allocated 0.\nLabels: gpu.corp.example/model=a100 (no 'accelerator' label)",
+    "change": "Platform team: \"With the upgrade we moved to a new label scheme for hardware. It was in the newsletter.\""
+   },
+   "key": [
+    "describe",
+    "node"
+   ],
+   "why": "The job asks for nodes labelled accelerator=nvidia-a100, but the platform team renamed that label during the upgrade. No node matches, so the job waits even though GPUs are free and the taint is tolerated. Use the new label in the job.",
+   "lesson": "Pending with idle nodes: read the FailedScheduling reason, then compare the pod's selector with kubectl get nodes --show-labels.",
+   "topics": [
+    "Kubernetes",
+    "Scheduling"
+   ],
+   "near": {
+    "taint_no_toleration": "The job tolerates the GPU taint, and the message would say 'untolerated taint'.",
+    "insufficient_resources": "Four GPUs per node are free. The scheduler gives another reason."
+   }
+  },
+  {
+   "dx": "ingress_class_missing",
+   "set": "k8s",
+   "from": "Platform team",
+   "subj": "Status page unreachable after we retired the old ingress controller",
+   "body": "We run two controllers and removed the old one last night, after moving everything to the new one. All sites work except status.corp.example, which times out. Its pods are healthy.",
+   "c": {
+    "ingress": "NAME     CLASS       HOSTS                  ADDRESS\nshop     nginx-new   shop.corp.example      10.70.0.20\nwiki     nginx-new   wiki.corp.example      10.70.0.20\nstatus   nginx-old   status.corp.example    10.70.0.10",
+    "svc": "Service status: ClusterIP, EndpointSlice lists 2 ready pods on 8080.",
+    "dns": "status.corp.example → 10.70.0.10. curl to the Service from a debug pod: 200.",
+    "change": "\"We changed the class in all the Helm charts. The status page was made by hand back then, it isn't in a chart.\" kubectl get ingressclass: nginx-new only.",
+    "logs": "Normal startup messages, health checks answered."
+   },
+   "key": [
+    "ingress",
+    "change"
+   ],
+   "why": "The status Ingress still asks for class nginx-old. That controller is gone, so nobody handles it, and its address and DNS record point to a load balancer that no longer exists. Set ingressClassName to nginx-new, then point DNS at 10.70.0.20.",
+   "lesson": "An Ingress does nothing without a controller for its class. Before removing one, list every Ingress in all namespaces and look at the CLASS column.",
+   "topics": [
+    "Kubernetes",
+    "Ingress"
+   ],
+   "near": {
+    "svc_selector_mismatch": "The Service has two ready endpoints and answers inside the cluster. Who should bring outside traffic to it?"
+   }
+  },
+  {
+   "dx": "node_disk_pressure",
+   "set": "k8s",
+   "from": "On-call",
+   "subj": "Pods thrown off one worker every night around two",
+   "body": "For three nights now k8s-w02 throws out a handful of pods at about 02:00 and by breakfast it looks healthy again. CPU and memory graphs for the node are flat. Other workers are fine.",
+   "c": {
+    "node": "kubectl describe node k8s-w02 (02:10): DiskPressure True, KubeletHasDiskPressure. Taint node.kubernetes.io/disk-pressure:NoSchedule. MemoryPressure False.\nkubelet: eviction manager: attempting to reclaim ephemeral-storage",
+    "events": "Warning  Evicted  The node was low on resource: ephemeral-storage. Threshold quantity: 10%, available: 6%.",
+    "storage": "df on k8s-w02 /var/lib: 71% at 01:50, 94% at 02:10, 72% at 07:00. PVCs all below 60%.",
+    "change": "\"The security team put a nightly image scanner on w02 three days ago, straight on the host. It unpacks each image to /var/lib/scanner and deletes it when it's finished.\"",
+    "top": "CPU 35%, memory 48% throughout the night."
+   },
+   "key": [
+    "node",
+    "storage"
+   ],
+   "why": "The scanner unpacks images onto the disk the kubelet uses. Free space drops below the eviction threshold, so the kubelet reports DiskPressure and evicts pods until the scanner cleans up. Give the scanner its own disk, or run it off the cluster.",
+   "lesson": "Evictions that come at the same time every day point to a scheduled job on the node. Match the eviction events with a disk usage graph.",
+   "topics": [
+    "Kubernetes",
+    "Node health"
+   ],
+   "near": {
+    "ephemeral_storage_exceeded": "The event says the node ran low, not that a pod went over its own limit.",
+    "node_memory_pressure": "Memory is flat at 48%. The event names another resource."
+   }
+  }
+ ]
+}

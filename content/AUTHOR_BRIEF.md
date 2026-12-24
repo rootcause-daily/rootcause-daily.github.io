@@ -5,7 +5,7 @@ Root Cause is a daily IT troubleshooting puzzle and teaching aid. A player reads
 pack's list of diagnoses. Afterwards they see the key evidence and a one-line lesson.
 Players are helpdesk techs, sysadmins and students. Accuracy matters: this is used for teaching.
 
-Project root: `/home/administrator/ticketdle`. Packs live in `site/packs/<pack>.json`.
+Paths are relative to the project root. Packs live in `site/packs/<pack>.json`.
 
 ## Your output
 Write **batch files** at the path your task gives you, each holding about **20 cases**:
